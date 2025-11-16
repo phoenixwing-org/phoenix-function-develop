@@ -1,0 +1,1164 @@
+<template>
+  <div class="function-table">
+    <el-card class="table-card" :style="{ maxWidth: panoramaWidth + 'px', margin: '0 auto' }">
+      <template #header>
+        <div class="card-header">
+          <span>全景图</span>
+          <div class="header-actions">
+            <el-select v-model="rowGroupBy" placeholder="行分类方式" size="small" style="width: 150px; margin-right: 10px;" @change="handleRowGroupChange">
+              <el-option label="行-按自定义分组" value="clientGroup" :disabled="colGroupBy === 'clientGroup'" />
+              <el-option label="行-按目标年份" value="targetYear" :disabled="colGroupBy === 'targetYear'" />
+              <el-option label="行-按对标软件" value="competitor" :disabled="colGroupBy === 'competitor'" />
+              <el-option label="行-按标签" value="tag" :disabled="colGroupBy === 'tag'" />
+              <el-option label="行-按开发分组" value="developGroup" :disabled="colGroupBy === 'developGroup'" />
+            </el-select>
+            <el-select v-model="colGroupBy" placeholder="列分类方式" size="small" style="width: 150px; margin-right: 10px;" @change="handleColGroupChange">
+              <el-option label="列-按对标软件" value="competitor" :disabled="rowGroupBy === 'competitor'" />
+              <el-option label="列-按目标年份" value="targetYear" :disabled="rowGroupBy === 'targetYear'" />
+              <el-option label="列-按自定义分组" value="clientGroup" :disabled="rowGroupBy === 'clientGroup'" />
+              <el-option label="列-按标签" value="tag" :disabled="rowGroupBy === 'tag'" />
+              <el-option label="列-按开发分组" value="developGroup" :disabled="rowGroupBy === 'developGroup'" />
+            </el-select>
+            <el-input-number v-model="panoramaWidth" :min="800" :max="5000" :step="100" size="small"
+              style="width: 150px; margin-right: 10px;" />
+            <span class="config-label">全景图宽度(px)</span>
+            <el-button link type="primary" @click="handleRefresh" :loading="loading">
+              <el-icon>
+                <Refresh />
+              </el-icon>
+              刷新数据
+            </el-button>
+            <el-button v-if="showLegend" link type="primary" @click="showLegend = false">
+              隐藏图例
+            </el-button>
+            <el-button v-else link type="primary" @click="showLegend = true">
+              显示图例
+            </el-button>
+            <el-checkbox v-model="showPersonMonths" style="margin-left: 10px;">
+              显示人月
+            </el-checkbox>
+            <el-button link type="primary" @click="handleScreenshot" :loading="screenshotLoading">
+              <el-icon>
+                <Camera />
+              </el-icon>
+              截图
+            </el-button>
+          </div>
+        </div>
+      </template>
+
+      <!-- 表格容器 -->
+      <div class="table-wrapper" v-loading="loading">
+        <div v-if="rows.length === 0 || columns.length === 0" class="empty-tip">
+          <el-empty description="暂无数据，请先导入Excel文件" />
+        </div>
+        <table v-else class="group-table" :style="{ tableLayout: 'fixed' }">
+          <colgroup>
+            <col style="width: 36px;" />
+            <col v-for="col in columns" :key="col" :style="{ width: `calc((100% - 36px) / ${columns.length})` }" />
+          </colgroup>
+          <!-- 屋顶标题行 -->
+          <thead class="roof-header">
+            <tr>
+              <th :colspan="columns.length + 1" >
+                <div class="roof-cell-content">
+                  <div class="roof-title">{{ panoramaTitle }}</div>
+                  <div class="roof-subtitle">{{ panoramaSubtitle }}</div>
+                </div>
+              </th>
+            </tr>
+          </thead>
+          <!-- 分类标签行 -->
+          <thead class="category-header">
+            <tr>
+              <th class="category-cell first-column-header sticky-header sticky-corner vertical-text">
+                分类
+              </th>
+              <th v-for="col in columns" :key="col" class="category-cell col-header">
+                <div>{{ getColumnLabel(col) }}</div>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in rows" :key="row">
+              <td class="first-column-cell">
+                <div class="first-column-content">{{ getRowLabel(row) }}</div>
+              </td>
+              <td v-for="col in columns" :key="`${row}-${col}`" class="cell"
+                :class="{ 'drag-over': dragOverCell === `${row}-${col}` }" @dragover.prevent="handleDragOver(row, col)"
+                @dragleave="handleDragLeave" @drop="handleDrop(row, col)">
+                <div class="cell-content">
+                  <div v-for="item in getCellData(row, col)" :key="item.id" class="function-tag" :style="{
+                    backgroundColor: getYearColor(item.targetYear),
+                    color: '#fff'
+                  }" draggable="true" @dragstart="handleDragStart(item, $event)" @dblclick="handleTagClick(item)">
+                    <span v-if="getTagIcon(item.tag)" class="tag-icon">{{ getTagIcon(item.tag) }}</span>
+                    <span class="tag-text">{{ item.function }}</span>
+                    <span v-if="showPersonMonths && item.personMonths != null" class="person-months">
+                      ({{ formatPersonMonths(item.personMonths) }})
+                    </span>
+                  </div>
+                  <span v-if="getCellData(row, col).length === 0" class="empty-cell" style="grid-column: 1 / -1;">
+                    -
+                  </span>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- 图例说明 -->
+      <div v-if="showLegend" class="legend">
+        <div class="legend-section">
+          <span class="legend-title">年份颜色对应关系：</span>
+          <div class="legend-items">
+            <div v-for="config in yearColorConfig" :key="config.year" class="legend-item">
+              <el-checkbox 
+                v-model="visibleYears[getYearKey(config.year)]"
+                @change="handleYearVisibilityChange"
+                style="margin-right: 8px;"
+              />
+              <el-tag :style="{
+                backgroundColor: config.color,
+                color: '#fff',
+                border: 'none'
+              }">
+                {{ config.label }}
+              </el-tag>
+            </div>
+          </div>
+        </div>
+        <div class="legend-section">
+          <span class="legend-title">标签图标说明：</span>
+          <div class="legend-items">
+            <div v-for="tagIcon in (configStore.config.tagIcons || [])" :key="tagIcon.tag" class="legend-item">
+              <span class="tag-icon">{{ tagIcon.icon }}</span>
+              <span>{{ tagIcon.tag }}</span>
+            </div>
+            <div v-if="!configStore.config.tagIcons || configStore.config.tagIcons.length === 0" class="legend-item">
+              <span style="color: #909399; font-size: 12px;">暂无标签图标配置</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </el-card>
+
+    <!-- 编辑对话框 -->
+    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="600px">
+      <el-form :model="formData" label-width="100px">
+        <el-form-item label="功能名称">
+          <el-input v-model="formData.function" />
+        </el-form-item>
+        <el-form-item label="对标软件">
+          <el-select v-model="formData.competitor" filterable allow-create placeholder="请选择或输入">
+            <el-option v-for="item in configOptions.competitors" :key="item" :label="item" :value="item" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="多个竞争方">
+          <el-input v-model="formData.competitorMore" placeholder="多个竞争方，用逗号分隔" />
+        </el-form-item>
+        <el-form-item label="目标年份">
+          <el-input-number v-model="formData.targetYear" :min="2000" :max="2100" />
+        </el-form-item>
+        <el-form-item label="人月数">
+          <el-input-number v-model="formData.personMonths" :min="0" :precision="1" placeholder="人月数" style="width: 100%;" />
+        </el-form-item>
+        <el-form-item label="自定义分组">
+          <el-select v-model="formData.clientGroup" filterable allow-create placeholder="请选择或输入">
+            <el-option v-for="item in configOptions.clientGroups" :key="item" :label="item" :value="item" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="标签">
+          <el-select v-model="formData.tag" filterable allow-create placeholder="请选择或输入">
+            <el-option v-for="item in configOptions.tags" :key="item" :label="item" :value="item" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="开发分组">
+          <el-select v-model="formData.developGroup" filterable allow-create placeholder="请选择或输入">
+            <el-option v-for="item in configOptions.developGroups" :key="item" :label="item" :value="item" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="阶段">
+          <el-select v-model="formData.phase" filterable allow-create placeholder="请选择或输入">
+            <el-option v-for="item in configOptions.phases" :key="item" :label="item" :value="item" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="父功能ID">
+          <el-input-number v-model="formData.fatherFunctionId" :min="0" placeholder="父功能ID" />
+        </el-form-item>
+        <el-form-item label="父功能名称">
+          <el-input v-model="formData.fatherFunction" placeholder="父功能名称" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="dialogVisible = false">取消</el-button>
+        <el-button type="primary" @click="handleSubmit">确定</el-button>
+      </template>
+    </el-dialog>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, onMounted, computed, watch } from 'vue';
+import { Refresh, Camera } from '@element-plus/icons-vue';
+import { ElMessage } from 'element-plus';
+import html2canvas from 'html2canvas';
+import { useFunctionStore } from '../stores/functionStore';
+import { useConfigStore } from '../stores/configStore';
+import { useTabStore } from '../stores/tabStore';
+import { getYearColor, panoramaConfig } from '../config/year-color.config';
+// TODO: 后续功能 - 从后端刷新数据
+// import { dataApi } from '../api/data';
+import type { FunctionItem } from '../api/data';
+
+const functionStore = useFunctionStore();
+const configStore = useConfigStore();
+const tabStore = useTabStore();
+const loading = ref(false);
+const showLegend = ref(true);
+const showPersonMonths = computed({
+  get: () => tabStore.showPersonMonths,
+  set: (value: boolean) => {
+    (tabStore as any).setShowPersonMonths(value);
+  }
+});
+// 全景图宽度：优先从缓存读取，如果没有则从config读取默认值
+const getInitialPanoramaWidth = (): number => {
+  // 如果tabStore中有缓存的宽度且不为0，使用缓存值
+  if (tabStore.panoramaWidth && tabStore.panoramaWidth > 0) {
+    return tabStore.panoramaWidth;
+  }
+  // 否则从config读取默认值
+  return configStore.config.panorama?.width || panoramaConfig.width;
+};
+const panoramaWidth = ref(getInitialPanoramaWidth());
+const refreshKey = ref(0); // 用于强制重新渲染
+const screenshotLoading = ref(false);
+
+// 年份可见性控制（从 store 恢复）
+const visibleYears = ref<Record<string, boolean>>(tabStore.visibleYears || {});
+
+// 初始化年份可见性
+const initVisibleYears = () => {
+  // 如果 store 中已有数据，使用 store 中的数据
+  if (Object.keys(tabStore.visibleYears).length > 0) {
+    visibleYears.value = { ...tabStore.visibleYears };
+    return;
+  }
+  
+  // 否则初始化默认值（默认2024年不勾选，其他年份勾选）
+  const years: Record<string, boolean> = {};
+  yearColorConfig.value.forEach(config => {
+    const key = getYearKey(config.year);
+    if (config.year === 'before' || (typeof config.year === 'number' && config.year <= 2024)) {
+      years[key] = false;
+    } else {
+      years[key] = true;
+    }
+  });
+  visibleYears.value = years;
+  // 保存到 store
+  (tabStore as any).setVisibleYears(years);
+};
+
+// 获取年份的 key
+const getYearKey = (year: number | 'before' | 'after'): string => {
+  if (year === 'before') return 'before';
+  if (year === 'after') return 'after';
+  return String(year);
+};
+
+// 检查年份是否可见
+const isYearVisible = (year: number): boolean => {
+  // 找到年份对应的配置
+  const config = yearColorConfig.value.find(c => {
+    if (c.year === 'before' && year <= 2024) return true;
+    if (c.year === 'after' && year >= 2030) return true;
+    if (typeof c.year === 'number' && c.year === year) return true;
+    return false;
+  });
+  
+  if (!config) return true; // 如果没有配置，默认显示
+  
+  const key = getYearKey(config.year);
+  return visibleYears.value[key] !== false; // 默认显示
+};
+
+// 年份可见性变化处理
+const handleYearVisibilityChange = () => {
+  // 保存到 store
+  (tabStore as any).setVisibleYears(visibleYears.value);
+  refreshKey.value++; // 触发重新渲染
+};
+const tableCardRef = ref<any>();
+type GroupByType = 'clientGroup' | 'targetYear' | 'competitor' | 'tag' | 'developGroup';
+
+// 从 tabStore 恢复行列分组设置
+const rowGroupBy = ref<GroupByType>(tabStore.rowGroupBy);
+const colGroupBy = ref<GroupByType>(tabStore.colGroupBy);
+
+// 拖拽相关
+const draggedItem = ref<FunctionItem | null>(null);
+const dragOverCell = ref<string | null>(null);
+
+// 编辑对话框相关
+const dialogVisible = ref(false);
+const dialogTitle = ref('编辑功能');
+const editingId = ref<number | null>(null);
+const formData = ref<Partial<FunctionItem>>({
+  function: '',
+  competitor: '',
+  competitorMore: '',
+  targetYear: new Date().getFullYear(),
+  clientGroup: '',
+  tag: '',
+  developGroup: '',
+  phase: '',
+  fatherFunctionId: undefined,
+  fatherFunction: '',
+  personMonths: undefined,
+});
+
+// 从Pinia store获取配置选项
+const configOptions = computed(() => ({
+  clientGroups: configStore.config.clientGroups || [],
+  competitors: configStore.config.competitors || [],
+  tags: configStore.config.tags || [],
+  developGroups: configStore.config.developGroups || [],
+  phases: configStore.config.phases || [],
+}));
+
+// 年份颜色配置（从 configStore 读取）
+const yearColorConfig = computed(() => {
+  return configStore.config.yearColors || [];
+});
+
+// 全景图标题和副标题
+const panoramaTitle = computed(() => {
+  return configStore.config.panorama?.title || '';
+});
+
+const panoramaSubtitle = computed(() => {
+  return configStore.config.panorama?.subtitle || '';
+});
+
+// 获取所有唯一的行分类（根据 rowGroupBy 选择）
+const rows = computed(() => {
+  refreshKey.value; // 依赖 refreshKey 来触发重新计算
+  rowGroupBy.value; // 依赖 rowGroupBy 来触发重新计算
+  
+  return getGroupValues(rowGroupBy.value);
+});
+
+// 获取所有唯一的列分类（根据 colGroupBy 选择）
+const columns = computed(() => {
+  refreshKey.value; // 依赖 refreshKey 来触发重新计算
+  colGroupBy.value; // 依赖 colGroupBy 来触发重新计算
+  
+  const values = getGroupValues(colGroupBy.value);
+  
+  return values;
+});
+
+// 根据分组类型获取值列表
+const getGroupValues = (groupBy: GroupByType): (string | number)[] => {
+  if (groupBy === 'targetYear') {
+    const years = [...new Set(functionStore.functionList
+      .filter(item => item.targetYear && isYearVisible(item.targetYear))
+      .map(item => item.targetYear)
+      .filter(Boolean))];
+    return years.sort((a, b) => (a || 0) - (b || 0));
+  } else if (groupBy === 'clientGroup') {
+    // 如果按客户分组，也要过滤掉未勾选年份的数据
+    const groups = [...new Set(functionStore.functionList
+      .filter(item => !item.targetYear || isYearVisible(item.targetYear))
+      .map(item => item.clientGroup)
+      .filter(Boolean))];
+    return groups.sort();
+  } else if (groupBy === 'competitor') {
+    const competitors = [...new Set(functionStore.functionList
+      .filter(item => !item.targetYear || isYearVisible(item.targetYear))
+      .map(item => item.competitor)
+      .filter(Boolean))];
+    return competitors.sort();
+  } else if (groupBy === 'tag') {
+    const tags = [...new Set(functionStore.functionList
+      .filter(item => !item.targetYear || isYearVisible(item.targetYear))
+      .map(item => item.tag)
+      .filter(Boolean))];
+    return tags.sort();
+  } else if (groupBy === 'developGroup') {
+    const groups = [...new Set(functionStore.functionList
+      .filter(item => !item.targetYear || isYearVisible(item.targetYear))
+      .map(item => item.developGroup)
+      .filter(Boolean))];
+    return groups.sort();
+  }
+  return [];
+};
+
+
+// 创建单元格数据的 computed map，确保响应式
+const cellDataMap = computed(() => {
+  refreshKey.value; // 依赖 refreshKey 来触发重新计算
+  rowGroupBy.value; // 依赖 rowGroupBy 来触发重新计算
+  colGroupBy.value; // 依赖 colGroupBy 来触发重新计算
+  visibleYears.value; // 依赖年份可见性来触发重新计算
+  
+  const map = new Map<string, FunctionItem[]>();
+  functionStore.functionList.forEach(item => {
+    // 过滤掉未勾选年份的数据
+    if (item.targetYear && !isYearVisible(item.targetYear)) {
+      return;
+    }
+    
+    const rowValue = getItemValue(item, rowGroupBy.value);
+    const colValue = getItemValue(item, colGroupBy.value);
+    const key = `${rowValue}-${colValue}`;
+    if (!map.has(key)) {
+      map.set(key, []);
+    }
+    map.get(key)!.push(item);
+  });
+  return map;
+});
+
+// 获取数据项中指定字段的值
+const getItemValue = (item: FunctionItem, groupBy: GroupByType): string | number => {
+  if (groupBy === 'targetYear') return item.targetYear || '';
+  if (groupBy === 'clientGroup') return item.clientGroup || '';
+  if (groupBy === 'competitor') return item.competitor || '';
+  if (groupBy === 'tag') return item.tag || '';
+  if (groupBy === 'developGroup') return item.developGroup || '';
+  return '';
+};
+
+// 获取单元格数据
+const getCellData = (row: string | number, col: string | number): FunctionItem[] => {
+  const key = `${row}-${col}`;
+  return cellDataMap.value.get(key) || [];
+};
+
+// 获取行标签显示文本
+const getRowLabel = (row: string | number): string => {
+  if (rowGroupBy.value === 'targetYear') {
+    return `${row}年`;
+  } else {
+    return String(row);
+  }
+};
+
+// 获取列标签显示文本
+const getColumnLabel = (col: string | number): string => {
+  if (colGroupBy.value === 'targetYear') {
+    return `${col}年`;
+  } else {
+    return String(col);
+  }
+};
+
+// 行分类改变时的处理
+const handleRowGroupChange = () => {
+  // 如果行和列选择了相同的分类，自动调整列分类
+  if (rowGroupBy.value === colGroupBy.value) {
+    // 默认切换到 competitor
+    if (rowGroupBy.value !== 'competitor') {
+      colGroupBy.value = 'competitor';
+    } else {
+      colGroupBy.value = 'clientGroup';
+    }
+  }
+  // 保存到 tabStore
+  (tabStore as any).setRowGroupBy(rowGroupBy.value);
+  (tabStore as any).setColGroupBy(colGroupBy.value);
+};
+
+// 列分类改变时的处理
+const handleColGroupChange = () => {
+  // 如果行和列选择了相同的分类，自动调整行分类
+  if (rowGroupBy.value === colGroupBy.value) {
+    // 默认切换到 clientGroup
+    if (colGroupBy.value !== 'clientGroup') {
+      rowGroupBy.value = 'clientGroup';
+    } else {
+      rowGroupBy.value = 'targetYear';
+    }
+  }
+  // 保存到 tabStore
+  (tabStore as any).setRowGroupBy(rowGroupBy.value);
+  (tabStore as any).setColGroupBy(colGroupBy.value);
+};
+
+// 根据 tag 获取对应的图标
+const getTagIcon = (tag: string | undefined): string | undefined => {
+  if (!tag) return undefined;
+  const tagIcon = configStore.config.tagIcons.find(item => item.tag === tag);
+  return tagIcon?.icon;
+};
+
+// 格式化人月数显示
+const formatPersonMonths = (personMonths: number | string | null | undefined): string => {
+  if (personMonths == null || personMonths === '') return '';
+  // 转换为数字
+  const num = typeof personMonths === 'string' ? parseFloat(personMonths) : personMonths;
+  if (isNaN(num)) return '';
+  // 如果是整数，不显示小数；如果有小数，保留1位小数
+  if (Number.isInteger(num)) {
+    return num.toString();
+  }
+  return num.toFixed(1);
+};
+
+// 刷新视图（重新渲染）
+const handleRefresh = () => {
+  refreshKey.value++; // 触发重新渲染
+  ElMessage.success('视图已刷新');
+};
+
+// 截图功能
+const handleScreenshot = async () => {
+  screenshotLoading.value = true;
+  try {
+    let cardElement: HTMLElement | null = null;
+    
+    // 尝试多种方式获取 el-card 元素
+    if (tableCardRef.value) {
+      // Element Plus 组件引用方式
+      if ((tableCardRef.value as any).$el) {
+        cardElement = (tableCardRef.value as any).$el;
+      } else if (tableCardRef.value instanceof HTMLElement) {
+        cardElement = tableCardRef.value;
+      }
+    }
+    
+    // 如果 ref 方式失败，尝试通过类名查找
+    if (!cardElement) {
+      const cardElements = document.querySelectorAll('.table-card');
+      if (cardElements.length > 0) {
+        cardElement = cardElements[0] as HTMLElement;
+      }
+    }
+    
+    if (!cardElement) {
+      console.error('无法找到卡片元素');
+      ElMessage.error('无法找到表格元素，请刷新页面重试');
+      return;
+    }
+    
+    // 获取表格元素以确定完整尺寸
+    const tableElement = cardElement.querySelector('.group-table') as HTMLElement;
+    
+    // 获取完整内容的尺寸
+    let fullWidth = cardElement.scrollWidth || cardElement.offsetWidth;
+    let fullHeight = cardElement.scrollHeight || cardElement.offsetHeight;
+    
+    if (tableElement) {
+      // 使用表格的实际尺寸
+      const tableWidth = tableElement.scrollWidth || tableElement.offsetWidth;
+      const tableHeight = tableElement.scrollHeight || tableElement.offsetHeight;
+      fullWidth = Math.max(fullWidth, tableWidth);
+      fullHeight = Math.max(fullHeight, tableHeight);
+    }
+    
+    // 直接使用 html2canvas 截图整个元素
+    // 使用 onclone 回调来临时移除滚动限制，让 html2canvas 能看到完整内容
+    const canvas = await html2canvas(cardElement, {
+      backgroundColor: '#ffffff',
+      scale: 2, // 2倍清晰度
+      useCORS: true,
+      logging: false,
+      allowTaint: true,
+      width: fullWidth,
+      height: fullHeight,
+      windowWidth: fullWidth,
+      windowHeight: fullHeight,
+      scrollX: 0,
+      scrollY: 0,
+      onclone: (clonedDoc) => {
+        // 在克隆的文档中，临时移除滚动限制，让 html2canvas 能看到完整内容
+        const clonedCard = clonedDoc.querySelector('.table-card') as HTMLElement;
+        if (clonedCard) {
+          const clonedBody = clonedCard.querySelector('.el-card__body') as HTMLElement;
+          const clonedWrapper = clonedCard.querySelector('.table-wrapper') as HTMLElement;
+          
+          // 移除所有滚动限制
+          if (clonedBody) {
+            clonedBody.style.overflow = 'visible';
+            clonedBody.style.maxHeight = 'none';
+            clonedBody.style.height = 'auto';
+          }
+          if (clonedWrapper) {
+            clonedWrapper.style.overflow = 'visible';
+            clonedWrapper.style.maxHeight = 'none';
+            clonedWrapper.style.height = 'auto';
+          }
+          clonedCard.style.overflow = 'visible';
+          clonedCard.style.maxHeight = 'none';
+          clonedCard.style.height = 'auto';
+          
+          // 确保表格也能完整显示
+          const clonedTable = clonedCard.querySelector('.group-table') as HTMLElement;
+          if (clonedTable) {
+            clonedTable.style.height = 'auto';
+          }
+        }
+      },
+    });
+    
+    // 转换为图片并下载
+    const dataURL = canvas.toDataURL('image/png');
+    
+    const link = document.createElement('a');
+    const now = new Date();
+    const dateStr = now.getFullYear().toString() +
+      String(now.getMonth() + 1).padStart(2, '0') +
+      String(now.getDate()).padStart(2, '0') +
+      String(now.getHours()).padStart(2, '0') +
+      String(now.getMinutes()).padStart(2, '0') +
+      String(now.getSeconds()).padStart(2, '0');
+    link.download = `全景图_${dateStr}.png`;
+    link.href = dataURL;
+    link.click();
+    
+    ElMessage.success('截图已保存');
+  } catch (error) {
+    console.error('截图失败:', error);
+    ElMessage.error('截图失败，请重试');
+  } finally {
+    screenshotLoading.value = false;
+  }
+};
+
+// 暴露刷新方法供父组件调用
+defineExpose({
+  refresh: handleRefresh,
+});
+
+// 拖拽开始
+const handleDragStart = (item: FunctionItem, event: DragEvent) => {
+  draggedItem.value = item;
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', String(item.id));
+  }
+};
+
+// 拖拽悬停
+const handleDragOver = (row: string | number, col: string | number) => {
+  dragOverCell.value = `${row}-${col}`;
+};
+
+// 拖拽离开
+const handleDragLeave = () => {
+  dragOverCell.value = null;
+};
+
+// 拖拽放下
+const handleDrop = (targetRow: string | number, targetCol: string | number) => {
+  dragOverCell.value = null;
+
+  if (!draggedItem.value) {
+    return;
+  }
+
+  const item = draggedItem.value;
+  
+  // 根据当前行和列分类方式确定源值和目标值
+  const sourceRow = getItemValue(item, rowGroupBy.value);
+  const sourceCol = getItemValue(item, colGroupBy.value);
+  const targetRowValue = targetRow;
+  const targetColValue = targetCol;
+
+  // 如果拖拽到同一个单元格，不处理
+  if (sourceRow === targetRowValue && sourceCol === targetColValue) {
+    draggedItem.value = null;
+    return;
+  }
+
+  // 构建更新对象
+  const updateData: Partial<FunctionItem> = {};
+  
+  // 更新行对应的字段
+  if (rowGroupBy.value === 'targetYear') {
+    updateData.targetYear = targetRowValue as number;
+  } else if (rowGroupBy.value === 'clientGroup') {
+    updateData.clientGroup = String(targetRowValue);
+  } else if (rowGroupBy.value === 'competitor') {
+    updateData.competitor = String(targetRowValue);
+  } else if (rowGroupBy.value === 'tag') {
+    updateData.tag = String(targetRowValue);
+  } else if (rowGroupBy.value === 'developGroup') {
+    updateData.developGroup = String(targetRowValue);
+  }
+  
+  // 更新列对应的字段
+  if (colGroupBy.value === 'targetYear') {
+    updateData.targetYear = targetColValue as number;
+  } else if (colGroupBy.value === 'clientGroup') {
+    updateData.clientGroup = String(targetColValue);
+  } else if (colGroupBy.value === 'competitor') {
+    updateData.competitor = String(targetColValue);
+  } else if (colGroupBy.value === 'tag') {
+    updateData.tag = String(targetColValue);
+  } else if (colGroupBy.value === 'developGroup') {
+    updateData.developGroup = String(targetColValue);
+  }
+
+  // 更新数据
+  (functionStore as any).updateFunction(item.id!, updateData);
+
+  ElMessage.success(`已将"${item.function}"移动到 ${targetRowValue} / ${targetColValue}`);
+
+  // 刷新视图
+  handleRefresh();
+
+  draggedItem.value = null;
+};
+
+// 标签点击事件（双击）
+const handleTagClick = (item: FunctionItem) => {
+  dialogTitle.value = '编辑功能';
+  editingId.value = item.id || null;
+  formData.value = { ...item };
+  dialogVisible.value = true;
+};
+
+// 提交编辑
+const handleSubmit = () => {
+  if (!formData.value.function) {
+    ElMessage.warning('功能名称不能为空');
+    return;
+  }
+
+  if (editingId.value) {
+    (functionStore as any).updateFunction(editingId.value, formData.value);
+    ElMessage.success('更新成功');
+    // 刷新视图
+    handleRefresh();
+  }
+
+  dialogVisible.value = false;
+};
+
+// 监听 store 数据变化，自动刷新视图
+watch(
+  () => functionStore.functionList,
+  () => {
+    refreshKey.value++; // 数据变化时触发重新渲染
+  },
+  { deep: true, immediate: false }
+);
+
+// 监听数据长度变化（新增/删除时）
+watch(
+  () => functionStore.functionList.length,
+  () => {
+    refreshKey.value++; // 数据长度变化时触发重新渲染
+  }
+);
+
+// 监听全景图宽度变化，保存到 tabStore
+watch(
+  panoramaWidth,
+  (newWidth) => {
+    if (newWidth > 0) {
+      (tabStore as any).setPanoramaWidth(newWidth);
+    }
+  }
+);
+
+// 监听配置加载，如果缓存中没有宽度，使用config中的默认值
+watch(
+  () => configStore.config.panorama?.width,
+  (configWidth) => {
+    // 如果tabStore中没有缓存的宽度（为0），且config中有宽度值，则使用config的值
+    if (configWidth && configWidth > 0 && (!tabStore.panoramaWidth || tabStore.panoramaWidth === 0)) {
+      panoramaWidth.value = configWidth;
+      (tabStore as any).setPanoramaWidth(configWidth);
+    }
+  },
+  { immediate: true }
+);
+
+// 监听年份颜色配置变化，初始化年份可见性
+watch(
+  () => yearColorConfig.value,
+  (newConfig) => {
+    if (newConfig && newConfig.length > 0 && Object.keys(visibleYears.value).length === 0) {
+      initVisibleYears();
+    }
+  },
+  { immediate: true }
+);
+
+onMounted(() => {
+  // 如果 tagIcons 或 yearColors 为空，强制重新加载（可能是旧缓存）
+  if (!configStore.config.tagIcons || configStore.config.tagIcons.length === 0 ||
+      !configStore.config.yearColors || configStore.config.yearColors.length === 0) {
+    (configStore as any).forceReloadConfig();
+  } else if (!configStore.loaded) {
+    (configStore as any).loadConfig();
+  }
+  
+  // 初始化年份可见性
+  if (yearColorConfig.value && yearColorConfig.value.length > 0) {
+    initVisibleYears();
+  }
+});
+</script>
+
+<style scoped>
+.function-table {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+
+.table-card {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  overflow: auto;
+}
+
+.table-card :deep(.el-card__body) {
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  overflow: visible;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.config-label {
+  font-size: 12px;
+  color: #606266;
+  margin-right: 10px;
+}
+
+.roof-header {
+  display: table-header-group;
+}
+
+.roof-header th {
+  border: none !important;
+  padding: 0 !important;
+}
+
+.roof-cell-content {
+  background: linear-gradient(135deg, #1565c0 0%, #0d47a1 100%);
+  padding: 5px;
+  min-height: 120px;
+  text-align: bottom;
+  color: #fff;
+  position: relative;
+  clip-path: polygon(50% 0%, 0% 100%, 100% 100%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.roof-title {
+  font-size: 28px;
+  font-weight: 700;
+  margin-bottom: 10px;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+  letter-spacing: 1px;
+  display: block;
+}
+
+.roof-subtitle {
+  font-size: 16px;
+  opacity: 0.95;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  font-weight: 500;
+  display: block;
+}
+
+.category-header {
+  display: table-header-group;
+}
+
+.category-cell {
+  background: linear-gradient(135deg, #1565c0 0%, #0d47a1 100%);
+  color: #fff;
+  padding: 12px 16px;
+  text-align: center;
+  font-weight: 600;
+  font-size: 14px;
+  border: 1px solid #0d47a1;
+  vertical-align: middle;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+
+.category-cell div {
+  line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 2px;
+}
+
+.legend {
+  padding: 15px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+  margin-top: 20px;
+}
+
+.legend-section {
+  margin-bottom: 15px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.legend-section:last-child {
+  margin-bottom: 0;
+}
+
+.legend-title {
+  font-weight: 600;
+  color: #606266;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.legend-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend-item .tag-icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
+.table-wrapper {
+  flex: 1;
+  overflow: hidden;
+  /* 不显示滚动条，让表格压缩 */
+  width: 100%;
+  border: 1px solid #e0e0e0;
+  border-radius: 4px;
+}
+
+.group-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 24px 24px;
+  background: #fff;
+  table-layout: fixed;
+  /* 固定布局，让列宽可以压缩 */
+}
+
+.group-table th,
+.group-table td {
+  border: 1px solid #e0e0e0;
+  padding: 8px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.first-column-header {
+  background-color: #e8f4fd !important;
+  font-weight: 600;
+  width: 36px;
+  min-width: 36px;
+  max-width: 36px;
+  position: sticky;
+  left: 0;
+  z-index: 20;
+  text-align: center;
+  padding: 8px;
+  vertical-align: middle !important;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+}
+
+.first-column-cell {
+  background-color: #e8f4fd !important;
+  width: 36px;
+  min-width: 36px;
+  max-width: 36px;
+  left: 0;
+  z-index: 10;
+  vertical-align: middle !important;
+}
+
+.first-column-content {
+  font-weight: 600;
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.header-text-vertical {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.header-text-vertical span {
+  line-height: 1.2;
+  font-size: 12px;
+}
+
+.sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background-color: #f5f7fa;
+}
+
+.sticky-left {
+  position: sticky;
+  left: 0;
+  z-index: 15;
+}
+
+.col-header {
+  background-color: #f5f7fa;
+  font-weight: 600;
+  text-align: center;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sticky-corner {
+  position: sticky;
+  left: 0;
+  top: 0;
+  z-index: 30;
+  background-color: #f5f7fa;
+}
+
+.empty-tip {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 300px;
+}
+
+.cell {
+  background-color: #fff;
+  overflow: visible;
+  height: auto;
+  transition: background-color 0.2s;
+}
+
+.cell.drag-over {
+  background-color: #e3f2fd;
+  border: 2px dashed #409eff;
+}
+
+.cell-content {
+  display: grid;
+  grid-template-columns: 50% 50%;
+  gap: 4px;
+  align-items: start;
+  min-height: auto;
+}
+
+.cell-content .function-tag {
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
+  box-sizing: border-box;
+}
+
+.empty-cell {
+  color: #c0c4cc;
+  font-style: italic;
+}
+
+.group-table tbody tr:hover {
+  background-color: #f5f7fa;
+}
+
+
+.group-table tbody tr:hover .sticky-left {
+  background-color: #e8f4fd !important;
+}
+
+.function-tag {
+  margin: 0;
+  padding: 10px 12px;
+  font-size: 13px;
+  border-radius: 4px;
+  cursor: move;
+  transition: all 0.2s;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-height: 36px;
+  box-sizing: border-box;
+  font-weight: 500;
+  user-select: none;
+}
+
+.function-tag:active {
+  cursor: grabbing;
+  opacity: 0.7;
+  transform: scale(0.95);
+}
+
+.function-tag:hover {
+  opacity: 0.85;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+.tag-icon {
+  font-size: 14px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.tag-text {
+  flex: 1;
+  word-wrap: break-word;
+  word-break: break-all;
+  white-space: normal;
+  line-height: 1.4;
+  overflow-wrap: break-word;
+}
+</style>

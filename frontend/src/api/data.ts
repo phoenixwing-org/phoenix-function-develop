@@ -1,0 +1,79 @@
+import api from './request';
+
+export interface FunctionItem {
+  id?: number;
+  function: string;
+  competitor: string; // 单个竞争方
+  competitorMore?: string; // 多个竞争方（用逗号分隔的字符串）
+  targetYear: number;
+  clientGroup: string; // 自定义分组
+  tag: string;
+  developGroup: string;
+  phase?: string; // 阶段
+  fatherFunctionId?: number; // 父功能ID
+  fatherFunction?: string; // 父功能名称
+  personMonths?: number | null; // 人月数
+}
+
+export interface ListParams {
+  page?: number;
+  pageSize?: number;
+  sortBy?: string;
+  sortOrder?: 'asc' | 'desc';
+  clientGroup?: string;
+  competitor?: string;
+  targetYear?: number;
+  tag?: string;
+  developGroup?: string;
+  keyword?: string;
+}
+
+export const dataApi = {
+  // 获取完整JSON数据
+  getJsonData: () => api.get<{ code: number; message: string; data: FunctionItem[] }>('/api/data/json'),
+  
+  // 获取列表数据
+  getListData: (params: ListParams) => 
+    api.get<{ code: number; message: string; data: { list: FunctionItem[]; total: number; page: number; pageSize: number } }>('/api/data/list', { params }),
+  
+  // 获取分组表格数据
+  getTableData: () => 
+    api.get<{ code: number; message: string; data: { rows: string[]; columns: string[]; matrix: Record<string, string[]> } }>('/api/data/table'),
+  
+  // 保存数据
+  saveData: (data: FunctionItem[], format: 'json' | 'excel' | 'both' = 'both') =>
+    api.post<{ code: number; message: string; data: { jsonFile?: string; excelFile?: string; count: number } }>('/api/data/save', { format, data }),
+  
+  // 导入Excel
+  importExcel: (file: File) => {
+    const formData = new FormData();
+    formData.append('file', file);
+    return api.post<{ code: number; message: string; data: FunctionItem[] }>('/api/excel/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+  },
+  
+  // 导出Excel
+  exportExcel: (data: FunctionItem[]) => {
+    return api.post('/api/excel/export', { data }, {
+      responseType: 'blob',
+    });
+  },
+  
+  // 获取配置选项
+  getConfig: () => 
+    api.get<{ code: number; message: string; data: { company?: { name?: string; author?: string; owner?: string; [key: string]: any }; panorama?: { title?: string; subtitle?: string; width?: number }; clientGroups: string[]; competitors: string[]; tags: string[]; developGroups: string[]; phases: string[]; tagIcons: Array<{ tag: string; icon: string }>; yearColors: Array<{ year: number | 'before' | 'after'; label: string; color: string }> } }>('/api/config'),
+  
+  // 保存配置
+  saveConfig: (config: any) =>
+    api.post<{ code: number; message: string; data: null }>('/api/config', { data: config }),
+  
+  // 获取已保存的文件列表
+  getSavedFiles: () =>
+    api.get<{ code: number; message: string; data: Array<{ name: string; type: 'json' | 'xlsx'; date: string; size: number }> }>('/api/data/files'),
+  
+  // 加载指定的数据文件
+  loadSavedFile: (filename: string) =>
+    api.get<{ code: number; message: string; data: FunctionItem[] }>('/api/data/load', { params: { filename } }),
+};
+

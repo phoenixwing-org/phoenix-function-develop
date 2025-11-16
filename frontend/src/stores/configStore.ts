@@ -1,0 +1,124 @@
+import { defineStore } from 'pinia';
+import { dataApi } from '../api/data';
+
+export interface TagIcon {
+  tag: string;
+  icon: string;
+}
+
+export interface YearColor {
+  year: number | 'before' | 'after';
+  label: string;
+  color: string;
+}
+
+export interface ConfigData {
+  company?: {
+    name?: string;
+    author?: string;
+    owner?: string;
+    [key: string]: any;
+  };
+  panorama?: {
+    title?: string;
+    subtitle?: string;
+    width?: number;
+  };
+  clientGroups: string[];
+  competitors: string[];
+  tags: string[];
+  developGroups: string[];
+  phases: string[];
+  tagIcons: TagIcon[];
+  yearColors: YearColor[];
+}
+
+export const useConfigStore = defineStore('config', {
+  state: () => ({
+    config: {
+      company: undefined,
+      panorama: undefined,
+      clientGroups: [] as string[],
+      competitors: [] as string[],
+      tags: [] as string[],
+      developGroups: [] as string[],
+      phases: [] as string[],
+      tagIcons: [] as TagIcon[],
+      yearColors: [] as YearColor[],
+    },
+    loaded: false,
+  }),
+  
+  actions: {
+    async loadConfig() {
+      // 如果已经加载过且有完整数据（包括 tagIcons、yearColors 和 phases），直接返回
+      if (this.loaded && 
+          this.config.clientGroups.length > 0 && 
+          this.config.phases && this.config.phases.length > 0 &&
+          this.config.tagIcons && this.config.tagIcons.length > 0 &&
+          this.config.yearColors && this.config.yearColors.length > 0) {
+        return;
+      }
+      
+      try {
+        const res = await dataApi.getConfig();
+        if (res.data.code === 200 && res.data.data) {
+          // 确保所有配置字段存在
+          const data = res.data.data as ConfigData;
+          const newConfig: ConfigData = {
+            ...data,
+            phases: data.phases || [],
+            tagIcons: data.tagIcons || [],
+            yearColors: data.yearColors || []
+          };
+          this.config = newConfig;
+          this.loaded = true;
+        } else {
+          console.warn('配置接口返回异常:', res.data);
+        }
+      } catch (error) {
+        console.error('加载配置失败', error);
+      }
+    },
+    
+    setConfig(config: ConfigData) {
+      this.config = config;
+      this.loaded = true;
+    },
+    
+    // 强制重新加载配置（清除缓存）
+    async forceReloadConfig() {
+      this.loaded = false;
+      // 清除 localStorage 中的配置缓存
+      try {
+        localStorage.removeItem('config-store');
+        // 重置配置为空值，等待从后端加载
+        this.config = {
+          company: undefined,
+          panorama: undefined,
+          clientGroups: [],
+          competitors: [],
+          tags: [],
+          developGroups: [],
+          phases: [],
+          tagIcons: [],
+          yearColors: [],
+        };
+      } catch (e) {
+        console.warn('清除配置缓存失败:', e);
+      }
+      await (this as any).loadConfig();
+    },
+  },
+  
+  persist: {
+    enabled: true,
+    strategies: [
+      {
+        key: 'config-store',
+        storage: localStorage,
+      },
+    ],
+  } as any,
+});
+

@@ -1,0 +1,100 @@
+{
+  "company": {
+    "name": "宇宙科技",
+    "author": "张三",
+    "owner": "李四"
+  },
+  "panorama": {
+    "title": "CAD 软件开发评估",
+    "subtitle": "没有银弹 - 《人月神话》",
+    "width": 1400
+  },
+  "clientGroups": [
+    "参数化建模",
+    "装配设计",
+    "工程图",
+    "仿真分析",
+    "数据管理",
+    "辅助工具"
+  ],
+  "competitors": [
+    "CATIA",
+    "NX",
+    "FreeCAD",
+    "ZWCAD"
+  ],
+  "tags": [
+    "核心",
+    "特色功能",
+    "自动化提效"
+  ],
+  "developGroups": [
+    "CAA",
+    "WEB",
+    "QT",
+    "CAE"
+  ],
+  "phases": [
+    "1期",
+    "2期",
+    "3期",
+    "4期",
+    "5期",
+    "6期",
+    "7期",
+    "8期",
+    "9期",
+    "10期"
+  ],
+  "tagIcons": [
+    {
+      "tag": "核心",
+      "icon": "🔥"
+    },
+    {
+      "tag": "特色功能",
+      "icon": "🎁"
+    },
+    {
+      "tag": "自动化提效",
+      "icon": "⏰"
+    }
+  ],
+  "yearColors": [
+    {
+      "year": "before",
+      "label": "<=2024年",
+      "color": "#909399"
+    },
+    {
+      "year": 2025,
+      "label": "2025年",
+      "color": "#409EFF"
+    },
+    {
+      "year": 2026,
+      "label": "2026年",
+      "color": "#67C23A"
+    },
+    {
+      "year": 2027,
+      "label": "2027年",
+      "color": "#E6A23C"
+    },
+    {
+      "year": 2028,
+      "label": "2028年",
+      "color": "#F56C6C"
+    },
+    {
+      "year": 2029,
+      "label": "2029年",
+      "color": "#5D6DBE"
+    },
+    {
+      "year": "after",
+      "label": "2030年及以后",
+      "color": "#9C27B0"
+    }
+  ]
+}

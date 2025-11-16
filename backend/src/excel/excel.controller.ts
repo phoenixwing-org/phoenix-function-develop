@@ -1,0 +1,72 @@
+import { Controller, Post, UseInterceptors, UploadedFile, Get, Body, Res } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Response } from 'express';
+import { ExcelService } from './excel.service';
+
+@Controller('api/excel')
+export class ExcelController {
+  constructor(private readonly excelService: ExcelService) {}
+
+  @Get('convert')
+  async convert() {
+    const data = await this.excelService.convertExcelToJson();
+    return {
+      code: 200,
+      message: '转换成功',
+      data: {
+        count: data.length,
+        file: 'functions.json',
+      },
+    };
+  }
+
+  @Post('import')
+  @UseInterceptors(FileInterceptor('file'))
+  async import(@UploadedFile() file: Express.Multer.File) {
+    const data = await this.excelService.importExcel(file);
+    return {
+      code: 200,
+      message: '导入成功',
+      data,
+    };
+  }
+
+  @Post('export')
+  async export(@Body() body: { data: any[] }, @Res() res: Response) {
+    try {
+      if (!body.data || !Array.isArray(body.data)) {
+        return res.status(400).json({
+          code: 400,
+          message: '数据格式错误，需要数组格式',
+          data: null,
+        });
+      }
+
+      const buffer = await this.excelService.exportExcel(body.data);
+      
+      // 生成文件名（格式：功能列表_YYYYMMDD_HHmm.xlsx）
+      const now = new Date();
+      const year = now.getFullYear();
+      const month = String(now.getMonth() + 1).padStart(2, '0');
+      const day = String(now.getDate()).padStart(2, '0');
+      const hours = String(now.getHours()).padStart(2, '0');
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const filename = `功能列表_${year}${month}${day}_${hours}${minutes}.xlsx`;
+
+      // 设置响应头
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${encodeURIComponent(filename)}"`);
+      res.setHeader('Content-Length', buffer.length);
+
+      // 发送文件
+      res.send(buffer);
+    } catch (error: any) {
+      return res.status(500).json({
+        code: 500,
+        message: error.message || '导出失败',
+        data: null,
+      });
+    }
+  }
+}
+

@@ -1,0 +1,73 @@
+import { Controller, Post, Body, Res, HttpStatus } from '@nestjs/common';
+import { Response } from 'express';
+import { AuthService } from './auth.service';
+
+@Controller('api/auth')
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @Post('login')
+  async login(@Body() body: { password: string }, @Res() res: Response) {
+    try {
+      if (!body.password) {
+        return res.status(HttpStatus.BAD_REQUEST).json({
+          code: 400,
+          message: '密码不能为空',
+          data: null,
+        });
+      }
+
+      const isValid = this.authService.validatePassword(body.password);
+      
+      if (isValid) {
+        const token = this.authService.generateToken();
+        return res.json({
+          code: 200,
+          message: '登录成功',
+          data: {
+            token,
+          },
+        });
+      } else {
+        return res.status(HttpStatus.UNAUTHORIZED).json({
+          code: 401,
+          message: '密码错误',
+          data: null,
+        });
+      }
+    } catch (error: any) {
+      return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
+        code: 500,
+        message: error.message || '登录失败',
+        data: null,
+      });
+    }
+  }
+
+  @Post('verify')
+  async verify(@Body() body: { token: string }, @Res() res: Response) {
+    try {
+      // 简单的token验证，实际应该使用JWT
+      if (body.token) {
+        return res.json({
+          code: 200,
+          message: 'Token有效',
+          data: { valid: true },
+        });
+      } else {
+        return res.status(HttpStatus.UNAUTHORIZED).json({
+          code: 401,
+          message: 'Token无效',
+          data: { valid: false },
+        });
+      }
+    } catch (error: any) {
+      return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
+        code: 500,
+        message: error.message || '验证失败',
+        data: null,
+      });
+    }
+  }
+}
+

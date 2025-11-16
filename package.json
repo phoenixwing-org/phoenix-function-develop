@@ -1,0 +1,16 @@
+{
+  "name": "phoenix-function-develop",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"pnpm --filter ./backend start:dev\" \"pnpm --filter ./frontend dev\"",
+    "dev:backend": "pnpm --filter ./backend start:dev",
+    "dev:frontend": "pnpm --filter ./frontend dev",
+    "build": "pnpm --filter ./backend build && pnpm --filter ./frontend build",
+    "install:all": "pnpm install"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}
+

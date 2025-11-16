@@ -1,0 +1,19 @@
+import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
+import { ExcelModule } from './excel/excel.module';
+import { DataModule } from './data/data.module';
+import { AuthModule } from './auth/auth.module';
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+      envFilePath: '.env',
+    }),
+    ExcelModule,
+    DataModule,
+    AuthModule,
+  ],
+})
+export class AppModule {}
+
