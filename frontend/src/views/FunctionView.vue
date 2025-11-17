@@ -55,8 +55,8 @@
               <span>数据管理</span>
             </el-button>
             <el-button 
-              type="default" 
-              @click="handleGoToConfig" 
+              :type="activeTab === 'config' ? 'primary' : 'default'" 
+              @click="activeTab = 'config'; handleTabChange('config')" 
               class="tab-button"
             >
               <el-icon><Setting /></el-icon>
@@ -210,6 +210,22 @@
               </el-row>
             </div>
           </el-tab-pane>
+          <el-tab-pane name="config">
+            <template #label>
+              <span class="tab-label">
+                <el-icon><Setting /></el-icon>
+                <span>配置管理</span>
+                <el-icon 
+                  class="refresh-icon" 
+                  @click.stop="handleRefresh('config')"
+                  title="刷新"
+                >
+                  <Refresh />
+                </el-icon>
+              </span>
+            </template>
+            <ConfigManagement ref="configRef" />
+          </el-tab-pane>
         </el-tabs>
       </el-main>
     </el-container>
@@ -264,6 +280,7 @@ import { dataApi } from '../api/data';
 import FunctionList from '../components/FunctionList.vue';
 import FunctionTable from '../components/FunctionTable.vue';
 import FunctionAnalysis from '../components/FunctionAnalysis.vue';
+import ConfigManagement from '../components/ConfigManagement.vue';
 
 const functionStore = useFunctionStore();
 const configStore = useConfigStore();
@@ -282,6 +299,7 @@ const fileInput = ref<HTMLInputElement>();
 const listRef = ref<InstanceType<typeof FunctionList>>();
 const tableRef = ref<InstanceType<typeof FunctionTable>>();
 const analysisRef = ref<InstanceType<typeof FunctionAnalysis>>();
+const configRef = ref<InstanceType<typeof ConfigManagement>>();
 const sidebarCollapsed = ref(false); // 侧边栏是否收缩
 const loadFileDialogVisible = ref(false); // 从后台恢复对话框
 const savedFiles = ref<Array<{ name: string; type: 'json' | 'xlsx'; date: string; size: number }>>([]);
@@ -325,6 +343,12 @@ const handleRefresh = async (tabName: string) => {
     // 数据管理页面刷新（只更新数据信息，不弹出对话框）
     updateLastUpdateTime();
     ElMessage.success('数据管理页面已刷新');
+  } else if (tabName === 'config' && configRef.value) {
+    // 触发配置管理重新加载
+    if (configRef.value.loadConfig) {
+      configRef.value.loadConfig();
+    }
+    ElMessage.success('配置管理已刷新');
   }
 };
 
@@ -438,9 +462,10 @@ const handleClear = async () => {
   }
 };
 
-// 跳转到配置管理
+// 跳转到配置管理（已改为 tab 切换，保留此函数以防其他地方调用）
 const handleGoToConfig = () => {
-  router.push('/config');
+  activeTab.value = 'config';
+  handleTabChange('config');
 };
 
 // 退出登录

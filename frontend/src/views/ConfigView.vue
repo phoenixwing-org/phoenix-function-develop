@@ -1,81 +1,27 @@
 <template>
   <div class="config-view">
+    <!-- 标题栏 -->
+    <el-header class="config-header">
+      <div class="header-left">
+        <h3 class="config-title">配置管理</h3>
+      </div>
+      <div class="header-right">
+        <el-button 
+          type="default" 
+          size="small" 
+          @click="handleRefresh"
+          title="刷新配置"
+        >
+          <el-icon><Refresh /></el-icon>
+          刷新
+        </el-button>
+      </div>
+    </el-header>
+    
     <el-container>
-      <!-- 左侧栏 -->
-      <el-aside :width="sidebarCollapsed ? '64px' : '300px'" class="left-sidebar">
-        <div class="sidebar-toggle" @click="toggleSidebar">
-          <el-icon>
-            <ArrowLeft v-if="!sidebarCollapsed" />
-            <ArrowRight v-else />
-          </el-icon>
-        </div>
-        <div class="sidebar-content" v-show="!sidebarCollapsed">
-          <h2>配置管理</h2>
-          <el-divider />
-          
-          <div class="action-buttons">
-            <el-button 
-              type="primary" 
-              @click="handleSync" 
-              class="action-button"
-              :loading="syncing"
-            >
-              <el-icon><Refresh /></el-icon>
-              <span>配置同步</span>
-            </el-button>
-            
-            <el-button 
-              type="success" 
-              @click="handleSaveToFrontend" 
-              class="action-button"
-            >
-              <el-icon><Document /></el-icon>
-              <span>保存到前端</span>
-            </el-button>
-            
-            <el-button 
-              type="warning" 
-              @click="handleSaveToBackend" 
-              class="action-button"
-              :loading="saving"
-            >
-              <el-icon><Upload /></el-icon>
-              <span>保存到后端</span>
-            </el-button>
-            
-            <el-button 
-              type="info" 
-              @click="handleBackup" 
-              class="action-button"
-            >
-              <el-icon><Download /></el-icon>
-              <span>备份配置</span>
-            </el-button>
-            
-            <el-button 
-              type="info" 
-              @click="handleRestore" 
-              class="action-button"
-            >
-              <el-icon><FolderOpened /></el-icon>
-              <span>恢复备份</span>
-            </el-button>
-          </div>
-          
-          <el-divider />
-          
-          <div class="config-status">
-            <h3>配置状态</h3>
-            <p>前端配置: {{ hasFrontendConfig ? '已保存' : '未保存' }}</p>
-            <p>后端配置: {{ hasBackendConfig ? '已同步' : '未同步' }}</p>
-            <p v-if="hasChanges" style="color: #E6A23C;">⚠️ 有未保存的更改</p>
-          </div>
-        </div>
-      </el-aside>
-      
-      <!-- 右侧主内容区 -->
+      <!-- 左侧配置编辑内容区 -->
       <el-main>
-        <el-tabs v-model="activeTab">
+        <el-tabs v-model="activeTab" class="config-tabs">
           <!-- 公司信息 -->
           <el-tab-pane label="公司信息" name="company">
             <el-card>
@@ -95,7 +41,7 @@
               </el-form>
             </el-card>
           </el-tab-pane>
-          
+
           <!-- 全景图配置 -->
           <el-tab-pane label="全景图配置" name="panorama">
             <el-card>
@@ -115,7 +61,7 @@
               </el-form>
             </el-card>
           </el-tab-pane>
-          
+
           <!-- 自定义分组 -->
           <el-tab-pane label="自定义分组" name="clientGroups">
             <el-card>
@@ -123,7 +69,9 @@
                 <div class="card-header">
                   <span>自定义分组</span>
                   <el-button type="primary" size="small" @click="handleAddItem('clientGroups')">
-                    <el-icon><Plus /></el-icon>
+                    <el-icon>
+                      <Plus />
+                    </el-icon>
                     添加
                   </el-button>
                 </div>
@@ -143,7 +91,7 @@
               </el-table>
             </el-card>
           </el-tab-pane>
-          
+
           <!-- 对标软件 -->
           <el-tab-pane label="对标软件" name="competitors">
             <el-card>
@@ -151,7 +99,9 @@
                 <div class="card-header">
                   <span>对标软件</span>
                   <el-button type="primary" size="small" @click="handleAddItem('competitors')">
-                    <el-icon><Plus /></el-icon>
+                    <el-icon>
+                      <Plus />
+                    </el-icon>
                     添加
                   </el-button>
                 </div>
@@ -171,7 +121,7 @@
               </el-table>
             </el-card>
           </el-tab-pane>
-          
+
           <!-- 标签 -->
           <el-tab-pane label="标签" name="tags">
             <el-card>
@@ -179,7 +129,9 @@
                 <div class="card-header">
                   <span>标签</span>
                   <el-button type="primary" size="small" @click="handleAddItem('tags')">
-                    <el-icon><Plus /></el-icon>
+                    <el-icon>
+                      <Plus />
+                    </el-icon>
                     添加
                   </el-button>
                 </div>
@@ -199,7 +151,7 @@
               </el-table>
             </el-card>
           </el-tab-pane>
-          
+
           <!-- 开发分组 -->
           <el-tab-pane label="开发分组" name="developGroups">
             <el-card>
@@ -207,7 +159,9 @@
                 <div class="card-header">
                   <span>开发分组</span>
                   <el-button type="primary" size="small" @click="handleAddItem('developGroups')">
-                    <el-icon><Plus /></el-icon>
+                    <el-icon>
+                      <Plus />
+                    </el-icon>
                     添加
                   </el-button>
                 </div>
@@ -227,7 +181,7 @@
               </el-table>
             </el-card>
           </el-tab-pane>
-          
+
           <!-- 阶段 -->
           <el-tab-pane label="阶段" name="phases">
             <el-card>
@@ -235,7 +189,9 @@
                 <div class="card-header">
                   <span>阶段</span>
                   <el-button type="primary" size="small" @click="handleAddItem('phases')">
-                    <el-icon><Plus /></el-icon>
+                    <el-icon>
+                      <Plus />
+                    </el-icon>
                     添加
                   </el-button>
                 </div>
@@ -255,7 +211,7 @@
               </el-table>
             </el-card>
           </el-tab-pane>
-          
+
           <!-- 标签图标 -->
           <el-tab-pane label="标签图标" name="tagIcons">
             <el-card>
@@ -263,7 +219,9 @@
                 <div class="card-header">
                   <span>标签图标</span>
                   <el-button type="primary" size="small" @click="handleAddTagIcon">
-                    <el-icon><Plus /></el-icon>
+                    <el-icon>
+                      <Plus />
+                    </el-icon>
                     添加
                   </el-button>
                 </div>
@@ -288,7 +246,7 @@
               </el-table>
             </el-card>
           </el-tab-pane>
-          
+
           <!-- 年份颜色 -->
           <el-tab-pane label="年份颜色" name="yearColors">
             <el-card>
@@ -296,7 +254,9 @@
                 <div class="card-header">
                   <span>年份颜色</span>
                   <el-button type="primary" size="small" @click="handleAddYearColor">
-                    <el-icon><Plus /></el-icon>
+                    <el-icon>
+                      <Plus />
+                    </el-icon>
                     添加
                   </el-button>
                 </div>
@@ -332,8 +292,69 @@
           </el-tab-pane>
         </el-tabs>
       </el-main>
+
+      <!-- 右侧操作栏（属性栏） -->
+      <el-aside :width="sidebarCollapsed ? '64px' : '320px'" class="left-sidebar">
+        <div class="sidebar-toggle" @click="toggleSidebar">
+          <el-icon>
+            <ArrowLeft v-if="!sidebarCollapsed" />
+            <ArrowRight v-else />
+          </el-icon>
+        </div>
+        <div class="sidebar-content" v-show="!sidebarCollapsed">
+          <h2>配置管理</h2>
+          <el-divider />
+
+          <div class="action-buttons">
+            <el-button type="primary" @click="handleSync" class="action-button" :loading="syncing">
+              <el-icon>
+                <Refresh />
+              </el-icon>
+              <span>配置同步</span>
+            </el-button>
+
+            <el-button type="success" @click="handleSaveToFrontend" class="action-button">
+              <el-icon>
+                <Document />
+              </el-icon>
+              <span>保存到前端</span>
+            </el-button>
+
+            <el-button type="warning" @click="handleSaveToBackend" class="action-button" :loading="saving">
+              <el-icon>
+                <Upload />
+              </el-icon>
+              <span>保存到后端</span>
+            </el-button>
+
+            <el-button type="info" @click="handleBackup" class="action-button">
+              <el-icon>
+                <Download />
+              </el-icon>
+              <span>备份配置</span>
+            </el-button>
+
+            <el-button type="info" @click="handleRestore" class="action-button">
+              <el-icon>
+                <FolderOpened />
+              </el-icon>
+              <span>恢复备份</span>
+            </el-button>
+          </div>
+
+          <el-divider />
+
+          <div class="config-status">
+            <h3>配置状态</h3>
+            <p>前端配置: {{ hasFrontendConfig ? '已保存' : '未保存' }}</p>
+            <p>后端配置: {{ hasBackendConfig ? '已同步' : '未同步' }}</p>
+            <p v-if="hasChanges" style="color: #E6A23C;">⚠️ 有未保存的更改</p>
+          </div>
+        </div>
+      </el-aside>
+
     </el-container>
-    
+
     <!-- 文件上传隐藏input -->
     <input ref="fileInput" type="file" accept=".json" style="display: none" @change="handleFileChange" />
   </div>
@@ -399,6 +420,12 @@ const toggleSidebar = () => {
   sidebarCollapsed.value = !sidebarCollapsed.value;
 };
 
+// 刷新配置
+const handleRefresh = async () => {
+  await loadConfig();
+  ElMessage.success('配置已刷新');
+};
+
 // 加载配置
 const loadConfig = async () => {
   try {
@@ -409,7 +436,7 @@ const loadConfig = async () => {
       Object.assign(localConfig, parsed);
       return;
     }
-    
+
     // 如果没有前端配置，从后端加载
     await syncFromBackend();
   } catch (error) {
@@ -452,7 +479,7 @@ const handleSync = async () => {
       return;
     }
   }
-  
+
   syncing.value = true;
   try {
     await syncFromBackend();
@@ -487,7 +514,7 @@ const handleSaveToBackend = async () => {
       // 用户选择直接保存到后端
     }
   }
-  
+
   saving.value = true;
   try {
     const res = await dataApi.saveConfig(localConfig);
@@ -512,7 +539,7 @@ const handleBackup = () => {
     const blob = new Blob([configJson], { type: 'application/json' });
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
-    
+
     const now = new Date();
     const year = now.getFullYear();
     const month = String(now.getMonth() + 1).padStart(2, '0');
@@ -521,11 +548,11 @@ const handleBackup = () => {
     const minutes = String(now.getMinutes()).padStart(2, '0');
     const seconds = String(now.getSeconds()).padStart(2, '0');
     const filename = `config_backup_${year}${month}${day}_${hours}${minutes}${seconds}.json`;
-    
+
     link.href = url;
     link.download = filename;
     link.click();
-    
+
     window.URL.revokeObjectURL(url);
     ElMessage.success('备份成功');
   } catch (error) {
@@ -544,13 +571,13 @@ const handleFileChange = async (e: Event) => {
   const target = e.target as HTMLInputElement;
   const file = target.files?.[0];
   if (!file) return;
-  
+
   try {
     const text = await file.text();
     const config = JSON.parse(text);
     Object.assign(localConfig, config);
     ElMessage.success('恢复备份成功');
-    
+
     // 询问是否保存到后端
     try {
       await ElMessageBox.confirm('是否保存到后端？', '提示', {
@@ -564,7 +591,7 @@ const handleFileChange = async (e: Event) => {
     console.error('恢复备份失败:', error);
     ElMessage.error('恢复备份失败，请检查文件格式');
   }
-  
+
   target.value = '';
 };
 
@@ -607,12 +634,64 @@ onMounted(() => {
 .config-view {
   height: 100vh;
   width: 100%;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.config-header {
+  height: 48px;
+  background-color: #f5f7fa;
+  border-bottom: 1px solid #e0e0e0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  flex-shrink: 0;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+}
+
+.config-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.config-view :deep(.el-container) {
+  flex: 1;
+  height: calc(100vh - 48px);
+  width: 100%;
+  display: flex;
+  overflow: hidden;
+}
+
+.config-view :deep(.el-aside) {
+  flex-shrink: 0;
+}
+
+.config-view :deep(.el-main) {
+  flex: 1;
+  min-width: 0;
+  width: 0; /* 确保 flex 子元素可以收缩 */
+  max-width: 800px !important; /* 限制左侧内容区域最大宽度 */
 }
 
 .left-sidebar {
   background-color: #f5f5f5;
-  border-right: 1px solid #e0e0e0;
-  height: 100vh;
+  border-left: 1px solid #e0e0e0;
+  height: 100%;
   overflow-y: auto;
   position: relative;
   transition: width 0.3s;
@@ -620,8 +699,8 @@ onMounted(() => {
 
 .sidebar-toggle {
   position: absolute;
-  top: 10px;
-  right: 10px;
+  top: 20px;
+  left: 0;
   width: 32px;
   height: 32px;
   display: flex;
@@ -630,12 +709,21 @@ onMounted(() => {
   cursor: pointer;
   background-color: #fff;
   border: 1px solid #e0e0e0;
-  border-radius: 4px;
+  border-left: none;
+  border-radius: 0 4px 4px 0;
   z-index: 10;
+  box-shadow: 2px 0 4px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s;
+}
+
+.sidebar-toggle:hover {
+  background-color: #f0f0f0;
+  border-color: #409eff;
 }
 
 .sidebar-content {
   padding: 20px;
+  padding-left: 40px; /* 为左侧收缩按钮留出空间 */
 }
 
 .sidebar-content h2 {
@@ -696,8 +784,47 @@ onMounted(() => {
   align-items: center;
 }
 
-:deep(.el-main) {
-  padding: 20px;
+.config-view :deep(.el-main) {
+  padding: 0;
+  height: 100vh;
+  overflow: hidden;
+  flex: 1;
+  min-width: 0;
+}
+
+.config-view :deep(.config-tabs) {
+  height: 100%;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.config-view :deep(.config-tabs .el-tabs__header) {
+  margin: 0;
+  padding: 0 0 0 36px;
+  padding-top: 0;
+  flex-shrink: 0;
+}
+
+.config-view :deep(.config-tabs .el-tabs__nav-wrap) {
+  padding-left: 0;
+}
+
+.config-view :deep(.config-tabs .el-tabs__content) {
+  flex: 1;
+  overflow: hidden;
+  padding: 0 36px;
+  width: 100%;
+}
+
+.config-view :deep(.config-tabs .el-tab-pane) {
+  height: 100%;
+  overflow-y: auto;
+  width: 100%;
+  padding: 20px 0;
+}
+
+.config-view :deep(.el-card) {
+  margin-bottom: 20px;
 }
 </style>
-
