@@ -1,0 +1,255 @@
+<template>
+  <div class="phoenix-page">
+    <!-- 顶部标题栏 -->
+    <el-header class="phoenix-header">
+      <div class="header-left">
+        <h3 class="page-title">{{ title }}</h3>
+      </div>
+      <div class="header-right">
+        <slot name="titleActions"></slot>
+      </div>
+    </el-header>
+
+    <!-- 主体内容区域 -->
+    <el-container class="phoenix-container">
+      <!-- 左侧主内容区 -->
+      <el-main class="phoenix-main">
+        <slot name="main"></slot>
+      </el-main>
+
+      <!-- 收缩按钮（始终可见） -->
+      <div 
+        class="attributes-toggle" 
+        @click="toggleAttributes"
+        :style="{ right: attributesExpanded ? `${props.attributesWidth}px` : '0' }"
+      >
+        <el-icon>
+          <ArrowRight v-if="attributesExpanded" />
+          <ArrowLeft v-else />
+        </el-icon>
+      </div>
+
+      <!-- 右侧属性面板 -->
+      <el-aside 
+        :width="asideWidth"
+        :style="{ '--el-aside-width': asideWidth }"
+        class="phoenix-attributes"
+      >
+        <div class="attributes-content" v-show="attributesExpanded">
+          <slot name="attributes"></slot>
+        </div>
+      </el-aside>
+    </el-container>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref, watch, onMounted, computed } from 'vue';
+import { ArrowLeft, ArrowRight } from '@element-plus/icons-vue';
+
+interface Props {
+  title: string;
+  attributesExpanded?: boolean;
+  attributesWidth?: number;
+  configKey?: string; // 用于状态持久化的key
+}
+
+const props = withDefaults(defineProps<Props>(), {
+  attributesExpanded: true,
+  attributesWidth: 320,
+  configKey: '',
+});
+
+const emit = defineEmits<{
+  'update:attributesExpanded': [value: boolean];
+}>();
+
+const attributesExpanded = ref(props.attributesExpanded);
+
+// 计算属性面板宽度
+const asideWidth = computed(() => {
+  return attributesExpanded.value ? `${props.attributesWidth}px` : '0';
+});
+
+// 切换属性面板
+const toggleAttributes = () => {
+  attributesExpanded.value = !attributesExpanded.value;
+  emit('update:attributesExpanded', attributesExpanded.value);
+  
+  // 保存状态到 localStorage
+  if (props.configKey) {
+    localStorage.setItem(
+      `phoenix-page-${props.configKey}-expanded`,
+      String(attributesExpanded.value)
+    );
+  }
+};
+
+// 从 localStorage 恢复状态
+const restoreState = () => {
+  if (props.configKey) {
+    const saved = localStorage.getItem(`phoenix-page-${props.configKey}-expanded`);
+    if (saved !== null) {
+      attributesExpanded.value = saved === 'true';
+      emit('update:attributesExpanded', attributesExpanded.value);
+    }
+  }
+};
+
+// 监听 props 变化
+watch(() => props.attributesExpanded, (newVal) => {
+  attributesExpanded.value = newVal;
+});
+
+// 监听 attributesWidth 变化，确保响应式更新
+watch(() => props.attributesWidth, () => {
+  // 触发 computed 重新计算
+});
+
+onMounted(() => {
+  restoreState();
+});
+</script>
+
+<style scoped>
+.phoenix-page {
+  height: 100vh;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: #fff;
+  overflow: hidden;
+}
+
+/* 顶部标题栏样式 */
+.phoenix-header {
+  height: 48px;
+  background-color: #f5f7fa;
+  border-bottom: 1px solid #e0e0e0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  flex-shrink: 0;
+  z-index: 10;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* 主体容器样式 */
+.phoenix-container {
+  flex: 1;
+  height: calc(100vh - 48px);
+  width: 100%;
+  display: flex;
+  overflow: hidden;
+  position: relative;
+}
+
+/* 左侧主内容区样式 */
+.phoenix-main {
+  flex: 1 !important;
+  min-width: 0;
+  width: 0; /* 确保 flex 子元素可以收缩 */
+  padding: 20px !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  background-color: #fff;
+  max-width: none; /* 移除最大宽度限制 */
+}
+
+/* 右侧属性面板样式 */
+.phoenix-attributes {
+  position: relative;
+  background-color: #f5f5f5;
+  border-left: 1px solid #e0e0e0;
+  transition: width 0.3s ease, --el-aside-width 0.3s ease;
+  overflow: hidden;
+  flex-shrink: 0 !important; /* 防止被压缩 */
+  flex-grow: 0 !important; /* 防止被拉伸 */
+  height: 100%;
+  --el-aside-width: v-bind('asideWidth');
+  width: v-bind('asideWidth') !important; /* 直接设置宽度，确保优先级 */
+}
+
+.attributes-content {
+  padding: 20px;
+  padding-left: 40px; /* 为左侧收缩按钮留出空间 */
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.attributes-content h2 {
+  margin: 0 0 20px 0;
+  font-size: 18px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.attributes-content h3 {
+  margin: 0 0 10px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+}
+
+/* 收缩按钮样式 */
+.attributes-toggle {
+  position: absolute;
+  top: 20px;
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background-color: #fff;
+  border: 1px solid #e0e0e0;
+  border-left: none;
+  border-radius: 0 4px 4px 0;
+  z-index: 100;
+  transition: right 0.3s ease;
+  box-shadow: 2px 0 4px rgba(0, 0, 0, 0.1);
+}
+
+.attributes-toggle:hover {
+  background-color: #f0f0f0;
+  border-color: #409eff;
+}
+
+/* 响应式设计：小屏幕时自动收缩属性面板 */
+@media (max-width: 768px) {
+  .phoenix-attributes {
+    position: absolute;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 100;
+    box-shadow: -2px 0 8px rgba(0, 0, 0, 0.15);
+  }
+  
+  .phoenix-attributes[style*="width: 0"] {
+    display: none;
+  }
+}
+</style>
+

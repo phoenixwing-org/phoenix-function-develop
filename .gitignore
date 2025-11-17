@@ -19,3 +19,4 @@ node_modules
 backend/data/*.*
 doc/*.xlsx
 backend/dist/
+backend/config/config.json

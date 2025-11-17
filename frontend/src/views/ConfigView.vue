@@ -1,26 +1,24 @@
 <template>
-  <div class="config-view">
-    <!-- 标题栏 -->
-    <el-header class="config-header">
-      <div class="header-left">
-        <h3 class="config-title">配置管理</h3>
-      </div>
-      <div class="header-right">
-        <el-button 
-          type="default" 
-          size="small" 
-          @click="handleRefresh"
-          title="刷新配置"
-        >
-          <el-icon><Refresh /></el-icon>
-          刷新
-        </el-button>
-      </div>
-    </el-header>
-    
-    <el-container>
-      <!-- 左侧配置编辑内容区 -->
-      <el-main>
+  <PhoenixPage 
+    title="配置管理" 
+    :attributes-expanded="attributesExpanded"
+    :attributes-width="320"
+    config-key="config-view"
+    @update:attributes-expanded="attributesExpanded = $event"
+  >
+    <!-- 标题栏操作按钮 -->
+    <template #titleActions>
+      <el-button type="default" size="small" @click="handleRefresh" title="刷新配置">
+        <el-icon>
+          <Refresh />
+        </el-icon>
+        刷新
+      </el-button>
+    </template>
+
+    <!-- 主内容区 -->
+    <template #main>
+      <div class="config-content">
         <el-tabs v-model="activeTab" class="config-tabs">
           <!-- 公司信息 -->
           <el-tab-pane label="公司信息" name="company">
@@ -79,7 +77,7 @@
               <el-table :data="localConfig.clientGroups" border>
                 <el-table-column type="index" label="序号" width="80" />
                 <el-table-column label="分组名称">
-                  <template #default="{ row, $index }">
+                  <template #default="{ $index }">
                     <el-input v-model="localConfig.clientGroups[$index]" />
                   </template>
                 </el-table-column>
@@ -109,7 +107,7 @@
               <el-table :data="localConfig.competitors" border>
                 <el-table-column type="index" label="序号" width="80" />
                 <el-table-column label="软件名称">
-                  <template #default="{ row, $index }">
+                  <template #default="{ $index }">
                     <el-input v-model="localConfig.competitors[$index]" />
                   </template>
                 </el-table-column>
@@ -139,7 +137,7 @@
               <el-table :data="localConfig.tags" border>
                 <el-table-column type="index" label="序号" width="80" />
                 <el-table-column label="标签名称">
-                  <template #default="{ row, $index }">
+                  <template #default="{ $index }">
                     <el-input v-model="localConfig.tags[$index]" />
                   </template>
                 </el-table-column>
@@ -169,7 +167,7 @@
               <el-table :data="localConfig.developGroups" border>
                 <el-table-column type="index" label="序号" width="80" />
                 <el-table-column label="分组名称">
-                  <template #default="{ row, $index }">
+                  <template #default="{ $index }">
                     <el-input v-model="localConfig.developGroups[$index]" />
                   </template>
                 </el-table-column>
@@ -199,7 +197,7 @@
               <el-table :data="localConfig.phases" border>
                 <el-table-column type="index" label="序号" width="80" />
                 <el-table-column label="阶段名称">
-                  <template #default="{ row, $index }">
+                  <template #default="{ $index }">
                     <el-input v-model="localConfig.phases[$index]" />
                   </template>
                 </el-table-column>
@@ -229,13 +227,13 @@
               <el-table :data="localConfig.tagIcons" border>
                 <el-table-column type="index" label="序号" width="80" />
                 <el-table-column label="标签">
-                  <template #default="{ row, $index }">
-                    <el-input v-model="localConfig.tagIcons[$index].tag" />
+                  <template #default="{ row }">
+                    <el-input v-model="row.tag" />
                   </template>
                 </el-table-column>
                 <el-table-column label="图标">
-                  <template #default="{ row, $index }">
-                    <el-input v-model="localConfig.tagIcons[$index].icon" />
+                  <template #default="{ row }">
+                    <el-input v-model="row.icon" />
                   </template>
                 </el-table-column>
                 <el-table-column label="操作" width="100">
@@ -264,8 +262,8 @@
               <el-table :data="localConfig.yearColors" border>
                 <el-table-column type="index" label="序号" width="80" />
                 <el-table-column label="年份">
-                  <template #default="{ row, $index }">
-                    <el-select v-model="localConfig.yearColors[$index].year" style="width: 100%;">
+                  <template #default="{ row }">
+                    <el-select v-model="row.year" style="width: 100%;">
                       <el-option label="2024年及以前" value="before" />
                       <el-option v-for="year in yearOptions" :key="year" :label="`${year}年`" :value="year" />
                       <el-option label="2030年及以后" value="after" />
@@ -273,13 +271,13 @@
                   </template>
                 </el-table-column>
                 <el-table-column label="标签">
-                  <template #default="{ row, $index }">
-                    <el-input v-model="localConfig.yearColors[$index].label" />
+                  <template #default="{ row }">
+                    <el-input v-model="row.label" />
                   </template>
                 </el-table-column>
                 <el-table-column label="颜色">
-                  <template #default="{ row, $index }">
-                    <el-color-picker v-model="localConfig.yearColors[$index].color" />
+                  <template #default="{ row }">
+                    <el-color-picker v-model="row.color" />
                   </template>
                 </el-table-column>
                 <el-table-column label="操作" width="100">
@@ -291,17 +289,11 @@
             </el-card>
           </el-tab-pane>
         </el-tabs>
-      </el-main>
+      </div>
+    </template>
 
-      <!-- 右侧操作栏（属性栏） -->
-      <el-aside :width="sidebarCollapsed ? '64px' : '320px'" class="left-sidebar">
-        <div class="sidebar-toggle" @click="toggleSidebar">
-          <el-icon>
-            <ArrowLeft v-if="!sidebarCollapsed" />
-            <ArrowRight v-else />
-          </el-icon>
-        </div>
-        <div class="sidebar-content" v-show="!sidebarCollapsed">
+    <!-- 右侧属性面板 -->
+    <template #attributes>
           <h2>配置管理</h2>
           <el-divider />
 
@@ -350,25 +342,22 @@
             <p>后端配置: {{ hasBackendConfig ? '已同步' : '未同步' }}</p>
             <p v-if="hasChanges" style="color: #E6A23C;">⚠️ 有未保存的更改</p>
           </div>
-        </div>
-      </el-aside>
+    </template>
+  </PhoenixPage>
 
-    </el-container>
-
-    <!-- 文件上传隐藏input -->
-    <input ref="fileInput" type="file" accept=".json" style="display: none" @change="handleFileChange" />
-  </div>
+  <!-- 文件上传隐藏input -->
+  <input ref="fileInput" type="file" accept=".json" style="display: none" @change="handleFileChange" />
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Refresh, Document, Upload, Download, FolderOpened, ArrowLeft, ArrowRight, Plus } from '@element-plus/icons-vue';
+import { Refresh, Document, Upload, Download, FolderOpened, Plus } from '@element-plus/icons-vue';
 import { dataApi } from '../api/data';
 import { useConfigStore } from '../stores/configStore';
+import PhoenixPage from '../components/PhoenixPage.vue';
 
-const configStore = useConfigStore();
-const sidebarCollapsed = ref(false);
+const attributesExpanded = ref(true);
 const activeTab = ref('company');
 const syncing = ref(false);
 const saving = ref(false);
@@ -415,10 +404,6 @@ const hasChanges = computed(() => {
   return JSON.stringify(localConfig) !== JSON.stringify(backendConfig.value);
 });
 
-// 切换侧边栏
-const toggleSidebar = () => {
-  sidebarCollapsed.value = !sidebarCollapsed.value;
-};
 
 // 刷新配置
 const handleRefresh = async () => {
@@ -429,15 +414,25 @@ const handleRefresh = async () => {
 // 加载配置
 const loadConfig = async () => {
   try {
-    // 先尝试从 localStorage 加载
+    const configStore = useConfigStore();
+    
+    // 先尝试从 Pinia store 加载（优先）
+    if (configStore.loaded && configStore.config.clientGroups.length > 0) {
+      Object.assign(localConfig, configStore.config);
+      return;
+    }
+    
+    // 如果 Pinia 没有，尝试从 localStorage 加载
     const savedConfig = localStorage.getItem('config-management');
     if (savedConfig) {
       const parsed = JSON.parse(savedConfig);
       Object.assign(localConfig, parsed);
+      // 同时更新 Pinia store
+      configStore.setConfig(parsed);
       return;
     }
 
-    // 如果没有前端配置，从后端加载
+    // 如果都没有，从后端加载
     await syncFromBackend();
   } catch (error) {
     console.error('加载配置失败:', error);
@@ -453,6 +448,9 @@ const syncFromBackend = async () => {
       const config = res.data.data;
       backendConfig.value = JSON.parse(JSON.stringify(config));
       Object.assign(localConfig, config);
+      // 同时更新 Pinia store
+      const configStore = useConfigStore();
+      configStore.setConfig(config);
       ElMessage.success('配置同步成功');
     }
   } catch (error) {
@@ -491,7 +489,11 @@ const handleSync = async () => {
 // 保存到前端
 const handleSaveToFrontend = () => {
   try {
+    // 保存到 localStorage
     localStorage.setItem('config-management', JSON.stringify(localConfig));
+    // 同时更新 Pinia store
+    const configStore = useConfigStore();
+    configStore.setConfig(localConfig as any);
     ElMessage.success('已保存到前端');
   } catch (error) {
     console.error('保存到前端失败:', error);
@@ -631,104 +633,9 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.config-view {
-  height: 100vh;
-  width: 100%;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-.config-header {
-  height: 48px;
-  background-color: #f5f7fa;
-  border-bottom: 1px solid #e0e0e0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 20px;
-  flex-shrink: 0;
-}
-
-.header-left {
-  display: flex;
-  align-items: center;
-}
-
-.config-title {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 500;
-  color: #303133;
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.config-view :deep(.el-container) {
-  flex: 1;
-  height: calc(100vh - 48px);
-  width: 100%;
-  display: flex;
-  overflow: hidden;
-}
-
-.config-view :deep(.el-aside) {
-  flex-shrink: 0;
-}
-
-.config-view :deep(.el-main) {
-  flex: 1;
-  min-width: 0;
-  width: 0; /* 确保 flex 子元素可以收缩 */
-  max-width: 800px !important; /* 限制左侧内容区域最大宽度 */
-}
-
-.left-sidebar {
-  background-color: #f5f5f5;
-  border-left: 1px solid #e0e0e0;
+.config-content {
   height: 100%;
-  overflow-y: auto;
-  position: relative;
-  transition: width 0.3s;
-}
-
-.sidebar-toggle {
-  position: absolute;
-  top: 20px;
-  left: 0;
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  background-color: #fff;
-  border: 1px solid #e0e0e0;
-  border-left: none;
-  border-radius: 0 4px 4px 0;
-  z-index: 10;
-  box-shadow: 2px 0 4px rgba(0, 0, 0, 0.1);
-  transition: all 0.3s;
-}
-
-.sidebar-toggle:hover {
-  background-color: #f0f0f0;
-  border-color: #409eff;
-}
-
-.sidebar-content {
-  padding: 20px;
-  padding-left: 40px; /* 为左侧收缩按钮留出空间 */
-}
-
-.sidebar-content h2 {
-  margin: 0 0 20px 0;
-  font-size: 18px;
+  width: 100%;
 }
 
 .action-buttons {
@@ -784,47 +691,39 @@ onMounted(() => {
   align-items: center;
 }
 
-.config-view :deep(.el-main) {
-  padding: 0;
-  height: 100vh;
-  overflow: hidden;
-  flex: 1;
-  min-width: 0;
-}
-
-.config-view :deep(.config-tabs) {
+.config-content :deep(.config-tabs) {
   height: 100%;
   width: 100%;
   display: flex;
   flex-direction: column;
 }
 
-.config-view :deep(.config-tabs .el-tabs__header) {
+.config-content :deep(.config-tabs .el-tabs__header) {
   margin: 0;
   padding: 0 0 0 36px;
   padding-top: 0;
   flex-shrink: 0;
 }
 
-.config-view :deep(.config-tabs .el-tabs__nav-wrap) {
+.config-content :deep(.config-tabs .el-tabs__nav-wrap) {
   padding-left: 0;
 }
 
-.config-view :deep(.config-tabs .el-tabs__content) {
+.config-content :deep(.config-tabs .el-tabs__content) {
   flex: 1;
   overflow: hidden;
   padding: 0 36px;
   width: 100%;
 }
 
-.config-view :deep(.config-tabs .el-tab-pane) {
+.config-content :deep(.config-tabs .el-tab-pane) {
   height: 100%;
   overflow-y: auto;
   width: 100%;
   padding: 20px 0;
 }
 
-.config-view :deep(.el-card) {
+.config-content :deep(.el-card) {
   margin-bottom: 20px;
 }
 </style>

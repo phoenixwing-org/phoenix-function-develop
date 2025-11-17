@@ -1,17 +1,21 @@
 <template>
-  <div class="function-analysis">
-    <el-card class="analysis-card">
-      <template #header>
-        <div class="card-header">
-          <span>人员需求分析</span>
-          <el-button link type="primary" @click="handleRefresh">
-            <el-icon><Refresh /></el-icon>
-            刷新数据
-          </el-button>
-        </div>
-      </template>
-      
-      <div class="analysis-content">
+  <PhoenixPage 
+    title="人员需求分析" 
+    :attributes-expanded="attributesExpanded"
+    :attributes-width="320"
+    config-key="function-analysis"
+    @update:attributes-expanded="attributesExpanded = $event"
+  >
+    <template #titleActions>
+      <el-button type="default" size="small" @click="handleRefresh" title="刷新">
+        <el-icon><Refresh /></el-icon>
+        刷新
+      </el-button>
+    </template>
+
+    <template #main>
+      <div class="function-analysis">
+        <div class="analysis-content">
         <!-- 统计摘要 -->
         <div class="summary-section">
           <el-row :gutter="20">
@@ -60,7 +64,7 @@
                 <div ref="barChartRef" style="width: 100%; height: 400px;"></div>
               </el-card>
             </el-col>
-            
+
             <!-- 饼图 -->
             <el-col :span="12">
               <el-card>
@@ -71,6 +75,68 @@
               </el-card>
             </el-col>
           </el-row>
+        </div>
+
+        <el-divider />
+
+        <!-- 按开发类型的人年分析 -->
+        <div class="develop-group-analysis-section">
+          <el-card>
+            <template #header>
+              <div class="card-header">
+                <span>按开发类型的人年分析</span>
+                <div class="chart-controls">
+                  <div class="year-selector">
+                    <el-radio-group v-model="selectedYear" size="small" @change="updateDevelopGroupChart">
+                      <el-radio-button :value="'all'">全部年份</el-radio-button>
+                      <el-radio-button v-for="year in availableYears" :key="year" :value="String(year)">
+                        {{ year }}年
+                      </el-radio-button>
+                    </el-radio-group>
+                  </div>
+                  <div class="chart-type-selector">
+                    <el-radio-group v-model="chartDisplayType" size="small" @change="updateDevelopGroupChart">
+                      <el-radio-button value="personYears">人年</el-radio-button>
+                      <el-radio-button value="functionCount">功能数</el-radio-button>
+                      <el-radio-button value="both">两者</el-radio-button>
+                    </el-radio-group>
+                  </div>
+                </div>
+              </div>
+            </template>
+
+            <el-row :gutter="20">
+              <!-- 开发类型人年柱状图 -->
+              <el-col :span="12">
+                <div ref="developGroupChartRef" style="width: 100%; height: 400px;"></div>
+              </el-col>
+
+              <!-- 开发类型人年表格 -->
+              <el-col :span="12">
+                <el-table :data="developGroupStatistics" style="width: 100%" border>
+                  <el-table-column prop="developGroup" label="开发类型" width="150" />
+                  <el-table-column prop="personMonths" label="人月数" width="120" align="right">
+                    <template #default="{ row }">
+                      <span style="font-weight: bold; color: #409EFF;">{{ row.personMonths.toFixed(1) }}</span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="personYears" label="人年" width="120" align="right">
+                    <template #default="{ row }">
+                      <span style="font-weight: bold; color: #67C23A;">{{ row.personYears.toFixed(1) }}</span>
+                    </template>
+                  </el-table-column>
+                  <el-table-column prop="functionCount" label="功能数量" width="100" align="right" />
+                  <el-table-column prop="percentage" label="占比" width="100" align="right">
+                    <template #default="{ row }">
+                      <span style="font-weight: bold; color: #606266;">
+                        {{ formatPercentage(row.percentage) }}%
+                      </span>
+                    </template>
+                  </el-table-column>
+                </el-table>
+              </el-col>
+            </el-row>
+          </el-card>
         </div>
 
         <el-divider />
@@ -104,28 +170,80 @@
             </el-table>
           </el-card>
         </div>
+        </div>
       </div>
-    </el-card>
-  </div>
+    </template>
+
+    <template #attributes>
+      <div class="attributes-panel">
+        <h3>统计摘要</h3>
+        <div class="stat-item">
+          <span class="stat-label">总人月数：</span>
+          <span class="stat-value">{{ totalPersonMonths.toFixed(1) }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">有数据功能数：</span>
+          <span class="stat-value">{{ functionCountWithData }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">覆盖年份数：</span>
+          <span class="stat-value">{{ yearCount }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">平均人月/年：</span>
+          <span class="stat-value">{{ averagePerYear.toFixed(1) }}</span>
+        </div>
+        
+        <el-divider />
+        
+        <h3>开发类型分析设置</h3>
+        <div class="setting-item">
+          <span class="setting-label">选中年份：</span>
+          <el-tag size="small">{{ selectedYear === 'all' ? '全部年份' : `${selectedYear}年` }}</el-tag>
+        </div>
+        <div class="setting-item">
+          <span class="setting-label">显示类型：</span>
+          <el-tag size="small">{{ getDisplayTypeLabel(chartDisplayType) }}</el-tag>
+        </div>
+        
+        <el-divider />
+        
+        <h3>快捷操作</h3>
+        <el-button type="primary" @click="handleRefresh" style="width: 100%;">
+          <el-icon><Refresh /></el-icon>
+          刷新数据
+        </el-button>
+      </div>
+    </template>
+  </PhoenixPage>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick, watch } from 'vue';
+import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue';
 import { Refresh } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
-import type { FunctionItem } from '../api/data';
+import PhoenixPage from './PhoenixPage.vue';
 import * as echarts from 'echarts';
 
 const functionStore = useFunctionStore();
+const attributesExpanded = ref(true);
 const barChartRef = ref<HTMLDivElement>();
 const pieChartRef = ref<HTMLDivElement>();
+const developGroupChartRef = ref<HTMLDivElement>();
 let barChart: echarts.ECharts | null = null;
 let pieChart: echarts.ECharts | null = null;
+let developGroupChart: echarts.ECharts | null = null;
+
+// 选中的年份（用于开发类型分析）
+const selectedYear = ref<string>('all');
+
+// 图表显示类型：人年、功能数、或两者
+const chartDisplayType = ref<'personYears' | 'functionCount' | 'both'>('both');
 
 // 按年份统计人月数
 const yearStatistics = computed(() => {
   const yearMap = new Map<number, { personMonths: number; functionCount: number }>();
-  
+
   functionStore.functionList.forEach(item => {
     if (item.targetYear && item.personMonths != null && item.personMonths > 0) {
       const year = item.targetYear;
@@ -135,9 +253,9 @@ const yearStatistics = computed(() => {
       yearMap.set(year, current);
     }
   });
-  
+
   const total = Array.from(yearMap.values()).reduce((sum, item) => sum + item.personMonths, 0);
-  
+
   return Array.from(yearMap.entries())
     .map(([year, data]) => ({
       year,
@@ -155,7 +273,7 @@ const totalPersonMonths = computed(() => {
 
 // 有数据的功能数
 const functionCountWithData = computed(() => {
-  return functionStore.functionList.filter(item => 
+  return functionStore.functionList.filter(item =>
     item.personMonths != null && item.personMonths > 0
   ).length;
 });
@@ -170,12 +288,53 @@ const averagePerYear = computed(() => {
   return yearCount.value > 0 ? totalPersonMonths.value / yearCount.value : 0;
 });
 
-// 获取进度条颜色
-const getProgressColor = (percentage: number): string => {
-  if (percentage >= 30) return '#67C23A';
-  if (percentage >= 15) return '#E6A23C';
-  return '#F56C6C';
-};
+// 可用的年份列表
+const availableYears = computed(() => {
+  const years = new Set<number>();
+  functionStore.functionList.forEach(item => {
+    if (item.targetYear) {
+      years.add(item.targetYear);
+    }
+  });
+  return Array.from(years).sort((a, b) => a - b);
+});
+
+// 按开发类型统计人年数（根据选中的年份筛选）
+const developGroupStatistics = computed(() => {
+  const developGroupMap = new Map<string, { personMonths: number; functionCount: number }>();
+
+  functionStore.functionList.forEach(item => {
+    // 筛选条件：有开发类型、有人月数、符合选中年份
+    if (item.developGroup && item.personMonths != null && item.personMonths > 0) {
+      // 如果选择了特定年份，只统计该年份的数据
+      if (selectedYear.value !== 'all' && item.targetYear !== Number(selectedYear.value)) {
+        return;
+      }
+      // 如果选择了全部年份，统计所有有目标年份的数据
+      if (selectedYear.value === 'all' && !item.targetYear) {
+        return;
+      }
+
+      const group = item.developGroup;
+      const current = developGroupMap.get(group) || { personMonths: 0, functionCount: 0 };
+      current.personMonths += item.personMonths;
+      current.functionCount += 1;
+      developGroupMap.set(group, current);
+    }
+  });
+
+  const total = Array.from(developGroupMap.values()).reduce((sum, item) => sum + item.personMonths, 0);
+
+  return Array.from(developGroupMap.entries())
+    .map(([developGroup, data]) => ({
+      developGroup,
+      personMonths: data.personMonths,
+      personYears: data.personMonths / 12, // 人年 = 人月/12
+      functionCount: data.functionCount,
+      percentage: total > 0 ? (data.personMonths / total) * 100 : 0,
+    }))
+    .sort((a, b) => b.personYears - a.personYears); // 按人年数降序排列
+});
 
 // 格式化占比（保留1位小数或整数）
 const formatPercentage = (percentage: number): string => {
@@ -185,19 +344,29 @@ const formatPercentage = (percentage: number): string => {
   return percentage.toFixed(1);
 };
 
+// 获取显示类型标签
+const getDisplayTypeLabel = (type: 'personYears' | 'functionCount' | 'both'): string => {
+  const labelMap = {
+    'personYears': '人年',
+    'functionCount': '功能数',
+    'both': '两者',
+  };
+  return labelMap[type] || type;
+};
+
 // 初始化柱状图
 const initBarChart = () => {
   if (!barChartRef.value) return;
-  
+
   if (barChart) {
     barChart.dispose();
   }
-  
+
   barChart = echarts.init(barChartRef.value);
-  
+
   const years = yearStatistics.value.map(item => item.year.toString());
   const personMonths = yearStatistics.value.map(item => item.personMonths);
-  
+
   const option = {
     title: {
       text: '按年份统计人月数',
@@ -209,7 +378,13 @@ const initBarChart = () => {
     tooltip: {
       trigger: 'axis',
       formatter: (params: any) => {
+        if (!Array.isArray(params) || !params[0]) {
+          return '';
+        }
         const data = params[0];
+        if (!data || data.value == null) {
+          return '';
+        }
         return `${data.name}年<br/>人月数: ${data.value.toFixed(1)}`;
       },
     },
@@ -240,7 +415,12 @@ const initBarChart = () => {
         label: {
           show: true,
           position: 'top',
-          formatter: (params: any) => params.value.toFixed(1),
+          formatter: (params: any) => {
+            if (params?.value != null && typeof params.value === 'number') {
+              return params.value.toFixed(1);
+            }
+            return '';
+          },
         },
       },
     ],
@@ -252,25 +432,25 @@ const initBarChart = () => {
       containLabel: true,
     },
   };
-  
+
   barChart.setOption(option);
 };
 
 // 初始化饼图
 const initPieChart = () => {
   if (!pieChartRef.value) return;
-  
+
   if (pieChart) {
     pieChart.dispose();
   }
-  
+
   pieChart = echarts.init(pieChartRef.value);
-  
+
   const data = yearStatistics.value.map(item => ({
     value: item.personMonths,
     name: `${item.year}年`,
   }));
-  
+
   const option = {
     title: {
       text: '按年份分布',
@@ -282,7 +462,12 @@ const initPieChart = () => {
     tooltip: {
       trigger: 'item',
       formatter: (params: any) => {
-        return `${params.name}<br/>人月数: ${params.value.toFixed(1)}<br/>占比: ${params.percent}%`;
+        if (!params || params.value == null) {
+          return '';
+        }
+        const value = typeof params.value === 'number' ? params.value.toFixed(1) : params.value;
+        const percent = params.percent != null ? params.percent : 0;
+        return `${params.name || ''}<br/>人月数: ${value}<br/>占比: ${percent}%`;
       },
     },
     legend: {
@@ -316,8 +501,253 @@ const initPieChart = () => {
       },
     ],
   };
-  
+
   pieChart.setOption(option);
+};
+
+// 初始化开发类型人年分析图表
+const initDevelopGroupChart = () => {
+  if (!developGroupChartRef.value) return;
+
+  if (developGroupChart) {
+    developGroupChart.dispose();
+  }
+
+  developGroupChart = echarts.init(developGroupChartRef.value);
+
+  const developGroups = developGroupStatistics.value.map(item => item.developGroup);
+  const personYears = developGroupStatistics.value.map(item => item.personYears);
+  const functionCounts = developGroupStatistics.value.map(item => item.functionCount);
+
+  // 根据显示类型决定标题和系列
+  let titleText = '';
+  let yAxisName = '';
+  let series: any[] = [];
+
+  if (chartDisplayType.value === 'personYears') {
+    titleText = selectedYear.value === 'all'
+      ? '各开发类型人年统计（全部年份）'
+      : `各开发类型人年统计（${selectedYear.value}年）`;
+    yAxisName = '人年';
+    series = [
+      {
+        name: '人年',
+        type: 'bar',
+        data: personYears,
+        itemStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: '#95d475' },
+            { offset: 0.5, color: '#67c23a' },
+            { offset: 1, color: '#529b2e' },
+          ]),
+        },
+        label: {
+          show: true,
+          position: 'top',
+          formatter: (params: any) => {
+            if (params?.value != null && typeof params.value === 'number') {
+              return params.value.toFixed(1);
+            }
+            return '';
+          },
+        },
+      },
+    ];
+  } else if (chartDisplayType.value === 'functionCount') {
+    titleText = selectedYear.value === 'all'
+      ? '各开发类型功能数统计（全部年份）'
+      : `各开发类型功能数统计（${selectedYear.value}年）`;
+    yAxisName = '功能数';
+    series = [
+      {
+        name: '功能数',
+        type: 'bar',
+        data: functionCounts,
+        itemStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: '#a0cfff' },
+            { offset: 0.5, color: '#409eff' },
+            { offset: 1, color: '#337ecc' },
+          ]),
+        },
+        label: {
+          show: true,
+          position: 'top',
+          formatter: (params: any) => {
+            if (params?.value != null) {
+              return params.value.toString();
+            }
+            return '';
+          },
+        },
+      },
+    ];
+  } else {
+    // 两者都显示
+    titleText = selectedYear.value === 'all'
+      ? '各开发类型统计（全部年份）'
+      : `各开发类型统计（${selectedYear.value}年）`;
+    yAxisName = '';
+    series = [
+      {
+        name: '人年',
+        type: 'bar',
+        data: personYears,
+        yAxisIndex: 0,
+        itemStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: '#95d475' },
+            { offset: 0.5, color: '#67c23a' },
+            { offset: 1, color: '#529b2e' },
+          ]),
+        },
+        label: {
+          show: true,
+          position: 'top',
+          formatter: (params: any) => {
+            if (params?.value != null && typeof params.value === 'number') {
+              return params.value.toFixed(1);
+            }
+            return '';
+          },
+        },
+      },
+      {
+        name: '功能数',
+        type: 'bar',
+        data: functionCounts,
+        yAxisIndex: 1,
+        itemStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: '#a0cfff' },
+            { offset: 0.5, color: '#409eff' },
+            { offset: 1, color: '#337ecc' },
+          ]),
+        },
+        label: {
+          show: true,
+          position: 'top',
+          formatter: (params: any) => {
+            if (params?.value != null) {
+              return params.value.toString();
+            }
+            return '';
+          },
+        },
+      },
+    ];
+  }
+
+  const option: any = {
+    title: {
+      text: titleText,
+      left: 'center',
+      textStyle: {
+        fontSize: 16,
+      },
+    },
+    tooltip: {
+      trigger: 'axis',
+      formatter: (params: any) => {
+        if (Array.isArray(params)) {
+          // 双柱状图
+          if (!params[0] || params[0].dataIndex == null) {
+            return '';
+          }
+          const personYearData = params.find((p: any) => p.seriesName === '人年');
+          const functionCountData = params.find((p: any) => p.seriesName === '功能数');
+          const item = developGroupStatistics.value[params[0].dataIndex];
+          if (!item) {
+            return '';
+          }
+          let result = `${params[0].name || ''}<br/>`;
+          if (personYearData && personYearData.value != null) {
+            result += `人年: ${personYearData.value.toFixed(1)}<br/>`;
+          }
+          if (functionCountData && functionCountData.value != null) {
+            result += `功能数: ${functionCountData.value}<br/>`;
+          }
+          result += `人月: ${item.personMonths.toFixed(1)}`;
+          return result;
+        } else {
+          // 单柱状图
+          const data = params;
+          if (!data || data.dataIndex == null) {
+            return '';
+          }
+          const item = developGroupStatistics.value[data.dataIndex];
+          if (!item) {
+            return '';
+          }
+          const valueStr = data.value != null
+            ? (data.value.toFixed ? data.value.toFixed(1) : String(data.value))
+            : '0';
+          return `${data.name || ''}<br/>${data.seriesName || ''}: ${valueStr}<br/>人月: ${item.personMonths.toFixed(1)}<br/>功能数: ${item.functionCount}`;
+        }
+      },
+    },
+    legend: {
+      data: chartDisplayType.value === 'both' ? ['人年', '功能数'] : [chartDisplayType.value === 'personYears' ? '人年' : '功能数'],
+      top: 30,
+    },
+    xAxis: {
+      type: 'category',
+      data: developGroups,
+      name: '开发类型',
+      axisLabel: {
+        rotate: 45,
+      },
+    },
+    yAxis: chartDisplayType.value === 'both' ? [
+      {
+        type: 'value',
+        name: '人年',
+        position: 'left',
+        axisLabel: {
+          formatter: '{value}',
+        },
+      },
+      {
+        type: 'value',
+        name: '功能数',
+        position: 'right',
+        axisLabel: {
+          formatter: '{value}',
+        },
+      },
+    ] : {
+      type: 'value',
+      name: yAxisName,
+    },
+    series,
+    grid: {
+      left: '10%',
+      right: chartDisplayType.value === 'both' ? '10%' : '10%',
+      bottom: '20%',
+      top: '20%',
+      containLabel: true,
+    },
+  };
+
+  developGroupChart.setOption(option);
+};
+
+// 更新开发类型图表
+const updateDevelopGroupChart = () => {
+  nextTick(() => {
+    if (!developGroupChartRef.value) return;
+
+    if (developGroupChartRef.value.clientWidth === 0 || developGroupChartRef.value.clientHeight === 0) {
+      setTimeout(() => {
+        if (developGroupChartRef.value && developGroupChartRef.value.clientWidth > 0) {
+          initDevelopGroupChart();
+        }
+      }, 100);
+      return;
+    }
+
+    initDevelopGroupChart();
+  });
 };
 
 // 刷新图表
@@ -327,7 +757,7 @@ const updateCharts = () => {
     if (!barChartRef.value || !pieChartRef.value) {
       return;
     }
-    
+
     // 检查元素是否有尺寸
     if (barChartRef.value.clientWidth === 0 || barChartRef.value.clientHeight === 0) {
       // 如果还没有尺寸，延迟初始化
@@ -341,9 +771,10 @@ const updateCharts = () => {
       }, 100);
       return;
     }
-    
+
     initBarChart();
     initPieChart();
+    updateDevelopGroupChart();
   });
 };
 
@@ -405,6 +836,36 @@ watch(
   { immediate: false }
 );
 
+// 监听窗口大小变化
+const handleResize = () => {
+  if (isInitialized.value) {
+    try {
+      barChart?.resize();
+      pieChart?.resize();
+      developGroupChart?.resize();
+    } catch (error) {
+      console.error('图表resize错误:', error);
+    }
+  }
+};
+
+// 监听选中年份变化
+watch(selectedYear, () => {
+  if (isInitialized.value) {
+    updateDevelopGroupChart();
+  }
+});
+
+// 监听开发类型统计数据变化
+watch(
+  () => developGroupStatistics.value.length,
+  () => {
+    if (isInitialized.value) {
+      updateDevelopGroupChart();
+    }
+  }
+);
+
 onMounted(() => {
   // 如果组件挂载时已经是激活状态，初始化图表（只执行一次）
   if (props.active && !isInitialized.value) {
@@ -417,25 +878,20 @@ onMounted(() => {
       }
     }, 300);
   }
-  
-  // 监听窗口大小变化
-  const handleResize = () => {
-    if (isInitialized.value) {
-      try {
-        barChart?.resize();
-        pieChart?.resize();
-      } catch (error) {
-        console.error('图表resize错误:', error);
-      }
-    }
-  };
-  
+
   window.addEventListener('resize', handleResize);
-  
-  // 清理函数
-  return () => {
-    window.removeEventListener('resize', handleResize);
-  };
+});
+
+// 清理函数
+onUnmounted(() => {
+  window.removeEventListener('resize', handleResize);
+  // 销毁图表实例
+  barChart?.dispose();
+  pieChart?.dispose();
+  developGroupChart?.dispose();
+  barChart = null;
+  pieChart = null;
+  developGroupChart = null;
 });
 </script>
 
@@ -446,18 +902,14 @@ onMounted(() => {
   overflow-x: hidden;
 }
 
-.analysis-card {
-  min-height: 100%;
+.analysis-content {
+  padding: 20px;
 }
 
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-}
-
-.analysis-content {
-  padding: 20px;
 }
 
 .summary-section {
@@ -471,5 +923,84 @@ onMounted(() => {
 .table-section {
   margin-top: 20px;
 }
-</style>
 
+.develop-group-analysis-section {
+  margin-bottom: 20px;
+}
+
+.chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.year-selector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.chart-type-selector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.attributes-panel h3 {
+  margin: 0 0 15px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  padding: 8px 0;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: #606266;
+}
+
+.stat-value {
+  font-size: 13px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.setting-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 8px 0;
+}
+
+.setting-label {
+  font-size: 13px;
+  color: #606266;
+  margin-right: 10px;
+}
+
+.attributes-panel .el-button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 0 !important;
+}
+
+.attributes-panel .el-button .el-icon {
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
+.attributes-panel .el-button span {
+  flex: 1;
+  text-align: left;
+}
+</style>

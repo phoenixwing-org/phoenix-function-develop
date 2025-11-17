@@ -32,6 +32,11 @@ cd backend && pnpm install # 后端依赖
 cd frontend && pnpm install # 前端依赖
 ```
 
+### config.json
+把 backend/config/config.example.json复制为 config.json
+修改为自定义内容。
+就可以适配个性需求。
+
 ### 启动项目
 
 ```bash

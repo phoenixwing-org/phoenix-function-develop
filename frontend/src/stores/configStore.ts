@@ -60,6 +60,30 @@ export const useConfigStore = defineStore('config', {
         return;
       }
       
+      // 优先从 localStorage 的前端配置读取
+      try {
+        const frontendConfig = localStorage.getItem('config-management');
+        if (frontendConfig) {
+          const parsed = JSON.parse(frontendConfig) as ConfigData;
+          const newConfig: ConfigData = {
+            ...parsed,
+            phases: parsed.phases || [],
+            tagIcons: parsed.tagIcons || [],
+            yearColors: parsed.yearColors || [],
+            clientGroups: parsed.clientGroups || [],
+            competitors: parsed.competitors || [],
+            tags: parsed.tags || [],
+            developGroups: parsed.developGroups || [],
+          };
+          this.config = newConfig;
+          this.loaded = true;
+          return;
+        }
+      } catch (e) {
+        console.warn('读取前端配置失败:', e);
+      }
+      
+      // 如果前端配置不存在，从后端加载
       try {
         const res = await dataApi.getConfig();
         if (res.data.code === 200 && res.data.data) {

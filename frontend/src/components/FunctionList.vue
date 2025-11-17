@@ -1,17 +1,24 @@
 <template>
-  <div class="function-list">
-    <el-card class="list-card">
-      <template #header>
-        <div class="card-header">
-          <span>功能列表</span>
-          <el-button type="primary" @click="handleAdd">
-            <el-icon><Plus /></el-icon>
-            添加
-          </el-button>
-        </div>
-      </template>
-      
-      <div class="list-content">
+  <PhoenixPage 
+    title="功能列表" 
+    :attributes-expanded="attributesExpanded"
+    :attributes-width="320"
+    config-key="function-list"
+    @update:attributes-expanded="attributesExpanded = $event"
+  >
+    <template #titleActions>
+      <el-button type="default" size="small" @click="handleRefresh" title="刷新">
+        <el-icon><Refresh /></el-icon>
+        刷新
+      </el-button>
+      <el-button type="primary" @click="handleAdd">
+        <el-icon><Plus /></el-icon>
+        添加
+      </el-button>
+    </template>
+
+    <template #main>
+      <div class="function-list">
         <!-- 搜索和筛选 -->
         <div class="toolbar">
           <el-input
@@ -49,7 +56,6 @@
             style="width: 100%;"
             @selection-change="handleSelectionChange"
             v-loading="loading"
-            height="100%"
           >
         <el-table-column type="selection" width="55" />
         <el-table-column prop="function" label="功能名称" width="200" fixed="left" />
@@ -90,9 +96,60 @@
           />
         </div>
       </div>
-    </el-card>
+    </template>
+
+    <template #attributes>
+      <div class="attributes-panel">
+        <h3>数据统计</h3>
+        <div class="stat-item">
+          <span class="stat-label">总记录数：</span>
+          <span class="stat-value">{{ functionStore.functionList.length }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">当前显示：</span>
+          <span class="stat-value">{{ tableData.length }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">已选中：</span>
+          <span class="stat-value">{{ selectedIds.length }}</span>
+        </div>
+        
+        <el-divider />
+        
+        <h3>筛选条件</h3>
+        <div class="filter-info">
+          <div class="filter-item" v-if="searchKeyword">
+            <span class="filter-label">搜索关键词：</span>
+            <el-tag size="small">{{ searchKeyword }}</el-tag>
+          </div>
+          <div class="filter-item" v-if="filters.clientGroup">
+            <span class="filter-label">自定义分组：</span>
+            <el-tag size="small">{{ filters.clientGroup }}</el-tag>
+          </div>
+          <div class="filter-item" v-if="filters.competitor">
+            <span class="filter-label">对标软件：</span>
+            <el-tag size="small">{{ filters.competitor }}</el-tag>
+          </div>
+          <div v-if="!searchKeyword && !filters.clientGroup && !filters.competitor" class="no-filter">
+            <span style="color: #909399; font-size: 12px;">暂无筛选条件</span>
+          </div>
+        </div>
+        
+        <el-divider />
+        
+        <h3>快捷操作</h3>
+        <el-button type="primary" @click="handleAdd" style="width: 100%; margin-bottom: 10px;">
+          <el-icon><Plus /></el-icon>
+          添加功能
+        </el-button>
+        <el-button type="danger" @click="handleBatchDelete" :disabled="selectedIds.length === 0" style="width: 100%;">
+          批量删除 ({{ selectedIds.length }})
+        </el-button>
+      </div>
+    </template>
+  </PhoenixPage>
     
-    <!-- 添加/编辑对话框 -->
+  <!-- 添加/编辑对话框 -->
     <el-dialog
       v-model="dialogVisible"
       :title="dialogTitle"
@@ -173,15 +230,17 @@
         <el-button type="primary" @click="handleSubmit">确定</el-button>
       </template>
     </el-dialog>
-  </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus } from '@element-plus/icons-vue';
+import { Plus, Refresh } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
+import PhoenixPage from './PhoenixPage.vue';
+
+const attributesExpanded = ref(true);
 // TODO: 后续功能 - 从后端加载数据
 // import { dataApi } from '../api/data';
 import type { FunctionItem } from '../api/data';
@@ -285,6 +344,12 @@ const refresh = () => {
   searchKeyword.value = searchKeyword.value; // 触发响应式更新
 };
 
+// 处理刷新按钮点击
+const handleRefresh = () => {
+  refresh();
+  ElMessage.success('已刷新');
+};
+
 // 暴露方法供父组件调用
 defineExpose({
   loadData,
@@ -376,31 +441,11 @@ onMounted(() => {
 
 <style scoped>
 .function-list {
+  width: 100%;
   height: 100%;
   display: flex;
   flex-direction: column;
-}
-
-.list-card {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.list-card :deep(.el-card__body) {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
   overflow: hidden;
-  padding: 20px;
-}
-
-.list-content {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  min-height: 0;
 }
 
 .card-header {
@@ -420,12 +465,14 @@ onMounted(() => {
 
 .table-container {
   flex: 1;
-  overflow: hidden;
   min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  max-height: calc(100vh - 250px);
 }
 
 .table-container :deep(.el-table) {
-  height: 100%;
+  width: 100%;
 }
 
 .table-container :deep(.el-table__body-wrapper) {
@@ -434,9 +481,77 @@ onMounted(() => {
 
 .pagination-container {
   flex-shrink: 0;
-  padding-top: 20px;
+  padding: 20px 0;
   display: flex;
   justify-content: flex-end;
+  background-color: #fff;
+  width: 100%;
+}
+
+.attributes-panel h3 {
+  margin: 0 0 15px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  padding: 8px 0;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: #606266;
+}
+
+.stat-value {
+  font-size: 13px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.filter-info {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.filter-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+}
+
+.filter-label {
+  font-size: 13px;
+  color: #606266;
+}
+
+.no-filter {
+  padding: 8px 0;
+  text-align: center;
+}
+
+.attributes-panel .el-button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 0 !important;
+}
+
+.attributes-panel .el-button .el-icon {
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
+.attributes-panel .el-button span {
+  flex: 1;
+  text-align: left;
 }
 </style>
 

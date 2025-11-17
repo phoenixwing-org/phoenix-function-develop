@@ -1,203 +1,246 @@
 <template>
-  <div class="function-table">
-    <el-card class="table-card" :style="{ maxWidth: panoramaWidth + 'px', margin: '0 auto' }">
-      <template #header>
-        <div class="card-header">
-          <span>全景图</span>
-          <div class="header-actions">
-            <el-select v-model="rowGroupBy" placeholder="行分类方式" size="small" style="width: 150px; margin-right: 10px;" @change="handleRowGroupChange">
-              <el-option label="行-按自定义分组" value="clientGroup" :disabled="colGroupBy === 'clientGroup'" />
-              <el-option label="行-按目标年份" value="targetYear" :disabled="colGroupBy === 'targetYear'" />
-              <el-option label="行-按对标软件" value="competitor" :disabled="colGroupBy === 'competitor'" />
-              <el-option label="行-按标签" value="tag" :disabled="colGroupBy === 'tag'" />
-              <el-option label="行-按开发分组" value="developGroup" :disabled="colGroupBy === 'developGroup'" />
-            </el-select>
-            <el-select v-model="colGroupBy" placeholder="列分类方式" size="small" style="width: 150px; margin-right: 10px;" @change="handleColGroupChange">
-              <el-option label="列-按对标软件" value="competitor" :disabled="rowGroupBy === 'competitor'" />
-              <el-option label="列-按目标年份" value="targetYear" :disabled="rowGroupBy === 'targetYear'" />
-              <el-option label="列-按自定义分组" value="clientGroup" :disabled="rowGroupBy === 'clientGroup'" />
-              <el-option label="列-按标签" value="tag" :disabled="rowGroupBy === 'tag'" />
-              <el-option label="列-按开发分组" value="developGroup" :disabled="rowGroupBy === 'developGroup'" />
-            </el-select>
-            <el-input-number v-model="panoramaWidth" :min="800" :max="5000" :step="100" size="small"
-              style="width: 150px; margin-right: 10px;" />
-            <span class="config-label">全景图宽度(px)</span>
-            <el-button link type="primary" @click="handleRefresh" :loading="loading">
-              <el-icon>
-                <Refresh />
-              </el-icon>
-              刷新数据
-            </el-button>
-            <el-button v-if="showLegend" link type="primary" @click="showLegend = false">
-              隐藏图例
-            </el-button>
-            <el-button v-else link type="primary" @click="showLegend = true">
-              显示图例
-            </el-button>
-            <el-checkbox v-model="showPersonMonths" style="margin-left: 10px;">
-              显示人月
-            </el-checkbox>
-            <el-button link type="primary" @click="handleScreenshot" :loading="screenshotLoading">
-              <el-icon>
-                <Camera />
-              </el-icon>
-              截图
-            </el-button>
-          </div>
-        </div>
-      </template>
+  <PhoenixPage title="全景图" :attributes-expanded="attributesExpanded" :attributes-width="400" config-key="function-table"
+    @update:attributes-expanded="attributesExpanded = $event">
+    <template #titleActions>
+      <el-select v-model="rowGroupBy" placeholder="行分类方式" size="small" style="width: 150px; margin-right: 10px;"
+        @change="handleRowGroupChange">
+        <el-option label="行-按自定义分组" value="clientGroup" :disabled="colGroupBy === 'clientGroup'" />
+        <el-option label="行-按目标年份" value="targetYear" :disabled="colGroupBy === 'targetYear'" />
+        <el-option label="行-按对标软件" value="competitor" :disabled="colGroupBy === 'competitor'" />
+        <el-option label="行-按标签" value="tag" :disabled="colGroupBy === 'tag'" />
+        <el-option label="行-按开发分组" value="developGroup" :disabled="colGroupBy === 'developGroup'" />
+      </el-select>
+      <el-select v-model="colGroupBy" placeholder="列分类方式" size="small" style="width: 150px; margin-right: 10px;"
+        @change="handleColGroupChange">
+        <el-option label="列-按对标软件" value="competitor" :disabled="rowGroupBy === 'competitor'" />
+        <el-option label="列-按目标年份" value="targetYear" :disabled="rowGroupBy === 'targetYear'" />
+        <el-option label="列-按自定义分组" value="clientGroup" :disabled="rowGroupBy === 'clientGroup'" />
+        <el-option label="列-按标签" value="tag" :disabled="rowGroupBy === 'tag'" />
+        <el-option label="列-按开发分组" value="developGroup" :disabled="rowGroupBy === 'developGroup'" />
+      </el-select>
+      <span class="config-label">全景图宽度(px)</span>
+      <el-input-number v-model="panoramaWidth" :min="800" :max="5000" :step="100" size="small"
+        style="width: 150px; margin-right: 10px;" />
 
-      <!-- 表格容器 -->
-      <div class="table-wrapper" v-loading="loading">
-        <div v-if="rows.length === 0 || columns.length === 0" class="empty-tip">
-          <el-empty description="暂无数据，请先导入Excel文件" />
-        </div>
-        <table v-else class="group-table" :style="{ tableLayout: 'fixed' }">
-          <colgroup>
-            <col style="width: 36px;" />
-            <col v-for="col in columns" :key="col" :style="{ width: `calc((100% - 36px) / ${columns.length})` }" />
-          </colgroup>
-          <!-- 屋顶标题行 -->
-          <thead class="roof-header">
-            <tr>
-              <th :colspan="columns.length + 1" >
-                <div class="roof-cell-content">
-                  <div class="roof-title">{{ panoramaTitle }}</div>
-                  <div class="roof-subtitle">{{ panoramaSubtitle }}</div>
+      <el-button link type="primary" @click="handleScreenshot" :loading="screenshotLoading">
+        <el-icon>
+          <Camera />
+        </el-icon>
+        截图
+      </el-button>
+      <el-button link type="primary" @click="handleRefresh" :loading="loading">
+        <el-icon>
+          <Refresh />
+        </el-icon>
+        刷新数据
+      </el-button>
+
+    </template>
+
+    <template #main>
+      <div class="function-table">
+        <el-card class="table-card" :style="{ maxWidth: panoramaWidth + 'px', margin: '0 auto' }">
+          <!-- 表格容器 -->
+          <div class="table-wrapper" v-loading="loading">
+            <div v-if="rows.length === 0 || columns.length === 0" class="empty-tip">
+              <el-empty description="暂无数据，请先导入Excel文件" />
+            </div>
+            <table v-else class="group-table" :style="{ tableLayout: 'fixed' }">
+              <colgroup>
+                <col style="width: 36px;" />
+                <col v-for="col in columns" :key="col" :style="{ width: `calc((100% - 36px) / ${columns.length})` }" />
+              </colgroup>
+              <!-- 屋顶标题行 -->
+              <thead class="roof-header">
+                <tr>
+                  <th :colspan="columns.length + 1">
+                    <div class="roof-cell-content">
+                      <div class="roof-title">{{ panoramaTitle }}</div>
+                      <div class="roof-subtitle">{{ panoramaSubtitle }}</div>
+                    </div>
+                  </th>
+                </tr>
+              </thead>
+              <!-- 分类标签行 -->
+              <thead class="category-header">
+                <tr>
+                  <th class="category-cell first-column-header sticky-header sticky-corner vertical-text">
+                    分类
+                  </th>
+                  <th v-for="col in columns" :key="col" class="category-cell col-header">
+                    <div>{{ getColumnLabel(col) }}</div>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="row in rows" :key="row">
+                  <td class="first-column-cell">
+                    <div class="first-column-content">{{ getRowLabel(row) }}</div>
+                  </td>
+                  <td v-for="col in columns" :key="`${row}-${col}`" class="cell"
+                    :class="{ 'drag-over': dragOverCell === `${row}-${col}` }"
+                    @dragover.prevent="handleDragOver(row, col)" @dragleave="handleDragLeave"
+                    @drop="handleDrop(row, col)">
+                    <div class="cell-content">
+                      <div v-for="item in getCellData(row, col)" :key="item.id" class="function-tag" :style="{
+                        backgroundColor: getYearColor(item.targetYear),
+                        color: '#fff'
+                      }" draggable="true" @dragstart="handleDragStart(item, $event)" @dblclick="handleTagClick(item)">
+                        <span v-if="getTagIcon(item.tag)" class="tag-icon">{{ getTagIcon(item.tag) }}</span>
+                        <span class="tag-text">{{ item.function }}</span>
+                        <span v-if="showPersonMonths && item.personMonths != null" class="person-months">
+                          ({{ formatPersonMonths(item.personMonths) }})
+                        </span>
+                      </div>
+                      <span v-if="getCellData(row, col).length === 0" class="empty-cell" style="grid-column: 1 / -1;">
+                        -
+                      </span>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- 图例说明 -->
+          <div v-if="showLegend" class="legend">
+            <div class="legend-section">
+              <span class="legend-title">年份颜色对应关系：</span>
+              <div class="legend-items">
+                <div v-for="config in yearColorConfig" :key="config.year" class="legend-item">
+                  <el-checkbox v-model="visibleYears[getYearKey(config.year)]" @change="handleYearVisibilityChange"
+                    style="margin-right: 8px;" />
+                  <el-tag :style="{
+                    backgroundColor: config.color,
+                    color: '#fff',
+                    border: 'none'
+                  }">
+                    {{ config.label }}
+                  </el-tag>
                 </div>
-              </th>
-            </tr>
-          </thead>
-          <!-- 分类标签行 -->
-          <thead class="category-header">
-            <tr>
-              <th class="category-cell first-column-header sticky-header sticky-corner vertical-text">
-                分类
-              </th>
-              <th v-for="col in columns" :key="col" class="category-cell col-header">
-                <div>{{ getColumnLabel(col) }}</div>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in rows" :key="row">
-              <td class="first-column-cell">
-                <div class="first-column-content">{{ getRowLabel(row) }}</div>
-              </td>
-              <td v-for="col in columns" :key="`${row}-${col}`" class="cell"
-                :class="{ 'drag-over': dragOverCell === `${row}-${col}` }" @dragover.prevent="handleDragOver(row, col)"
-                @dragleave="handleDragLeave" @drop="handleDrop(row, col)">
-                <div class="cell-content">
-                  <div v-for="item in getCellData(row, col)" :key="item.id" class="function-tag" :style="{
-                    backgroundColor: getYearColor(item.targetYear),
-                    color: '#fff'
-                  }" draggable="true" @dragstart="handleDragStart(item, $event)" @dblclick="handleTagClick(item)">
-                    <span v-if="getTagIcon(item.tag)" class="tag-icon">{{ getTagIcon(item.tag) }}</span>
-                    <span class="tag-text">{{ item.function }}</span>
-                    <span v-if="showPersonMonths && item.personMonths != null" class="person-months">
-                      ({{ formatPersonMonths(item.personMonths) }})
-                    </span>
-                  </div>
-                  <span v-if="getCellData(row, col).length === 0" class="empty-cell" style="grid-column: 1 / -1;">
-                    -
-                  </span>
+              </div>
+            </div>
+            <div class="legend-section">
+              <span class="legend-title">标签图标说明：</span>
+              <div class="legend-items">
+                <div v-for="tagIcon in (configStore.config.tagIcons || [])" :key="tagIcon.tag" class="legend-item">
+                  <span class="tag-icon">{{ tagIcon.icon }}</span>
+                  <span>{{ tagIcon.tag }}</span>
                 </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <!-- 图例说明 -->
-      <div v-if="showLegend" class="legend">
-        <div class="legend-section">
-          <span class="legend-title">年份颜色对应关系：</span>
-          <div class="legend-items">
-            <div v-for="config in yearColorConfig" :key="config.year" class="legend-item">
-              <el-checkbox 
-                v-model="visibleYears[getYearKey(config.year)]"
-                @change="handleYearVisibilityChange"
-                style="margin-right: 8px;"
-              />
-              <el-tag :style="{
-                backgroundColor: config.color,
-                color: '#fff',
-                border: 'none'
-              }">
-                {{ config.label }}
-              </el-tag>
+                <div v-if="!configStore.config.tagIcons || configStore.config.tagIcons.length === 0"
+                  class="legend-item">
+                  <span style="color: #909399; font-size: 12px;">暂无标签图标配置</span>
+                </div>
+              </div>
             </div>
           </div>
+        </el-card>
+      </div>
+    </template>
+
+    <template #attributes>
+      <div class="attributes-panel">
+        <h3>分组设置</h3>
+        <div class="setting-item">
+          <span class="setting-label">行分类：</span>
+          <el-tag size="small">{{ getGroupLabel(rowGroupBy) }}</el-tag>
         </div>
-        <div class="legend-section">
-          <span class="legend-title">标签图标说明：</span>
-          <div class="legend-items">
-            <div v-for="tagIcon in (configStore.config.tagIcons || [])" :key="tagIcon.tag" class="legend-item">
-              <span class="tag-icon">{{ tagIcon.icon }}</span>
-              <span>{{ tagIcon.tag }}</span>
-            </div>
-            <div v-if="!configStore.config.tagIcons || configStore.config.tagIcons.length === 0" class="legend-item">
-              <span style="color: #909399; font-size: 12px;">暂无标签图标配置</span>
-            </div>
-          </div>
+        <div class="setting-item">
+          <span class="setting-label">列分类：</span>
+          <el-tag size="small">{{ getGroupLabel(colGroupBy) }}</el-tag>
+        </div>
+
+        <el-divider />
+
+        <h3>显示设置</h3>
+        <div class="setting-item">
+          <el-checkbox v-model="showPersonMonths">
+            显示人月
+          </el-checkbox>
+        </div>
+        <div class="setting-item">
+          <el-checkbox v-model="showLegend">
+            显示图例
+          </el-checkbox>
+        </div>
+        <div class="setting-item">
+          <span class="setting-label">全景图宽度：</span>
+          <el-input-number v-model="panoramaWidth" :min="800" :max="5000" :step="100" size="small"
+            style="width: 100%;" />
+        </div>
+
+        <el-divider />
+
+        <h3>数据统计</h3>
+        <div class="stat-item">
+          <span class="stat-label">总记录数：</span>
+          <span class="stat-value">{{ functionStore.functionList.length }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">行数：</span>
+          <span class="stat-value">{{ rows.length }}</span>
+        </div>
+        <div class="stat-item">
+          <span class="stat-label">列数：</span>
+          <span class="stat-value">{{ columns.length }}</span>
         </div>
       </div>
+    </template>
+  </PhoenixPage>
 
-    </el-card>
-
-    <!-- 编辑对话框 -->
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="600px">
-      <el-form :model="formData" label-width="100px">
-        <el-form-item label="功能名称">
-          <el-input v-model="formData.function" />
-        </el-form-item>
-        <el-form-item label="对标软件">
-          <el-select v-model="formData.competitor" filterable allow-create placeholder="请选择或输入">
-            <el-option v-for="item in configOptions.competitors" :key="item" :label="item" :value="item" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="多个竞争方">
-          <el-input v-model="formData.competitorMore" placeholder="多个竞争方，用逗号分隔" />
-        </el-form-item>
-        <el-form-item label="目标年份">
-          <el-input-number v-model="formData.targetYear" :min="2000" :max="2100" />
-        </el-form-item>
-        <el-form-item label="人月数">
-          <el-input-number v-model="formData.personMonths" :min="0" :precision="1" placeholder="人月数" style="width: 100%;" />
-        </el-form-item>
-        <el-form-item label="自定义分组">
-          <el-select v-model="formData.clientGroup" filterable allow-create placeholder="请选择或输入">
-            <el-option v-for="item in configOptions.clientGroups" :key="item" :label="item" :value="item" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="标签">
-          <el-select v-model="formData.tag" filterable allow-create placeholder="请选择或输入">
-            <el-option v-for="item in configOptions.tags" :key="item" :label="item" :value="item" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="开发分组">
-          <el-select v-model="formData.developGroup" filterable allow-create placeholder="请选择或输入">
-            <el-option v-for="item in configOptions.developGroups" :key="item" :label="item" :value="item" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="阶段">
-          <el-select v-model="formData.phase" filterable allow-create placeholder="请选择或输入">
-            <el-option v-for="item in configOptions.phases" :key="item" :label="item" :value="item" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="父功能ID">
-          <el-input-number v-model="formData.fatherFunctionId" :min="0" placeholder="父功能ID" />
-        </el-form-item>
-        <el-form-item label="父功能名称">
-          <el-input v-model="formData.fatherFunction" placeholder="父功能名称" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSubmit">确定</el-button>
-      </template>
-    </el-dialog>
-  </div>
+  <!-- 编辑对话框 -->
+  <el-dialog v-model="dialogVisible" :title="dialogTitle" width="600px">
+    <el-form :model="formData" label-width="100px">
+      <el-form-item label="功能名称">
+        <el-input v-model="formData.function" />
+      </el-form-item>
+      <el-form-item label="对标软件">
+        <el-select v-model="formData.competitor" filterable allow-create placeholder="请选择或输入">
+          <el-option v-for="item in configOptions.competitors" :key="item" :label="item" :value="item" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="多个竞争方">
+        <el-input v-model="formData.competitorMore" placeholder="多个竞争方，用逗号分隔" />
+      </el-form-item>
+      <el-form-item label="目标年份">
+        <el-input-number v-model="formData.targetYear" :min="2000" :max="2100" />
+      </el-form-item>
+      <el-form-item label="人月数">
+        <el-input-number v-model="formData.personMonths" :min="0" :precision="1" placeholder="人月数"
+          style="width: 100%;" />
+      </el-form-item>
+      <el-form-item label="自定义分组">
+        <el-select v-model="formData.clientGroup" filterable allow-create placeholder="请选择或输入">
+          <el-option v-for="item in configOptions.clientGroups" :key="item" :label="item" :value="item" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="标签">
+        <el-select v-model="formData.tag" filterable allow-create placeholder="请选择或输入">
+          <el-option v-for="item in configOptions.tags" :key="item" :label="item" :value="item" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="开发分组">
+        <el-select v-model="formData.developGroup" filterable allow-create placeholder="请选择或输入">
+          <el-option v-for="item in configOptions.developGroups" :key="item" :label="item" :value="item" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="阶段">
+        <el-select v-model="formData.phase" filterable allow-create placeholder="请选择或输入">
+          <el-option v-for="item in configOptions.phases" :key="item" :label="item" :value="item" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="父功能ID">
+        <el-input-number v-model="formData.fatherFunctionId" :min="0" placeholder="父功能ID" />
+      </el-form-item>
+      <el-form-item label="父功能名称">
+        <el-input v-model="formData.fatherFunction" placeholder="父功能名称" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="dialogVisible = false">取消</el-button>
+      <el-button type="primary" @click="handleSubmit">确定</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
@@ -206,9 +249,10 @@ import { Refresh, Camera } from '@element-plus/icons-vue';
 import { ElMessage } from 'element-plus';
 import html2canvas from 'html2canvas';
 import { useFunctionStore } from '../stores/functionStore';
-import { useConfigStore } from '../stores/configStore';
+import { useConfigStore, type ConfigData } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { getYearColor, panoramaConfig } from '../config/year-color.config';
+import PhoenixPage from './PhoenixPage.vue';
 // TODO: 后续功能 - 从后端刷新数据
 // import { dataApi } from '../api/data';
 import type { FunctionItem } from '../api/data';
@@ -216,6 +260,7 @@ import type { FunctionItem } from '../api/data';
 const functionStore = useFunctionStore();
 const configStore = useConfigStore();
 const tabStore = useTabStore();
+const attributesExpanded = ref(true);
 const loading = ref(false);
 const showLegend = ref(true);
 const showPersonMonths = computed({
@@ -231,7 +276,8 @@ const getInitialPanoramaWidth = (): number => {
     return tabStore.panoramaWidth;
   }
   // 否则从config读取默认值
-  return configStore.config.panorama?.width || panoramaConfig.width;
+  const panorama = (configStore.config as ConfigData).panorama;
+  return (panorama && panorama.width) || panoramaConfig.width;
 };
 const panoramaWidth = ref(getInitialPanoramaWidth());
 const refreshKey = ref(0); // 用于强制重新渲染
@@ -247,7 +293,7 @@ const initVisibleYears = () => {
     visibleYears.value = { ...tabStore.visibleYears };
     return;
   }
-  
+
   // 否则初始化默认值（默认2024年不勾选，其他年份勾选）
   const years: Record<string, boolean> = {};
   yearColorConfig.value.forEach(config => {
@@ -279,9 +325,9 @@ const isYearVisible = (year: number): boolean => {
     if (typeof c.year === 'number' && c.year === year) return true;
     return false;
   });
-  
+
   if (!config) return true; // 如果没有配置，默认显示
-  
+
   const key = getYearKey(config.year);
   return visibleYears.value[key] !== false; // 默认显示
 };
@@ -337,18 +383,20 @@ const yearColorConfig = computed(() => {
 
 // 全景图标题和副标题
 const panoramaTitle = computed(() => {
-  return configStore.config.panorama?.title || '';
+  const panorama = (configStore.config as ConfigData).panorama;
+  return (panorama && panorama.title) || '';
 });
 
 const panoramaSubtitle = computed(() => {
-  return configStore.config.panorama?.subtitle || '';
+  const panorama = (configStore.config as ConfigData).panorama;
+  return (panorama && panorama.subtitle) || '';
 });
 
 // 获取所有唯一的行分类（根据 rowGroupBy 选择）
 const rows = computed(() => {
   refreshKey.value; // 依赖 refreshKey 来触发重新计算
   rowGroupBy.value; // 依赖 rowGroupBy 来触发重新计算
-  
+
   return getGroupValues(rowGroupBy.value);
 });
 
@@ -356,9 +404,9 @@ const rows = computed(() => {
 const columns = computed(() => {
   refreshKey.value; // 依赖 refreshKey 来触发重新计算
   colGroupBy.value; // 依赖 colGroupBy 来触发重新计算
-  
+
   const values = getGroupValues(colGroupBy.value);
-  
+
   return values;
 });
 
@@ -406,14 +454,14 @@ const cellDataMap = computed(() => {
   rowGroupBy.value; // 依赖 rowGroupBy 来触发重新计算
   colGroupBy.value; // 依赖 colGroupBy 来触发重新计算
   visibleYears.value; // 依赖年份可见性来触发重新计算
-  
+
   const map = new Map<string, FunctionItem[]>();
   functionStore.functionList.forEach(item => {
     // 过滤掉未勾选年份的数据
     if (item.targetYear && !isYearVisible(item.targetYear)) {
       return;
     }
-    
+
     const rowValue = getItemValue(item, rowGroupBy.value);
     const colValue = getItemValue(item, colGroupBy.value);
     const key = `${rowValue}-${colValue}`;
@@ -457,6 +505,18 @@ const getColumnLabel = (col: string | number): string => {
   } else {
     return String(col);
   }
+};
+
+// 获取分组标签文本（用于属性面板显示）
+const getGroupLabel = (groupBy: GroupByType): string => {
+  const labelMap: Record<GroupByType, string> = {
+    'clientGroup': '自定义分组',
+    'targetYear': '目标年份',
+    'competitor': '对标软件',
+    'tag': '标签',
+    'developGroup': '开发分组',
+  };
+  return labelMap[groupBy] || String(groupBy);
 };
 
 // 行分类改变时的处理
@@ -522,7 +582,7 @@ const handleScreenshot = async () => {
   screenshotLoading.value = true;
   try {
     let cardElement: HTMLElement | null = null;
-    
+
     // 尝试多种方式获取 el-card 元素
     if (tableCardRef.value) {
       // Element Plus 组件引用方式
@@ -532,7 +592,7 @@ const handleScreenshot = async () => {
         cardElement = tableCardRef.value;
       }
     }
-    
+
     // 如果 ref 方式失败，尝试通过类名查找
     if (!cardElement) {
       const cardElements = document.querySelectorAll('.table-card');
@@ -540,20 +600,20 @@ const handleScreenshot = async () => {
         cardElement = cardElements[0] as HTMLElement;
       }
     }
-    
+
     if (!cardElement) {
       console.error('无法找到卡片元素');
       ElMessage.error('无法找到表格元素，请刷新页面重试');
       return;
     }
-    
+
     // 获取表格元素以确定完整尺寸
     const tableElement = cardElement.querySelector('.group-table') as HTMLElement;
-    
+
     // 获取完整内容的尺寸
     let fullWidth = cardElement.scrollWidth || cardElement.offsetWidth;
     let fullHeight = cardElement.scrollHeight || cardElement.offsetHeight;
-    
+
     if (tableElement) {
       // 使用表格的实际尺寸
       const tableWidth = tableElement.scrollWidth || tableElement.offsetWidth;
@@ -561,7 +621,7 @@ const handleScreenshot = async () => {
       fullWidth = Math.max(fullWidth, tableWidth);
       fullHeight = Math.max(fullHeight, tableHeight);
     }
-    
+
     // 直接使用 html2canvas 截图整个元素
     // 使用 onclone 回调来临时移除滚动限制，让 html2canvas 能看到完整内容
     const canvas = await html2canvas(cardElement, {
@@ -582,7 +642,7 @@ const handleScreenshot = async () => {
         if (clonedCard) {
           const clonedBody = clonedCard.querySelector('.el-card__body') as HTMLElement;
           const clonedWrapper = clonedCard.querySelector('.table-wrapper') as HTMLElement;
-          
+
           // 移除所有滚动限制
           if (clonedBody) {
             clonedBody.style.overflow = 'visible';
@@ -597,7 +657,7 @@ const handleScreenshot = async () => {
           clonedCard.style.overflow = 'visible';
           clonedCard.style.maxHeight = 'none';
           clonedCard.style.height = 'auto';
-          
+
           // 确保表格也能完整显示
           const clonedTable = clonedCard.querySelector('.group-table') as HTMLElement;
           if (clonedTable) {
@@ -606,10 +666,10 @@ const handleScreenshot = async () => {
         }
       },
     });
-    
+
     // 转换为图片并下载
     const dataURL = canvas.toDataURL('image/png');
-    
+
     const link = document.createElement('a');
     const now = new Date();
     const dateStr = now.getFullYear().toString() +
@@ -621,7 +681,7 @@ const handleScreenshot = async () => {
     link.download = `全景图_${dateStr}.png`;
     link.href = dataURL;
     link.click();
-    
+
     ElMessage.success('截图已保存');
   } catch (error) {
     console.error('截图失败:', error);
@@ -664,7 +724,7 @@ const handleDrop = (targetRow: string | number, targetCol: string | number) => {
   }
 
   const item = draggedItem.value;
-  
+
   // 根据当前行和列分类方式确定源值和目标值
   const sourceRow = getItemValue(item, rowGroupBy.value);
   const sourceCol = getItemValue(item, colGroupBy.value);
@@ -679,7 +739,7 @@ const handleDrop = (targetRow: string | number, targetCol: string | number) => {
 
   // 构建更新对象
   const updateData: Partial<FunctionItem> = {};
-  
+
   // 更新行对应的字段
   if (rowGroupBy.value === 'targetYear') {
     updateData.targetYear = targetRowValue as number;
@@ -692,7 +752,7 @@ const handleDrop = (targetRow: string | number, targetCol: string | number) => {
   } else if (rowGroupBy.value === 'developGroup') {
     updateData.developGroup = String(targetRowValue);
   }
-  
+
   // 更新列对应的字段
   if (colGroupBy.value === 'targetYear') {
     updateData.targetYear = targetColValue as number;
@@ -771,7 +831,10 @@ watch(
 
 // 监听配置加载，如果缓存中没有宽度，使用config中的默认值
 watch(
-  () => configStore.config.panorama?.width,
+  () => {
+    const panorama = (configStore.config as ConfigData).panorama;
+    return panorama && panorama.width;
+  },
   (configWidth) => {
     // 如果tabStore中没有缓存的宽度（为0），且config中有宽度值，则使用config的值
     if (configWidth && configWidth > 0 && (!tabStore.panoramaWidth || tabStore.panoramaWidth === 0)) {
@@ -796,12 +859,12 @@ watch(
 onMounted(() => {
   // 如果 tagIcons 或 yearColors 为空，强制重新加载（可能是旧缓存）
   if (!configStore.config.tagIcons || configStore.config.tagIcons.length === 0 ||
-      !configStore.config.yearColors || configStore.config.yearColors.length === 0) {
+    !configStore.config.yearColors || configStore.config.yearColors.length === 0) {
     (configStore as any).forceReloadConfig();
   } else if (!configStore.loaded) {
     (configStore as any).loadConfig();
   }
-  
+
   // 初始化年份可见性
   if (yearColorConfig.value && yearColorConfig.value.length > 0) {
     initVisibleYears();
@@ -1160,5 +1223,62 @@ onMounted(() => {
   white-space: normal;
   line-height: 1.4;
   overflow-wrap: break-word;
+}
+
+.attributes-panel h3 {
+  margin: 0 0 15px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.setting-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 8px 0;
+}
+
+.setting-label {
+  font-size: 13px;
+  color: #606266;
+  margin-right: 10px;
+}
+
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  padding: 8px 0;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: #606266;
+}
+
+.stat-value {
+  font-size: 13px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.attributes-panel .el-button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 0 !important;
+}
+
+.attributes-panel .el-button .el-icon {
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
+.attributes-panel .el-button span {
+  flex: 1;
+  text-align: left;
 }
 </style>

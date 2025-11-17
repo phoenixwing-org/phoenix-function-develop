@@ -31,7 +31,7 @@
       
       <!-- 右侧属性区域 -->
       <el-aside 
-        :width="attributesExpanded ? attributesWidth : '0'" 
+        :width="attributesExpanded ? (typeof attributesWidth === 'number' ? `${attributesWidth}px` : attributesWidth) : '0'" 
         class="editor-attributes"
       >
         <div class="attributes-content" v-show="attributesExpanded">
