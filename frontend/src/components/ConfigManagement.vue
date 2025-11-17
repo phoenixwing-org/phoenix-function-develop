@@ -397,6 +397,7 @@ const localConfig = reactive({
   phases: [] as string[],
   tagIcons: [] as Array<{ tag: string; icon: string }>,
   yearColors: [] as Array<{ year: number | 'before' | 'after'; label: string; color: string }>,
+  functionListColumns: undefined as any,
 });
 
 // 后端配置数据（用于比较）
@@ -474,11 +475,19 @@ const handleSync = async () => {
 // 保存到前端
 const handleSaveToFrontend = () => {
   try {
-    // 保存到 localStorage
-    localStorage.setItem('config-management', JSON.stringify(localConfig));
-    // 同时更新 Pinia store
+    // 确保包含最新的 functionListColumns（从 configStore 获取）
     const configStore = useConfigStore();
-    configStore.setConfig(localConfig as any);
+    const configToSave = {
+      ...localConfig,
+      functionListColumns: configStore.config?.functionListColumns || localConfig.functionListColumns,
+    };
+    
+    // 保存到 localStorage
+    localStorage.setItem('config-management', JSON.stringify(configToSave));
+    // 同时更新 Pinia store
+    configStore.setConfig(configToSave as any);
+    // 更新 localConfig
+    localConfig.functionListColumns = configToSave.functionListColumns;
     ElMessage.success('已保存到前端');
   } catch (error) {
     console.error('保存到前端失败:', error);
@@ -504,9 +513,18 @@ const handleSaveToBackend = async () => {
 
   saving.value = true;
   try {
-    const res = await dataApi.saveConfig(localConfig);
+    // 确保包含最新的 functionListColumns（从 configStore 获取）
+    const configStore = useConfigStore();
+    const configToSave = {
+      ...localConfig,
+      functionListColumns: configStore.config?.functionListColumns || localConfig.functionListColumns,
+    };
+    
+    const res = await dataApi.saveConfig(configToSave);
     if (res.data.code === 200) {
-      backendConfig.value = JSON.parse(JSON.stringify(localConfig));
+      backendConfig.value = JSON.parse(JSON.stringify(configToSave));
+      // 同时更新 localConfig
+      localConfig.functionListColumns = configToSave.functionListColumns;
       ElMessage.success('已保存到后端');
     } else {
       ElMessage.error(res.data.message || '保存失败');

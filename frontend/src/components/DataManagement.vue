@@ -148,10 +148,12 @@ import { ref, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Upload, Document, Delete, Download, Refresh } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
+import { useConfigStore } from '../stores/configStore';
 import { dataApi } from '../api/data';
 import PhoenixPage from './PhoenixPage.vue';
 
 const functionStore = useFunctionStore();
+const configStore = useConfigStore();
 const attributesExpanded = ref(true);
 const fileInput = ref<HTMLInputElement>();
 const loadFileDialogVisible = ref(false);
@@ -312,7 +314,10 @@ const handleExport = async () => {
   }
   
   try {
-    const res = await dataApi.exportExcel(functionStore.functionList);
+    // 获取列配置（从configStore）
+    const columnConfigs = configStore.config?.functionListColumns;
+    
+    const res = await dataApi.exportExcel(functionStore.functionList, columnConfigs);
     
     const blob = new Blob([res.data], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

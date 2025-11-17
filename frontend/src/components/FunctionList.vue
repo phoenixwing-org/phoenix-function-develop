@@ -58,22 +58,38 @@
             v-loading="loading"
           >
         <el-table-column type="selection" width="55" />
-        <el-table-column prop="function" label="功能名称" width="200" fixed="left" />
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="competitor" label="对标软件" width="150" />
-        <el-table-column prop="competitorMore" label="多个竞争方" width="180" />
-        <el-table-column prop="targetYear" label="目标年份" width="100" />
-        <el-table-column prop="personMonths" label="人月" width="100">
-          <template #default="{ row }">
+        <el-table-column
+          v-for="(col, colIndex) in columnConfigs.filter(c => c.visible !== false)"
+          :key="col.prop"
+          :prop="col.prop"
+          :width="col.width"
+          :fixed="col.fixed"
+        >
+          <template #header>
+            <div 
+              class="column-header-draggable"
+              :class="{ 
+                'dragging': isColumnDragging(colIndex),
+                'drag-over': dragOverColumnIndex === colIndex,
+                'fixed-column': col.prop === 'function' 
+              }"
+              :draggable="col.prop !== 'function'"
+              @dragstart="handleColumnDragStart(colIndex, $event)"
+              @dragover="handleColumnDragOver($event, colIndex)"
+              @drop="handleColumnDrop($event, colIndex)"
+              @dragend="handleColumnDragEnd"
+              @dragleave="handleColumnDragLeave"
+            >
+              <el-icon class="drag-handle-icon" v-if="col.prop !== 'function'">
+                <Rank />
+              </el-icon>
+              <span class="column-header-label">{{ col.label }}</span>
+            </div>
+          </template>
+          <template #default="{ row }" v-if="col.prop === 'personMonths'">
             {{ row.personMonths ?? '-' }}
           </template>
         </el-table-column>
-        <el-table-column prop="clientGroup" label="自定义分组" width="120" />
-        <el-table-column prop="tag" label="标签" width="100" />
-        <el-table-column prop="developGroup" label="开发分组" width="120" />
-        <el-table-column prop="phase" label="阶段" width="100" />
-        <el-table-column prop="fatherFunction" label="父功能" width="150" />
-        <el-table-column prop="fatherFunctionId" label="父功能ID" width="100" />
         <el-table-column label="操作" width="150" fixed="right">
           <template #default="{ row }">
             <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
@@ -100,51 +116,70 @@
 
     <template #attributes>
       <div class="attributes-panel">
-        <h3>数据统计</h3>
-        <div class="stat-item">
-          <span class="stat-label">总记录数：</span>
-          <span class="stat-value">{{ functionStore.functionList.length }}</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">当前显示：</span>
-          <span class="stat-value">{{ tableData.length }}</span>
-        </div>
-        <div class="stat-item">
-          <span class="stat-label">已选中：</span>
-          <span class="stat-value">{{ selectedIds.length }}</span>
-        </div>
-        
-        <el-divider />
-        
-        <h3>筛选条件</h3>
-        <div class="filter-info">
-          <div class="filter-item" v-if="searchKeyword">
-            <span class="filter-label">搜索关键词：</span>
-            <el-tag size="small">{{ searchKeyword }}</el-tag>
+        <div class="attributes-content">
+          <div class="attributes-section">
+            <h3>数据统计</h3>
+            <div class="stat-item">
+              <span class="stat-label">总记录数：</span>
+              <span class="stat-value">{{ functionStore.functionList.length }}</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">当前显示：</span>
+              <span class="stat-value">{{ tableData.length }}</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">已选中：</span>
+              <span class="stat-value">{{ selectedIds.length }}</span>
+            </div>
           </div>
-          <div class="filter-item" v-if="filters.clientGroup">
-            <span class="filter-label">自定义分组：</span>
-            <el-tag size="small">{{ filters.clientGroup }}</el-tag>
+          
+          <el-divider />
+          
+          <div class="attributes-section">
+            <h3>筛选条件</h3>
+            <div class="filter-info">
+              <div class="filter-item" v-if="searchKeyword">
+                <span class="filter-label">搜索关键词：</span>
+                <el-tag size="small">{{ searchKeyword }}</el-tag>
+              </div>
+              <div class="filter-item" v-if="filters.clientGroup">
+                <span class="filter-label">自定义分组：</span>
+                <el-tag size="small">{{ filters.clientGroup }}</el-tag>
+              </div>
+              <div class="filter-item" v-if="filters.competitor">
+                <span class="filter-label">对标软件：</span>
+                <el-tag size="small">{{ filters.competitor }}</el-tag>
+              </div>
+              <div v-if="!searchKeyword && !filters.clientGroup && !filters.competitor" class="no-filter">
+                <span style="color: #909399; font-size: 12px;">暂无筛选条件</span>
+              </div>
+            </div>
           </div>
-          <div class="filter-item" v-if="filters.competitor">
-            <span class="filter-label">对标软件：</span>
-            <el-tag size="small">{{ filters.competitor }}</el-tag>
-          </div>
-          <div v-if="!searchKeyword && !filters.clientGroup && !filters.competitor" class="no-filter">
-            <span style="color: #909399; font-size: 12px;">暂无筛选条件</span>
+          
+          <el-divider />
+          
+          <div class="attributes-section column-config-section">
+            <h3>列显示配置</h3>
+            <div class="column-config-list">
+              <div
+                v-for="col in columnConfigs"
+                :key="col.prop"
+                class="column-config-item"
+                :class="{ 'fixed-first': col.prop === 'function' }"
+              >
+                <el-checkbox
+                  v-model="col.visible"
+                  @change="saveColumnConfigs"
+                  :disabled="col.prop === 'function'"
+                >
+                  {{ col.label }}
+                </el-checkbox>
+                <span class="fixed-badge" v-if="col.prop === 'function'">固定</span>
+                <span class="hint-text" v-if="col.prop !== 'function'">（可在列标题拖拽排序）</span>
+              </div>
+            </div>
           </div>
         </div>
-        
-        <el-divider />
-        
-        <h3>快捷操作</h3>
-        <el-button type="primary" @click="handleAdd" style="width: 100%; margin-bottom: 10px;">
-          <el-icon><Plus /></el-icon>
-          添加功能
-        </el-button>
-        <el-button type="danger" @click="handleBatchDelete" :disabled="selectedIds.length === 0" style="width: 100%;">
-          批量删除 ({{ selectedIds.length }})
-        </el-button>
       </div>
     </template>
   </PhoenixPage>
@@ -233,11 +268,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Refresh } from '@element-plus/icons-vue';
+import { Plus, Refresh, Rank } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
-import { useConfigStore } from '../stores/configStore';
+import { useConfigStore, type ColumnConfig } from '../stores/configStore';
 import PhoenixPage from './PhoenixPage.vue';
 
 const attributesExpanded = ref(true);
@@ -253,6 +288,193 @@ const selectedIds = ref<number[]>([]);
 const dialogVisible = ref(false);
 const dialogTitle = ref('添加功能');
 const editingId = ref<number | null>(null);
+
+// 默认列配置（功能名称固定第一列，其他可排序）
+const defaultColumns: ColumnConfig[] = [
+  { prop: 'function', label: '功能名称', width: 200, fixed: 'left', visible: true },
+  { prop: 'id', label: 'ID', width: 80, visible: true },
+  { prop: 'competitor', label: '对标软件', width: 150, visible: true },
+  { prop: 'competitorMore', label: '多个竞争方', width: 180, visible: true },
+  { prop: 'targetYear', label: '目标年份', width: 100, visible: true },
+  { prop: 'personMonths', label: '人月', width: 100, visible: true },
+  { prop: 'clientGroup', label: '自定义分组', width: 120, visible: true },
+  { prop: 'tag', label: '标签', width: 100, visible: true },
+  { prop: 'developGroup', label: '开发分组', width: 120, visible: true },
+  { prop: 'phase', label: '阶段', width: 100, visible: true },
+  { prop: 'fatherFunction', label: '父功能', width: 150, visible: true },
+  { prop: 'fatherFunctionId', label: '父功能ID', width: 100, visible: true },
+];
+
+// 列配置（从config加载或使用默认值）
+const columnConfigs = ref<ColumnConfig[]>([]);
+
+// 初始化列配置
+const initColumnConfigs = () => {
+  const saved = configStore.config?.functionListColumns;
+  if (saved && saved.length > 0) {
+    // 确保功能名称在第一列
+    const functionCol = saved.find(col => col && col.prop === 'function');
+    const otherCols = saved.filter(col => col && col.prop !== 'function');
+    columnConfigs.value = functionCol ? [functionCol, ...otherCols] : [...defaultColumns];
+  } else {
+    columnConfigs.value = [...defaultColumns];
+  }
+};
+
+// 保存列配置到config
+const saveColumnConfigs = () => {
+  if (!configStore.config) return;
+  
+  const newConfig = { ...configStore.config };
+  newConfig.functionListColumns = columnConfigs.value;
+  configStore.setConfig(newConfig);
+  
+  // 同时保存到localStorage的config-management
+  try {
+    const frontendConfig = localStorage.getItem('config-management');
+    const parsed = frontendConfig ? JSON.parse(frontendConfig) : {};
+    parsed.functionListColumns = columnConfigs.value;
+    localStorage.setItem('config-management', JSON.stringify(parsed));
+  } catch (e) {
+    console.warn('保存列配置失败:', e);
+  }
+};
+
+// 列标题拖拽排序相关
+const draggedColumnIndex = ref<number | null>(null);
+const dragOverColumnIndex = ref<number | null>(null);
+
+// 获取可见列的索引（在 columnConfigs 中的实际索引）
+const getVisibleColumnIndex = (visibleIndex: number): number | null => {
+  const visibleColumns = columnConfigs.value.filter(c => c.visible !== false);
+  const visibleCol = visibleColumns[visibleIndex];
+  if (!visibleCol) return null;
+  const index = columnConfigs.value.findIndex(c => c.prop === visibleCol.prop);
+  return index >= 0 ? index : null;
+};
+
+// 判断列是否正在被拖拽
+const isColumnDragging = (visibleIndex: number): boolean => {
+  if (draggedColumnIndex.value === null) return false;
+  const actualIndex = getVisibleColumnIndex(visibleIndex);
+  return actualIndex !== null && actualIndex === draggedColumnIndex.value;
+};
+
+// 列标题拖拽开始
+const handleColumnDragStart = (visibleIndex: number, event: DragEvent) => {
+  const actualIndex = getVisibleColumnIndex(visibleIndex);
+  if (actualIndex === null) {
+    event.preventDefault();
+    return;
+  }
+  
+  const col = columnConfigs.value[actualIndex];
+  if (!col) {
+    event.preventDefault();
+    return;
+  }
+  
+  // 不允许拖拽功能名称列
+  if (col.prop === 'function') {
+    event.preventDefault();
+    return;
+  }
+  
+  draggedColumnIndex.value = actualIndex;
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', String(actualIndex));
+  }
+};
+
+// 列标题拖拽悬停
+const handleColumnDragOver = (event: DragEvent, visibleIndex: number) => {
+  event.preventDefault();
+  if (draggedColumnIndex.value === null) return;
+  
+  const actualIndex = getVisibleColumnIndex(visibleIndex);
+  if (actualIndex === null) return;
+  
+  const targetCol = columnConfigs.value[actualIndex];
+  if (!targetCol) return;
+  
+  // 不允许移动到功能名称列
+  if (targetCol.prop === 'function') {
+    dragOverColumnIndex.value = null;
+    return;
+  }
+  
+  dragOverColumnIndex.value = visibleIndex;
+  
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = 'move';
+  }
+};
+
+// 列标题拖拽放下
+const handleColumnDrop = (event: DragEvent, visibleIndex: number) => {
+  event.preventDefault();
+  event.stopPropagation();
+  
+  if (draggedColumnIndex.value === null) {
+    dragOverColumnIndex.value = null;
+    return;
+  }
+  
+  const draggedActualIndex = draggedColumnIndex.value;
+  const targetActualIndex = getVisibleColumnIndex(visibleIndex);
+  
+  if (targetActualIndex === null) {
+    draggedColumnIndex.value = null;
+    dragOverColumnIndex.value = null;
+    return;
+  }
+  
+  // 如果拖拽到同一位置，不处理
+  if (draggedActualIndex === targetActualIndex) {
+    draggedColumnIndex.value = null;
+    dragOverColumnIndex.value = null;
+    return;
+  }
+  
+  const dragged = columnConfigs.value[draggedActualIndex];
+  const target = columnConfigs.value[targetActualIndex];
+  
+  if (!dragged || !target) {
+    draggedColumnIndex.value = null;
+    dragOverColumnIndex.value = null;
+    return;
+  }
+  
+  // 不允许移动功能名称列
+  if (dragged.prop === 'function' || target.prop === 'function') {
+    draggedColumnIndex.value = null;
+    dragOverColumnIndex.value = null;
+    return;
+  }
+  
+  // 交换位置
+  const newConfigs = [...columnConfigs.value];
+  newConfigs.splice(draggedActualIndex, 1);
+  newConfigs.splice(targetActualIndex, 0, dragged);
+  columnConfigs.value = newConfigs;
+  
+  saveColumnConfigs();
+  
+  draggedColumnIndex.value = null;
+  dragOverColumnIndex.value = null;
+};
+
+// 列标题拖拽离开
+const handleColumnDragLeave = () => {
+  // 不清除 dragOverColumnIndex，保持悬停效果
+};
+
+// 列标题拖拽结束
+const handleColumnDragEnd = () => {
+  draggedColumnIndex.value = null;
+  dragOverColumnIndex.value = null;
+};
 
 // 从Pinia store获取配置选项（确保响应式）
 const configOptions = computed(() => ({
@@ -436,7 +658,15 @@ onMounted(() => {
   // if (functionStore.functionList.length === 0) {
   //   loadData();
   // }
+  
+  // 初始化列配置
+  initColumnConfigs();
 });
+
+// 监听config变化，更新列配置
+watch(() => configStore.config?.functionListColumns, () => {
+  initColumnConfigs();
+}, { deep: true });
 </script>
 
 <style scoped>
@@ -486,6 +716,31 @@ onMounted(() => {
   justify-content: flex-end;
   background-color: #fff;
   width: 100%;
+}
+
+.attributes-panel {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.attributes-content {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.attributes-section {
+  flex-shrink: 0;
+}
+
+.attributes-section.column-config-section {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
 }
 
 .attributes-panel h3 {
@@ -552,6 +807,107 @@ onMounted(() => {
 .attributes-panel .el-button span {
   flex: 1;
   text-align: left;
+}
+
+.column-config-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.column-config-item {
+  display: flex;
+  align-items: center;
+  padding: 8px;
+  border: 1px solid #e4e7ed;
+  border-radius: 4px;
+  transition: all 0.2s;
+  background-color: #fff;
+  gap: 8px;
+}
+
+.column-config-item:hover {
+  background-color: #f5f7fa;
+  border-color: #c0c4cc;
+}
+
+.column-config-item.fixed-first {
+  background-color: #f0f9ff;
+  border-color: #b3d8ff;
+}
+
+.hint-text {
+  margin-left: auto;
+  font-size: 11px;
+  color: #909399;
+  font-style: italic;
+}
+
+/* 列标题拖拽样式 */
+.column-header-draggable {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: move;
+  user-select: none;
+  padding: 4px 8px;
+  border-radius: 4px;
+  transition: all 0.2s;
+}
+
+.column-header-draggable:hover {
+  background-color: #f5f7fa;
+}
+
+.column-header-draggable.dragging {
+  opacity: 0.5;
+  background-color: #e4e7ed;
+}
+
+.column-header-draggable.drag-over {
+  background-color: #e3f2fd;
+  border: 2px dashed #409eff;
+}
+
+.column-header-draggable.fixed-column {
+  cursor: default;
+}
+
+.column-header-draggable.fixed-column:hover {
+  background-color: transparent;
+}
+
+.drag-handle-icon {
+  color: #909399;
+  cursor: grab;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.drag-handle-icon:active {
+  cursor: grabbing;
+}
+
+.column-header-label {
+  flex: 1;
+  text-align: center;
+}
+
+.table-container :deep(.el-table__header-wrapper) .column-header-draggable {
+  width: 100%;
+}
+
+.fixed-badge {
+  margin-left: auto;
+  padding: 2px 6px;
+  font-size: 11px;
+  color: #409eff;
+  background-color: #ecf5ff;
+  border-radius: 2px;
 }
 </style>
 

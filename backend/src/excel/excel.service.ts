@@ -152,25 +152,38 @@ export class ExcelService {
   /**
    * 导出数据为Excel文件
    */
-  async exportExcel(data: any[]): Promise<Buffer> {
+  async exportExcel(data: any[], columnConfigs?: any[]): Promise<Buffer> {
     const workbook = new ExcelJS.Workbook();
     const worksheet = workbook.addWorksheet('功能列表');
 
-    // 定义表头（根据 FunctionItem 接口）
-    const headers = [
-      'id',
-      'function',
-      'competitor',
-      'competitorMore',
-      'targetYear',
-      'clientGroup',
-      'tag',
-      'developGroup',
-      'phase',
-      'fatherFunctionId',
-      'fatherFunction',
-      'personMonths',
+    // 默认列顺序（功能名称固定第一列）
+    const defaultColumns = [
+      { prop: 'function', label: '功能名称' },
+      { prop: 'id', label: 'ID' },
+      { prop: 'competitor', label: '对标软件' },
+      { prop: 'competitorMore', label: '多个竞争方' },
+      { prop: 'targetYear', label: '目标年份' },
+      { prop: 'personMonths', label: '人月' },
+      { prop: 'clientGroup', label: '自定义分组' },
+      { prop: 'tag', label: '标签' },
+      { prop: 'developGroup', label: '开发分组' },
+      { prop: 'phase', label: '阶段' },
+      { prop: 'fatherFunction', label: '父功能' },
+      { prop: 'fatherFunctionId', label: '父功能ID' },
     ];
+
+    // 使用配置的列顺序，如果没有配置则使用默认顺序
+    let columns = defaultColumns;
+    if (columnConfigs && columnConfigs.length > 0) {
+      // 确保功能名称在第一列
+      const functionCol = columnConfigs.find((col: any) => col.prop === 'function');
+      const otherCols = columnConfigs.filter((col: any) => col.prop !== 'function' && col.visible !== false);
+      columns = functionCol ? [functionCol, ...otherCols] : defaultColumns;
+    }
+
+    // 提取表头和属性名
+    const headers = columns.map((col: any) => col.label || col.prop);
+    const props = columns.map((col: any) => col.prop);
 
     // 设置表头
     worksheet.addRow(headers);
@@ -185,22 +198,12 @@ export class ExcelService {
     };
     headerRow.alignment = { vertical: 'middle', horizontal: 'center' };
 
-    // 添加数据行
+    // 添加数据行（按照配置的顺序）
     data.forEach((item) => {
-      const row = [
-        item.id || '',
-        item.function || '',
-        item.competitor || '',
-        item.competitorMore || '',
-        item.targetYear || '',
-        item.clientGroup || '',
-        item.tag || '',
-        item.developGroup || '',
-        item.phase || '',
-        item.fatherFunctionId || '',
-        item.fatherFunction || '',
-        item.personMonths ?? '',
-      ];
+      const row = props.map((prop: string) => {
+        const value = item[prop];
+        return value !== null && value !== undefined ? value : '';
+      });
       worksheet.addRow(row);
     });
 

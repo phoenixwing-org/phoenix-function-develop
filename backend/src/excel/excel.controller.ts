@@ -32,7 +32,7 @@ export class ExcelController {
   }
 
   @Post('export')
-  async export(@Body() body: { data: any[] }, @Res() res: Response) {
+  async export(@Body() body: { data: any[]; columnConfigs?: any[] }, @Res() res: Response) {
     try {
       if (!body.data || !Array.isArray(body.data)) {
         return res.status(400).json({
@@ -42,7 +42,7 @@ export class ExcelController {
         });
       }
 
-      const buffer = await this.excelService.exportExcel(body.data);
+      const buffer = await this.excelService.exportExcel(body.data, body.columnConfigs);
       
       // 生成文件名（格式：功能列表_YYYYMMDD_HHmm.xlsx）
       const now = new Date();

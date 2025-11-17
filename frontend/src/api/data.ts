@@ -54,8 +54,8 @@ export const dataApi = {
   },
   
   // 导出Excel
-  exportExcel: (data: FunctionItem[]) => {
-    return api.post('/api/excel/export', { data }, {
+  exportExcel: (data: FunctionItem[], columnConfigs?: any[]) => {
+    return api.post('/api/excel/export', { data, columnConfigs }, {
       responseType: 'blob',
     });
   },

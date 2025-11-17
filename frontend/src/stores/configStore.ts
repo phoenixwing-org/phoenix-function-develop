@@ -12,6 +12,14 @@ export interface YearColor {
   color: string;
 }
 
+export interface ColumnConfig {
+  prop: string;
+  label: string;
+  width?: number;
+  fixed?: 'left' | 'right' | boolean;
+  visible?: boolean;
+}
+
 export interface ConfigData {
   company?: {
     name?: string;
@@ -31,6 +39,7 @@ export interface ConfigData {
   phases: string[];
   tagIcons: TagIcon[];
   yearColors: YearColor[];
+  functionListColumns?: ColumnConfig[]; // 功能列表列顺序配置
 }
 
 export const useConfigStore = defineStore('config', {
@@ -45,6 +54,7 @@ export const useConfigStore = defineStore('config', {
       phases: [] as string[],
       tagIcons: [] as TagIcon[],
       yearColors: [] as YearColor[],
+      functionListColumns: undefined as ColumnConfig[] | undefined,
     },
     loaded: false,
   }),
@@ -74,6 +84,7 @@ export const useConfigStore = defineStore('config', {
             competitors: parsed.competitors || [],
             tags: parsed.tags || [],
             developGroups: parsed.developGroups || [],
+            functionListColumns: parsed.functionListColumns,
           };
           this.config = newConfig;
           this.loaded = true;
@@ -93,7 +104,8 @@ export const useConfigStore = defineStore('config', {
             ...data,
             phases: data.phases || [],
             tagIcons: data.tagIcons || [],
-            yearColors: data.yearColors || []
+            yearColors: data.yearColors || [],
+            functionListColumns: data.functionListColumns,
           };
           this.config = newConfig;
           this.loaded = true;

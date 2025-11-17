@@ -96,5 +96,80 @@
       "label": "2030年及以后",
       "color": "#9C27B0"
     }
+  ],
+  "functionListColumns": [
+    {
+      "prop": "function",
+      "label": "功能名称",
+      "width": 200,
+      "fixed": "left",
+      "visible": true
+    },
+    {
+      "prop": "id",
+      "label": "ID",
+      "width": 80,
+      "visible": true
+    },
+    {
+      "prop": "targetYear",
+      "label": "目标年份",
+      "width": 100,
+      "visible": true
+    },
+    {
+      "prop": "phase",
+      "label": "阶段",
+      "width": 100,
+      "visible": true
+    },
+    {
+      "prop": "personMonths",
+      "label": "人月",
+      "width": 100,
+      "visible": true
+    },
+    {
+      "prop": "competitor",
+      "label": "对标软件",
+      "width": 150,
+      "visible": true
+    },
+    {
+      "prop": "developGroup",
+      "label": "开发分组",
+      "width": 120,
+      "visible": true
+    },
+    {
+      "prop": "clientGroup",
+      "label": "自定义分组",
+      "width": 120,
+      "visible": true
+    },
+    {
+      "prop": "tag",
+      "label": "标签",
+      "width": 100,
+      "visible": true
+    },
+    {
+      "prop": "competitorMore",
+      "label": "多个竞争方",
+      "width": 180,
+      "visible": false
+    },
+    {
+      "prop": "fatherFunctionId",
+      "label": "父功能ID",
+      "width": 100,
+      "visible": false
+    },
+    {
+      "prop": "fatherFunction",
+      "label": "父功能",
+      "width": 150,
+      "visible": false
+    }
   ]
 }
