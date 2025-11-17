@@ -11,12 +11,12 @@
         <el-icon><Refresh /></el-icon>
         刷新
       </el-button>
-      <el-button type="primary" @click="handleAdd">
-        <el-icon><Plus /></el-icon>
-        添加
-      </el-button>
-    </template>
-
+          <el-button type="primary" @click="handleAdd">
+            <el-icon><Plus /></el-icon>
+            添加
+          </el-button>
+      </template>
+      
     <template #main>
       <div class="function-list">
         <!-- 搜索和筛选 -->
@@ -64,6 +64,7 @@
           :prop="col.prop"
           :width="col.width"
           :fixed="col.fixed"
+          :align="col.prop === 'outsourceCost' ? 'right' : undefined"
         >
           <template #header>
             <div 
@@ -88,6 +89,9 @@
           </template>
           <template #default="{ row }" v-if="col.prop === 'personMonths'">
             {{ row.personMonths ?? '-' }}
+          </template>
+          <template #default="{ row }" v-else-if="col.prop === 'outsourceCost'">
+            <span style="text-align: right; display: block;">{{ formatOutsourceCost(row.outsourceCost) }}</span>
           </template>
         </el-table-column>
         <el-table-column label="操作" width="150" fixed="right">
@@ -114,52 +118,232 @@
       </div>
     </template>
 
-    <template #attributes>
+    <template #attributes="{ toggleSection, isSectionExpanded }">
       <div class="attributes-panel">
         <div class="attributes-content">
-          <div class="attributes-section">
-            <h3>数据统计</h3>
-            <div class="stat-item">
-              <span class="stat-label">总记录数：</span>
-              <span class="stat-value">{{ functionStore.functionList.length }}</span>
+          <!-- 数据统计 -->
+          <div class="attributes-section collapsible-section">
+            <div class="section-header" @click="toggleSection('stats')">
+              <h3>数据统计</h3>
+              <el-icon class="collapse-icon" :class="{ 'expanded': isSectionExpanded('stats', true) }">
+                <ArrowDown />
+              </el-icon>
             </div>
-            <div class="stat-item">
-              <span class="stat-label">当前显示：</span>
-              <span class="stat-value">{{ tableData.length }}</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-label">已选中：</span>
-              <span class="stat-value">{{ selectedIds.length }}</span>
+            <div class="section-content" v-show="isSectionExpanded('stats', true)">
+              <div class="stat-item">
+                <span class="stat-label">总记录数：</span>
+                <span class="stat-value">{{ functionStore.functionList.length }}</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">当前显示：</span>
+                <span class="stat-value">{{ tableData.length }}</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-label">已选中：</span>
+                <span class="stat-value">{{ selectedIds.length }}</span>
+              </div>
             </div>
           </div>
           
           <el-divider />
           
-          <div class="attributes-section">
-            <h3>筛选条件</h3>
+          <!-- 筛选条件 -->
+          <div class="attributes-section collapsible-section">
+            <div class="section-header" @click="toggleSection('filters')">
+              <h3>筛选条件</h3>
+              <el-icon class="collapse-icon" :class="{ 'expanded': isSectionExpanded('filters', true) }">
+                <ArrowDown />
+              </el-icon>
+            </div>
+            <div class="section-content" v-show="isSectionExpanded('filters', true)">
+            
+            <!-- 有外包筛选 -->
+            <div class="filter-control-group">
+              <div class="filter-control-label">有外包：</div>
+              <el-checkbox-group v-model="filters.hasOutsource" @change="handleFilterChange">
+                <el-checkbox :value="true">有外包费用</el-checkbox>
+                <el-checkbox :value="false">无外包费用</el-checkbox>
+              </el-checkbox-group>
+            </div>
+            
+            <!-- 年份筛选 -->
+            <div class="filter-control-group">
+              <div class="filter-control-label">年份：</div>
+              <el-select 
+                v-model="filters.targetYears" 
+                multiple 
+                placeholder="选择年份" 
+                clearable
+                @change="handleFilterChange"
+                style="width: 100%;"
+              >
+                <el-option
+                  v-for="year in yearOptions"
+                  :key="year"
+                  :label="year"
+                  :value="year"
+                />
+              </el-select>
+            </div>
+            
+            <!-- 类型筛选 -->
+            <div class="filter-control-group">
+              <div class="filter-control-label">类型：</div>
+              <el-select 
+                v-model="filters.tags" 
+                multiple 
+                placeholder="选择类型" 
+                clearable
+                @change="handleFilterChange"
+                style="width: 100%;"
+              >
+                <el-option
+                  v-for="tag in tagOptions"
+                  :key="tag"
+                  :label="tag"
+                  :value="tag"
+                />
+              </el-select>
+            </div>
+            
+            <!-- 阶段筛选 -->
+            <div class="filter-control-group">
+              <div class="filter-control-label">阶段：</div>
+              <el-select 
+                v-model="filters.phases" 
+                multiple 
+                placeholder="选择阶段" 
+                clearable
+                @change="handleFilterChange"
+                style="width: 100%;"
+              >
+                <el-option
+                  v-for="phase in phaseOptions"
+                  :key="phase"
+                  :label="phase"
+                  :value="phase"
+                />
+              </el-select>
+            </div>
+            
+            <!-- 开发分组筛选 -->
+            <div class="filter-control-group">
+              <div class="filter-control-label">开发分组：</div>
+              <el-select 
+                v-model="filters.developGroups" 
+                multiple 
+                placeholder="选择开发分组" 
+                clearable
+                @change="handleFilterChange"
+                style="width: 100%;"
+              >
+                <el-option
+                  v-for="group in developGroupOptions"
+                  :key="group"
+                  :label="group"
+                  :value="group"
+                />
+              </el-select>
+            </div>
+            
+            <!-- 当前激活的筛选条件显示 -->
+            <el-divider style="margin: 15px 0;" />
             <div class="filter-info">
               <div class="filter-item" v-if="searchKeyword">
                 <span class="filter-label">搜索关键词：</span>
-                <el-tag size="small">{{ searchKeyword }}</el-tag>
+                <el-tag size="small" closable @close="searchKeyword = ''">{{ searchKeyword }}</el-tag>
               </div>
               <div class="filter-item" v-if="filters.clientGroup">
                 <span class="filter-label">自定义分组：</span>
-                <el-tag size="small">{{ filters.clientGroup }}</el-tag>
+                <el-tag size="small" closable @close="filters.clientGroup = ''">{{ filters.clientGroup }}</el-tag>
               </div>
               <div class="filter-item" v-if="filters.competitor">
                 <span class="filter-label">对标软件：</span>
-                <el-tag size="small">{{ filters.competitor }}</el-tag>
+                <el-tag size="small" closable @close="filters.competitor = ''">{{ filters.competitor }}</el-tag>
               </div>
-              <div v-if="!searchKeyword && !filters.clientGroup && !filters.competitor" class="no-filter">
+              <div class="filter-item" v-if="filters.hasOutsource.length > 0">
+                <span class="filter-label">有外包：</span>
+                <el-tag 
+                  v-for="(val, idx) in filters.hasOutsource" 
+                  :key="idx"
+                  size="small" 
+                  closable 
+                  @close="filters.hasOutsource = filters.hasOutsource.filter(v => v !== val)"
+                  style="margin-right: 5px;"
+                >
+                  {{ val ? '有外包费用' : '无外包费用' }}
+                </el-tag>
+              </div>
+              <div class="filter-item" v-if="filters.targetYears.length > 0">
+                <span class="filter-label">年份：</span>
+                <el-tag 
+                  v-for="year in filters.targetYears" 
+                  :key="year"
+                  size="small" 
+                  closable 
+                  @close="filters.targetYears = filters.targetYears.filter(y => y !== year)"
+                  style="margin-right: 5px;"
+                >
+                  {{ year }}
+                </el-tag>
+              </div>
+              <div class="filter-item" v-if="filters.tags.length > 0">
+                <span class="filter-label">类型：</span>
+                <el-tag 
+                  v-for="tag in filters.tags" 
+                  :key="tag"
+                  size="small" 
+                  closable 
+                  @close="filters.tags = filters.tags.filter(t => t !== tag)"
+                  style="margin-right: 5px;"
+                >
+                  {{ tag }}
+                </el-tag>
+              </div>
+              <div class="filter-item" v-if="filters.phases.length > 0">
+                <span class="filter-label">阶段：</span>
+                <el-tag 
+                  v-for="phase in filters.phases" 
+                  :key="phase"
+                  size="small" 
+                  closable 
+                  @close="filters.phases = filters.phases.filter(p => p !== phase)"
+                  style="margin-right: 5px;"
+                >
+                  {{ phase }}
+                </el-tag>
+              </div>
+              <div class="filter-item" v-if="filters.developGroups.length > 0">
+                <span class="filter-label">开发分组：</span>
+                <el-tag 
+                  v-for="group in filters.developGroups" 
+                  :key="group"
+                  size="small" 
+                  closable 
+                  @close="filters.developGroups = filters.developGroups.filter(g => g !== group)"
+                  style="margin-right: 5px;"
+                >
+                  {{ group }}
+                </el-tag>
+              </div>
+              <div v-if="!hasActiveFilters" class="no-filter">
                 <span style="color: #909399; font-size: 12px;">暂无筛选条件</span>
               </div>
+            </div>
             </div>
           </div>
           
           <el-divider />
           
-          <div class="attributes-section column-config-section">
-            <h3>列显示配置</h3>
+          <!-- 列显示配置 -->
+          <div class="attributes-section column-config-section collapsible-section">
+            <div class="section-header" @click="toggleSection('columns')">
+              <h3>列显示配置</h3>
+              <el-icon class="collapse-icon" :class="{ 'expanded': isSectionExpanded('columns', true) }">
+                <ArrowDown />
+              </el-icon>
+            </div>
+            <div class="section-content" v-show="isSectionExpanded('columns', true)">
             <div class="column-config-list">
               <div
                 v-for="col in columnConfigs"
@@ -178,13 +362,14 @@
                 <span class="hint-text" v-if="col.prop !== 'function'">（可在列标题拖拽排序）</span>
               </div>
             </div>
+            </div>
           </div>
         </div>
       </div>
     </template>
   </PhoenixPage>
     
-  <!-- 添加/编辑对话框 -->
+    <!-- 添加/编辑对话框 -->
     <el-dialog
       v-model="dialogVisible"
       :title="dialogTitle"
@@ -212,6 +397,9 @@
         </el-form-item>
         <el-form-item label="人月数">
           <el-input-number v-model="formData.personMonths" :min="0" :precision="1" placeholder="人月数" style="width: 100%;" />
+        </el-form-item>
+        <el-form-item label="外包费用（万元）">
+          <el-input-number v-model="formDataOutsourceCostWan" :min="0" :precision="1" placeholder="外包费用（万元）" style="width: 100%;" />
         </el-form-item>
         <el-form-item label="自定义分组">
           <el-select v-model="formData.clientGroup" filterable allow-create placeholder="请选择或输入">
@@ -270,10 +458,10 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Refresh, Rank } from '@element-plus/icons-vue';
+import { Plus, Refresh, Rank, ArrowDown } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore, type ColumnConfig } from '../stores/configStore';
-import PhoenixPage from './PhoenixPage.vue';
+import PhoenixPage from '../components/PhoenixPage.vue';
 
 const attributesExpanded = ref(true);
 // TODO: 后续功能 - 从后端加载数据
@@ -290,6 +478,7 @@ const dialogTitle = ref('添加功能');
 const editingId = ref<number | null>(null);
 
 // 默认列配置（功能名称固定第一列，其他可排序）
+// 注意：outsourceCost 默认显示在 personMonths 后面
 const defaultColumns: ColumnConfig[] = [
   { prop: 'function', label: '功能名称', width: 200, fixed: 'left', visible: true },
   { prop: 'id', label: 'ID', width: 80, visible: true },
@@ -297,6 +486,7 @@ const defaultColumns: ColumnConfig[] = [
   { prop: 'competitorMore', label: '多个竞争方', width: 180, visible: true },
   { prop: 'targetYear', label: '目标年份', width: 100, visible: true },
   { prop: 'personMonths', label: '人月', width: 100, visible: true },
+  { prop: 'outsourceCost', label: '外包费用', width: 120, visible: true },
   { prop: 'clientGroup', label: '自定义分组', width: 120, visible: true },
   { prop: 'tag', label: '标签', width: 100, visible: true },
   { prop: 'developGroup', label: '开发分组', width: 120, visible: true },
@@ -311,14 +501,46 @@ const columnConfigs = ref<ColumnConfig[]>([]);
 // 初始化列配置
 const initColumnConfigs = () => {
   const saved = configStore.config?.functionListColumns;
+  let configs: ColumnConfig[] = [];
+  
   if (saved && saved.length > 0) {
     // 确保功能名称在第一列
     const functionCol = saved.find(col => col && col.prop === 'function');
     const otherCols = saved.filter(col => col && col.prop !== 'function');
-    columnConfigs.value = functionCol ? [functionCol, ...otherCols] : [...defaultColumns];
+    configs = functionCol ? [functionCol, ...otherCols] : [...defaultColumns];
   } else {
-    columnConfigs.value = [...defaultColumns];
+    configs = [...defaultColumns];
   }
+  
+  // 检查数据中是否有配置中缺失的字段，自动添加
+  const existingProps = new Set(configs.map(col => col.prop));
+  const allPossibleProps = [
+    'function', 'id', 'competitor', 'competitorMore', 'targetYear', 
+    'personMonths', 'outsourceCost', 'clientGroup', 'tag', 
+    'developGroup', 'phase', 'fatherFunction', 'fatherFunctionId'
+  ];
+  
+  // 添加缺失的字段（使用默认配置）
+  allPossibleProps.forEach(prop => {
+    if (!existingProps.has(prop)) {
+      const defaultCol = defaultColumns.find(col => col.prop === prop);
+      if (defaultCol) {
+        // 插入到合适的位置（outsourceCost 在人月后面）
+        if (prop === 'outsourceCost') {
+          const personMonthsIndex = configs.findIndex(col => col.prop === 'personMonths');
+          if (personMonthsIndex >= 0) {
+            configs.splice(personMonthsIndex + 1, 0, defaultCol);
+          } else {
+            configs.push(defaultCol);
+          }
+        } else {
+          configs.push(defaultCol);
+        }
+      }
+    }
+  });
+  
+  columnConfigs.value = configs;
 };
 
 // 保存列配置到config
@@ -488,6 +710,11 @@ const configOptions = computed(() => ({
 const filters = ref({
   clientGroup: '',
   competitor: '',
+  hasOutsource: [] as boolean[], // 有外包筛选：[true] 有外包, [false] 无外包, [] 全部
+  targetYears: [] as number[], // 年份筛选
+  tags: [] as string[], // 类型筛选
+  phases: [] as string[], // 阶段筛选
+  developGroups: [] as string[], // 开发分组筛选
 });
 
 const pagination = ref({
@@ -508,6 +735,27 @@ const formData = ref<Partial<FunctionItem>>({
   fatherFunctionId: undefined,
   fatherFunction: '',
   personMonths: undefined,
+  outsourceCost: 0,
+});
+
+// 格式化外包费用显示（元转万元，保留1位小数）
+const formatOutsourceCost = (cost: number | null | undefined): string => {
+  if (cost === null || cost === undefined || cost === 0) {
+    return '-';
+  }
+  const wan = cost / 10000;
+  return `${wan.toFixed(1)}万元`;
+};
+
+// 外包费用万元输入的计算属性（用于编辑对话框）
+const formDataOutsourceCostWan = computed({
+  get: () => {
+    const cost = formData.value.outsourceCost ?? 0;
+    return cost / 10000;
+  },
+  set: (value: number) => {
+    formData.value.outsourceCost = value * 10000;
+  }
 });
 
 const tableData = computed(() => {
@@ -527,6 +775,34 @@ const tableData = computed(() => {
     data = data.filter(item => item.competitor === filters.value.competitor);
   }
   
+  // 有外包筛选
+  if (filters.value.hasOutsource.length > 0) {
+    data = data.filter(item => {
+      const hasOutsource = (item.outsourceCost ?? 0) > 0;
+      return filters.value.hasOutsource.includes(hasOutsource);
+    });
+  }
+  
+  // 年份筛选
+  if (filters.value.targetYears.length > 0) {
+    data = data.filter(item => filters.value.targetYears.includes(item.targetYear));
+  }
+  
+  // 类型筛选
+  if (filters.value.tags.length > 0) {
+    data = data.filter(item => item.tag && filters.value.tags.includes(item.tag));
+  }
+  
+  // 阶段筛选
+  if (filters.value.phases.length > 0) {
+    data = data.filter(item => item.phase && filters.value.phases.includes(item.phase));
+  }
+  
+  // 开发分组筛选
+  if (filters.value.developGroups.length > 0) {
+    data = data.filter(item => item.developGroup && filters.value.developGroups.includes(item.developGroup));
+  }
+  
   // 分页
   pagination.value.total = data.length;
   const start = (pagination.value.page - 1) * pagination.value.pageSize;
@@ -541,6 +817,42 @@ const clientGroupOptions = computed(() => {
 const competitorOptions = computed(() => {
   return [...new Set(functionStore.functionList.map(item => item.competitor).filter(Boolean))];
 });
+
+// 筛选选项
+const yearOptions = computed(() => {
+  return [...new Set(functionStore.functionList.map(item => item.targetYear).filter(Boolean))].sort((a, b) => a - b);
+});
+
+const tagOptions = computed(() => {
+  return [...new Set(functionStore.functionList.map(item => item.tag).filter(Boolean))];
+});
+
+const phaseOptions = computed(() => {
+  return [...new Set(functionStore.functionList.map(item => item.phase).filter(Boolean))];
+});
+
+const developGroupOptions = computed(() => {
+  return [...new Set(functionStore.functionList.map(item => item.developGroup).filter(Boolean))];
+});
+
+// 判断是否有激活的筛选条件
+const hasActiveFilters = computed(() => {
+  return !!(
+    searchKeyword.value ||
+    filters.value.clientGroup ||
+    filters.value.competitor ||
+    filters.value.hasOutsource.length > 0 ||
+    filters.value.targetYears.length > 0 ||
+    filters.value.tags.length > 0 ||
+    filters.value.phases.length > 0 ||
+    filters.value.developGroups.length > 0
+  );
+});
+
+// 筛选条件变化时重置分页
+const handleFilterChange = () => {
+  pagination.value.page = 1;
+};
 
 // TODO: 后续功能 - 从后端加载数据
 const loadData = async () => {
@@ -593,6 +905,7 @@ const handleAdd = () => {
     fatherFunctionId: undefined,
     fatherFunction: '',
     personMonths: undefined,
+    outsourceCost: 0,
   };
   dialogVisible.value = true;
 };
@@ -600,7 +913,10 @@ const handleAdd = () => {
 const handleEdit = (row: FunctionItem) => {
   dialogTitle.value = '编辑功能';
   editingId.value = row.id || null;
-  formData.value = { ...row };
+  formData.value = { 
+    ...row,
+    outsourceCost: row.outsourceCost ?? 0, // 如果为null或undefined，默认为0（单位：元）
+  };
   dialogVisible.value = true;
 };
 
@@ -651,7 +967,7 @@ const handleSubmit = () => {
 };
 
 onMounted(() => {
-  // 配置已从FunctionView的onMounted中加载到Pinia，这里直接使用
+  // 配置已从HomeView的onMounted中加载到Pinia，这里直接使用
   // TODO: 后续功能 - 从后端加载数据
   // 如果 store 中没有数据，才从后端加载
   // 否则使用 localStorage 中缓存的数据
@@ -743,6 +1059,51 @@ watch(() => configStore.config?.functionListColumns, () => {
   overflow: hidden;
 }
 
+.collapsible-section {
+  margin-bottom: 10px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+  padding: 8px 0;
+  transition: background-color 0.2s;
+  border-radius: 4px;
+  padding-left: 8px;
+  padding-right: 8px;
+  margin: -8px -8px 8px -8px;
+}
+
+.section-header:hover {
+  background-color: #f5f7fa;
+}
+
+.section-header h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+  flex: 1;
+}
+
+.collapse-icon {
+  font-size: 14px;
+  color: #909399;
+  transition: transform 0.3s;
+  flex-shrink: 0;
+}
+
+.collapse-icon.expanded {
+  transform: rotate(180deg);
+}
+
+.section-content {
+  padding-top: 8px;
+}
+
 .attributes-panel h3 {
   margin: 0 0 15px 0;
   font-size: 14px;
@@ -790,6 +1151,27 @@ watch(() => configStore.config?.functionListColumns, () => {
 .no-filter {
   padding: 8px 0;
   text-align: center;
+}
+
+.filter-control-group {
+  margin-bottom: 15px;
+}
+
+.filter-control-label {
+  font-size: 13px;
+  color: #606266;
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+
+.filter-control-group :deep(.el-checkbox-group) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.filter-control-group :deep(.el-checkbox) {
+  margin-right: 0;
 }
 
 .attributes-panel .el-button {

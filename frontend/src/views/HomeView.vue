@@ -1,5 +1,5 @@
 <template>
-  <div class="function-view">
+  <div class="home-view">
     <el-container>
       <!-- 左侧栏 -->
       <el-aside :width="sidebarCollapsed ? '64px' : '300px'" class="left-sidebar">
@@ -100,7 +100,7 @@
                 <span>全景图</span>
               </span>
             </template>
-            <FunctionTable ref="tableRef" />
+            <PanoramaView ref="tableRef" />
           </el-tab-pane>
           <el-tab-pane name="analysis">
             <template #label>
@@ -144,11 +144,11 @@ import { useConfigStore } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { useAuthStore } from '../stores/authStore';
 import { useRouter } from 'vue-router';
-import FunctionList from '../components/FunctionList.vue';
-import FunctionTable from '../components/FunctionTable.vue';
-import FunctionAnalysis from '../components/FunctionAnalysis.vue';
-import ConfigManagement from '../components/ConfigManagement.vue';
-import DataManagement from '../components/DataManagement.vue';
+import FunctionList from './FunctionList.vue';
+import PanoramaView from './PanoramaView.vue';
+import FunctionAnalysis from './FunctionAnalysis.vue';
+import ConfigManagement from './ConfigManagement.vue';
+import DataManagement from './DataManagement.vue';
 
 const functionStore = useFunctionStore();
 const configStore = useConfigStore();
@@ -181,7 +181,7 @@ const systemTitle = computed(() => {
 
 const activeTab = ref(tabStore.activeTab); // 从store恢复上次的标签页
 const listRef = ref<InstanceType<typeof FunctionList>>();
-const tableRef = ref<InstanceType<typeof FunctionTable>>();
+const tableRef = ref<InstanceType<typeof PanoramaView>>();
 const analysisRef = ref<InstanceType<typeof FunctionAnalysis>>();
 const configRef = ref<InstanceType<typeof ConfigManagement>>();
 const dataRef = ref<InstanceType<typeof DataManagement>>();
@@ -287,24 +287,24 @@ const handleLogout = async () => {
 </script>
 
 <style scoped>
-.function-view {
+.home-view {
   height: 100vh;
   width: 100%;
   margin: 0;
   padding: 0;
 }
 
-.function-view :deep(.el-container) {
+.home-view :deep(.el-container) {
   height: 100vh;
   width: 100%;
   display: flex;
 }
 
-.function-view :deep(.el-aside) {
+.home-view :deep(.el-aside) {
   flex-shrink: 0;
 }
 
-.function-view :deep(.el-main) {
+.home-view :deep(.el-main) {
   flex: 1;
   min-width: 0;
 }
@@ -340,7 +340,7 @@ const handleLogout = async () => {
   border-color: #409eff;
 }
 
-.function-view :deep(.el-main) {
+.home-view :deep(.el-main) {
   padding: 0;
   height: 100vh;
   overflow: hidden;
@@ -349,31 +349,31 @@ const handleLogout = async () => {
   width: 0; /* 确保 flex 子元素可以收缩 */
 }
 
-.function-view :deep(.el-tabs) {
+.home-view :deep(.el-tabs) {
   height: 100%;
   width: 100%;
   display: flex;
   flex-direction: column;
 }
 
-.function-view :deep(.el-tabs__header) {
+.home-view :deep(.el-tabs__header) {
   margin: 0;
   padding: 0 !important;
   left: 0 !important;
 }
 
-.function-view :deep(.el-tabs__nav-wrap) {
+.home-view :deep(.el-tabs__nav-wrap) {
   padding-left: 0;
 }
 
-.function-view :deep(.el-tabs__content) {
+.home-view :deep(.el-tabs__content) {
   padding: 0 !important;
   flex: 1;
   overflow: hidden;
   width: 100%;
 }
 
-.function-view :deep(.el-tab-pane) {
+.home-view :deep(.el-tab-pane) {
   height: 100%;
   overflow: hidden;
   width: 100%;

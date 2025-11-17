@@ -36,7 +36,7 @@
         class="phoenix-attributes"
       >
         <div class="attributes-content" v-show="attributesExpanded">
-          <slot name="attributes"></slot>
+          <slot name="attributes" :toggleSection="toggleSection" :isSectionExpanded="isSectionExpanded"></slot>
         </div>
       </el-aside>
     </el-container>
@@ -66,6 +66,9 @@ const emit = defineEmits<{
 
 const attributesExpanded = ref(props.attributesExpanded);
 
+// 区块展开/折叠状态（内部管理）
+const sectionExpanded = ref<Record<string, boolean>>({});
+
 // 计算属性面板宽度
 const asideWidth = computed(() => {
   return attributesExpanded.value ? `${props.attributesWidth}px` : '0';
@@ -85,6 +88,32 @@ const toggleAttributes = () => {
   }
 };
 
+// 切换区块展开/折叠（封装在组件内部）
+const toggleSection = (sectionKey: string) => {
+  sectionExpanded.value[sectionKey] = !sectionExpanded.value[sectionKey];
+  
+  // 保存区块状态到 localStorage
+  if (props.configKey) {
+    const key = `phoenix-page-${props.configKey}-section-${sectionKey}`;
+    localStorage.setItem(key, String(sectionExpanded.value[sectionKey]));
+  }
+};
+
+// 检查区块是否展开
+const isSectionExpanded = (sectionKey: string, defaultExpanded: boolean = true): boolean => {
+  if (!(sectionKey in sectionExpanded.value)) {
+    // 从 localStorage 恢复状态
+    if (props.configKey) {
+      const key = `phoenix-page-${props.configKey}-section-${sectionKey}`;
+      const saved = localStorage.getItem(key);
+      sectionExpanded.value[sectionKey] = saved !== null ? saved === 'true' : defaultExpanded;
+    } else {
+      sectionExpanded.value[sectionKey] = defaultExpanded;
+    }
+  }
+  return sectionExpanded.value[sectionKey] ?? defaultExpanded;
+};
+
 // 从 localStorage 恢复状态
 const restoreState = () => {
   if (props.configKey) {
@@ -93,6 +122,19 @@ const restoreState = () => {
       attributesExpanded.value = saved === 'true';
       emit('update:attributesExpanded', attributesExpanded.value);
     }
+    
+    // 恢复区块状态（延迟执行，确保组件已挂载）
+    setTimeout(() => {
+      // 预定义一些常见的区块key，从localStorage恢复
+      const commonSections = ['stats', 'filters', 'columns'];
+      commonSections.forEach(sectionKey => {
+        const key = `phoenix-page-${props.configKey}-section-${sectionKey}`;
+        const saved = localStorage.getItem(key);
+        if (saved !== null) {
+          sectionExpanded.value[sectionKey] = saved === 'true';
+        }
+      });
+    }, 0);
   }
 };
 

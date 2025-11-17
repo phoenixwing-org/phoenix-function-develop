@@ -287,6 +287,71 @@
               </el-table>
             </el-card>
           </el-col>
+
+          <!-- 列显示配置 -->
+          <el-col :xs="24" :sm="24" :md="24" :lg="24" :xl="24">
+            <el-card class="config-card">
+              <template #header>
+                <div class="card-header">
+                  <span>列显示配置</span>
+                  <el-button type="primary" size="small" @click="handleResetColumnConfig">
+                    重置为默认
+                  </el-button>
+                </div>
+              </template>
+              <div class="column-config-editor">
+                <el-alert
+                  type="info"
+                  :closable="false"
+                  show-icon
+                  style="margin-bottom: 15px;"
+                >
+                  <template #title>
+                    <span style="font-size: 12px;">提示：功能名称列固定在第一列，不可移动。其他列可在功能列表页面通过拖拽列标题调整顺序。</span>
+                  </template>
+                </el-alert>
+                <el-table :data="localConfig.functionListColumns || []" border max-height="500">
+                  <el-table-column type="index" label="序号" width="60" />
+                  <el-table-column prop="label" label="列名" width="150" />
+                  <el-table-column prop="prop" label="字段名" width="150" />
+                  <el-table-column label="宽度" width="200">
+                    <template #default="{ row }">
+                      <el-input-number v-model="row.width" :min="50" :max="500" :step="10" style="width: 100%;" />
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="显示" width="80" align="center">
+                    <template #default="{ row }">
+                      <el-checkbox 
+                        v-model="row.visible" 
+                        :disabled="row.prop === 'function'"
+                        @change="handleColumnConfigChange"
+                      />
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="固定" width="100">
+                    <template #default="{ row }">
+                      <el-select v-model="row.fixed" clearable style="width: 100%;" @change="handleColumnConfigChange">
+                        <el-option label="左侧" value="left" />
+                        <el-option label="右侧" value="right" />
+                      </el-select>
+                    </template>
+                  </el-table-column>
+                  <el-table-column label="操作" width="100">
+                    <template #default="{ $index }">
+                      <el-button 
+                        link 
+                        type="danger" 
+                        @click="handleDeleteColumnConfig($index)"
+                        :disabled="$index === 0 && localConfig.functionListColumns?.[0]?.prop === 'function'"
+                      >
+                        删除
+                      </el-button>
+                    </template>
+                  </el-table-column>
+                </el-table>
+              </div>
+            </el-card>
+          </el-col>
         </el-row>
       </div>
     </template>
@@ -370,8 +435,8 @@ import { ref, reactive, computed, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Refresh, Document, Upload, Download, FolderOpened, Plus } from '@element-plus/icons-vue';
 import { dataApi } from '../api/data';
-import { useConfigStore } from '../stores/configStore';
-import PhoenixPage from './PhoenixPage.vue';
+import { useConfigStore, type ColumnConfig } from '../stores/configStore';
+import PhoenixPage from '../components/PhoenixPage.vue';
 
 const attributesExpanded = ref(true);
 const syncing = ref(false);
@@ -436,7 +501,7 @@ const syncFromBackend = async () => {
       Object.assign(localConfig, config);
       // 同时更新 Pinia store
       const configStore = useConfigStore();
-      configStore.setConfig(config);
+      (configStore as any).setConfig(config);
       ElMessage.success('配置同步成功');
     }
   } catch (error) {
@@ -485,7 +550,7 @@ const handleSaveToFrontend = () => {
     // 保存到 localStorage
     localStorage.setItem('config-management', JSON.stringify(configToSave));
     // 同时更新 Pinia store
-    configStore.setConfig(configToSave as any);
+    (configStore as any).setConfig(configToSave as any);
     // 更新 localConfig
     localConfig.functionListColumns = configToSave.functionListColumns;
     ElMessage.success('已保存到前端');
@@ -629,6 +694,66 @@ const handleAddYearColor = () => {
   localConfig.yearColors.push({ year: 2025, label: '', color: '#409EFF' });
 };
 
+// 重置列配置为默认值
+const handleResetColumnConfig = () => {
+  try {
+    ElMessageBox.confirm('确定要重置列配置为默认值吗？', '确认重置', {
+      type: 'warning',
+    }).then(() => {
+      // 默认列配置
+      const defaultColumns = [
+        { prop: 'function', label: '功能名称', width: 200, fixed: 'left', visible: true },
+        { prop: 'id', label: 'ID', width: 80, visible: true },
+        { prop: 'competitor', label: '对标软件', width: 150, visible: true },
+        { prop: 'competitorMore', label: '多个竞争方', width: 180, visible: true },
+        { prop: 'targetYear', label: '目标年份', width: 100, visible: true },
+        { prop: 'personMonths', label: '人月', width: 100, visible: true },
+        { prop: 'outsourceCost', label: '外包费用', width: 120, visible: true },
+        { prop: 'clientGroup', label: '自定义分组', width: 120, visible: true },
+        { prop: 'tag', label: '标签', width: 100, visible: true },
+        { prop: 'developGroup', label: '开发分组', width: 120, visible: true },
+        { prop: 'phase', label: '阶段', width: 100, visible: true },
+        { prop: 'fatherFunction', label: '父功能', width: 150, visible: true },
+        { prop: 'fatherFunctionId', label: '父功能ID', width: 100, visible: true },
+      ];
+      
+      localConfig.functionListColumns = defaultColumns;
+      ElMessage.success('重置成功');
+    });
+  } catch {
+    // 用户取消
+  }
+};
+
+// 删除列配置
+const handleDeleteColumnConfig = (index: number) => {
+  if (!localConfig.functionListColumns) return;
+  
+  const col = localConfig.functionListColumns[index];
+  // 不允许删除功能名称列
+  if (col && col.prop === 'function') {
+    ElMessage.warning('功能名称列不能删除');
+    return;
+  }
+  
+  try {
+    ElMessageBox.confirm('确定要删除此列配置吗？', '确认删除', {
+      type: 'warning',
+    }).then(() => {
+      localConfig.functionListColumns?.splice(index, 1);
+      ElMessage.success('删除成功');
+    });
+  } catch {
+    // 用户取消
+  }
+};
+
+// 列配置变化处理
+const handleColumnConfigChange = () => {
+  // 列配置变化时自动保存到前端
+  handleSaveToFrontend();
+};
+
 // 加载配置
 const loadConfig = async () => {
   try {
@@ -637,6 +762,8 @@ const loadConfig = async () => {
     // 先尝试从 Pinia store 加载（优先）
     if (configStore.loaded && configStore.config.clientGroups.length > 0) {
       Object.assign(localConfig, configStore.config);
+      // 确保列配置存在，如果不存在则初始化
+      ensureColumnConfig();
       return;
     }
     
@@ -645,17 +772,73 @@ const loadConfig = async () => {
     if (savedConfig) {
       const parsed = JSON.parse(savedConfig);
       Object.assign(localConfig, parsed);
+      // 确保列配置存在，如果不存在则初始化
+      ensureColumnConfig();
       // 同时更新 Pinia store
-      configStore.setConfig(parsed);
+      (configStore as any).setConfig(parsed);
       return;
     }
 
     // 如果都没有，从后端加载
     await syncFromBackend();
+    // 确保列配置存在
+    ensureColumnConfig();
   } catch (error) {
     console.error('加载配置失败:', error);
     ElMessage.error('加载配置失败');
   }
+};
+
+// 确保列配置包含所有字段（包括新添加的outsourceCost等）
+const ensureColumnConfig = () => {
+  const defaultColumns = [
+    { prop: 'function', label: '功能名称', width: 200, fixed: 'left', visible: true },
+    { prop: 'id', label: 'ID', width: 80, visible: true },
+    { prop: 'competitor', label: '对标软件', width: 150, visible: true },
+    { prop: 'competitorMore', label: '多个竞争方', width: 180, visible: true },
+    { prop: 'targetYear', label: '目标年份', width: 100, visible: true },
+    { prop: 'personMonths', label: '人月', width: 100, visible: true },
+    { prop: 'outsourceCost', label: '外包费用', width: 120, visible: true },
+    { prop: 'clientGroup', label: '自定义分组', width: 120, visible: true },
+    { prop: 'tag', label: '标签', width: 100, visible: true },
+    { prop: 'developGroup', label: '开发分组', width: 120, visible: true },
+    { prop: 'phase', label: '阶段', width: 100, visible: true },
+    { prop: 'fatherFunction', label: '父功能', width: 150, visible: true },
+    { prop: 'fatherFunctionId', label: '父功能ID', width: 100, visible: true },
+  ];
+  
+  if (!localConfig.functionListColumns || localConfig.functionListColumns.length === 0) {
+    localConfig.functionListColumns = [...defaultColumns];
+    return;
+  }
+  
+  // 检查是否有缺失的字段，自动添加
+  const existingProps = new Set(localConfig.functionListColumns.map((col: any) => col.prop));
+  const allPossibleProps = [
+    'function', 'id', 'competitor', 'competitorMore', 'targetYear', 
+    'personMonths', 'outsourceCost', 'clientGroup', 'tag', 
+    'developGroup', 'phase', 'fatherFunction', 'fatherFunctionId'
+  ];
+  
+  // 添加缺失的字段
+  allPossibleProps.forEach(prop => {
+    if (!existingProps.has(prop)) {
+      const defaultCol = defaultColumns.find(col => col.prop === prop);
+      if (defaultCol) {
+        // 插入到合适的位置（outsourceCost 在人月后面）
+        if (prop === 'outsourceCost') {
+          const personMonthsIndex = localConfig.functionListColumns.findIndex((col: any) => col.prop === 'personMonths');
+          if (personMonthsIndex >= 0) {
+            localConfig.functionListColumns.splice(personMonthsIndex + 1, 0, defaultCol);
+          } else {
+            localConfig.functionListColumns.push(defaultCol);
+          }
+        } else {
+          localConfig.functionListColumns.push(defaultCol);
+        }
+      }
+    }
+  });
 };
 
 // 暴露方法供父组件调用

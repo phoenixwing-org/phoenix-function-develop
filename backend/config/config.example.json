@@ -130,6 +130,12 @@
       "visible": true
     },
     {
+      "prop": "outsourceCost",
+      "label": "外包费用",
+      "width": 120,
+      "visible": true
+    },
+    {
       "prop": "competitor",
       "label": "对标软件",
       "width": 150,

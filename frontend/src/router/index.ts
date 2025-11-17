@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router';
 import { useAuthStore } from '../stores/authStore';
-import FunctionView from '../views/FunctionView.vue';
+import HomeView from '../views/HomeView.vue';
 import LoginView from '../views/LoginView.vue';
 import ConfigView from '../views/ConfigView.vue';
 
@@ -14,7 +14,7 @@ const routes = [
   {
     path: '/',
     name: 'Home',
-    component: FunctionView,
+    component: HomeView,
     meta: { requiresAuth: true },
   },
   {

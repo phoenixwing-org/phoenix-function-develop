@@ -222,7 +222,7 @@
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue';
 import { Refresh } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
-import PhoenixPage from './PhoenixPage.vue';
+import PhoenixPage from '../components/PhoenixPage.vue';
 import * as echarts from 'echarts';
 
 const functionStore = useFunctionStore();

@@ -1,5 +1,5 @@
 <template>
-  <PhoenixPage title="全景图" :attributes-expanded="attributesExpanded" :attributes-width="400" config-key="function-table"
+  <PhoenixPage title="全景图" :attributes-expanded="attributesExpanded" :attributes-width="400" config-key="panorama-view"
     @update:attributes-expanded="attributesExpanded = $event">
     <template #titleActions>
       <el-select v-model="rowGroupBy" placeholder="行分类方式" size="small" style="width: 150px; margin-right: 10px;"
@@ -38,7 +38,7 @@
     </template>
 
     <template #main>
-      <div class="function-table">
+      <div class="panorama-view">
         <el-card class="table-card" :style="{ maxWidth: panoramaWidth + 'px', margin: '0 auto' }">
           <!-- 表格容器 -->
           <div class="table-wrapper" v-loading="loading">
@@ -82,14 +82,18 @@
                     @dragover.prevent="handleDragOver(row, col)" @dragleave="handleDragLeave"
                     @drop="handleDrop(row, col)">
                     <div class="cell-content">
-                      <div v-for="item in getCellData(row, col)" :key="item.id" class="function-tag" :style="{
+                      <div v-for="(item, index) in getCellData(row, col)" :key="`${row}-${col}-${index}-${item.id ?? item.function ?? 'item'}`" class="function-tag" :style="{
                         backgroundColor: getYearColor(item.targetYear),
                         color: '#fff'
                       }" draggable="true" @dragstart="handleDragStart(item, $event)" @dblclick="handleTagClick(item)">
                         <span v-if="getTagIcon(item.tag)" class="tag-icon">{{ getTagIcon(item.tag) }}</span>
                         <span class="tag-text">{{ item.function }}</span>
+                        <span v-if="!showOnlyOutsource && hasOutsourceCost(item)" class="outsource-icon" title="有外包费用">¥</span>
+                        <span v-if="showOnlyOutsource && hasOutsourceCost(item)" class="outsource-cost">
+                          ¥{{ formatOutsourceCost(item.outsourceCost) }}万
+                        </span>
                         <span v-if="showPersonMonths && item.personMonths != null" class="person-months">
-                          ({{ formatPersonMonths(item.personMonths) }})
+                          ({{ formatPersonMonths(item.personMonths) }}月)
                         </span>
                       </div>
                       <span v-if="getCellData(row, col).length === 0" class="empty-cell" style="grid-column: 1 / -1;">
@@ -107,7 +111,7 @@
             <div class="legend-section">
               <span class="legend-title">年份颜色对应关系：</span>
               <div class="legend-items">
-                <div v-for="config in yearColorConfig" :key="config.year" class="legend-item">
+                <div v-for="(config, index) in yearColorConfig" :key="`year-${config.year}-${index}`" class="legend-item">
                   <el-checkbox v-model="visibleYears[getYearKey(config.year)]" @change="handleYearVisibilityChange"
                     style="margin-right: 8px;" />
                   <el-tag :style="{
@@ -130,6 +134,15 @@
                 <div v-if="!configStore.config.tagIcons || configStore.config.tagIcons.length === 0"
                   class="legend-item">
                   <span style="color: #909399; font-size: 12px;">暂无标签图标配置</span>
+                </div>
+              </div>
+            </div>
+            <div class="legend-section">
+              <span class="legend-title">其他标识说明：</span>
+              <div class="legend-items">
+                <div class="legend-item">
+                  <span class="outsource-icon" style="color: #fff; background-color: #409eff; padding: 2px 4px; border-radius: 2px;">¥</span>
+                  <span>有外包费用</span>
                 </div>
               </div>
             </div>
@@ -156,6 +169,11 @@
         <div class="setting-item">
           <el-checkbox v-model="showPersonMonths">
             显示人月
+          </el-checkbox>
+        </div>
+        <div class="setting-item">
+          <el-checkbox v-model="showOnlyOutsource">
+            只显示有外包的条目
           </el-checkbox>
         </div>
         <div class="setting-item">
@@ -209,6 +227,10 @@
         <el-input-number v-model="formData.personMonths" :min="0" :precision="1" placeholder="人月数"
           style="width: 100%;" />
       </el-form-item>
+      <el-form-item label="外包费用（万元）">
+        <el-input-number v-model="formDataOutsourceCostWan" :min="0" :precision="1" placeholder="外包费用（万元）"
+          style="width: 100%;" />
+      </el-form-item>
       <el-form-item label="自定义分组">
         <el-select v-model="formData.clientGroup" filterable allow-create placeholder="请选择或输入">
           <el-option v-for="item in configOptions.clientGroups" :key="item" :label="item" :value="item" />
@@ -252,7 +274,7 @@ import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore, type ConfigData } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { getYearColor, panoramaConfig } from '../config/year-color.config';
-import PhoenixPage from './PhoenixPage.vue';
+import PhoenixPage from '../components/PhoenixPage.vue';
 // TODO: 后续功能 - 从后端刷新数据
 // import { dataApi } from '../api/data';
 import type { FunctionItem } from '../api/data';
@@ -267,6 +289,13 @@ const showPersonMonths = computed({
   get: () => tabStore.showPersonMonths,
   set: (value: boolean) => {
     (tabStore as any).setShowPersonMonths(value);
+  }
+});
+const showOnlyOutsource = computed({
+  get: () => tabStore.showOnlyOutsource,
+  set: (value: boolean) => {
+    (tabStore as any).setShowOnlyOutsource(value);
+    refreshKey.value++; // 触发重新渲染
   }
 });
 // 全景图宽度：优先从缓存读取，如果没有则从config读取默认值
@@ -396,6 +425,7 @@ const panoramaSubtitle = computed(() => {
 const rows = computed(() => {
   refreshKey.value; // 依赖 refreshKey 来触发重新计算
   rowGroupBy.value; // 依赖 rowGroupBy 来触发重新计算
+  showOnlyOutsource.value; // 依赖只显示有外包的选项来触发重新计算
 
   return getGroupValues(rowGroupBy.value);
 });
@@ -404,6 +434,7 @@ const rows = computed(() => {
 const columns = computed(() => {
   refreshKey.value; // 依赖 refreshKey 来触发重新计算
   colGroupBy.value; // 依赖 colGroupBy 来触发重新计算
+  showOnlyOutsource.value; // 依赖只显示有外包的选项来触发重新计算
 
   const values = getGroupValues(colGroupBy.value);
 
@@ -412,34 +443,46 @@ const columns = computed(() => {
 
 // 根据分组类型获取值列表
 const getGroupValues = (groupBy: GroupByType): (string | number)[] => {
+  // 基础过滤函数：年份可见性和外包费用过滤
+  const baseFilter = (item: FunctionItem) => {
+    // 年份可见性过滤
+    if (item.targetYear && !isYearVisible(item.targetYear)) {
+      return false;
+    }
+    // 如果勾选了"只显示有外包的条目"，过滤掉没有外包费用的数据
+    if (showOnlyOutsource.value && !hasOutsourceCost(item)) {
+      return false;
+    }
+    return true;
+  };
+
   if (groupBy === 'targetYear') {
     const years = [...new Set(functionStore.functionList
-      .filter(item => item.targetYear && isYearVisible(item.targetYear))
+      .filter(item => item.targetYear && baseFilter(item))
       .map(item => item.targetYear)
       .filter(Boolean))];
     return years.sort((a, b) => (a || 0) - (b || 0));
   } else if (groupBy === 'clientGroup') {
-    // 如果按客户分组，也要过滤掉未勾选年份的数据
     const groups = [...new Set(functionStore.functionList
-      .filter(item => !item.targetYear || isYearVisible(item.targetYear))
+      .filter(baseFilter)
       .map(item => item.clientGroup)
       .filter(Boolean))];
     return groups.sort();
   } else if (groupBy === 'competitor') {
     const competitors = [...new Set(functionStore.functionList
-      .filter(item => !item.targetYear || isYearVisible(item.targetYear))
+      .filter(baseFilter)
       .map(item => item.competitor)
       .filter(Boolean))];
     return competitors.sort();
   } else if (groupBy === 'tag') {
     const tags = [...new Set(functionStore.functionList
-      .filter(item => !item.targetYear || isYearVisible(item.targetYear))
+      .filter(baseFilter)
       .map(item => item.tag)
       .filter(Boolean))];
     return tags.sort();
   } else if (groupBy === 'developGroup') {
     const groups = [...new Set(functionStore.functionList
-      .filter(item => !item.targetYear || isYearVisible(item.targetYear))
+      .filter(baseFilter)
       .map(item => item.developGroup)
       .filter(Boolean))];
     return groups.sort();
@@ -454,11 +497,17 @@ const cellDataMap = computed(() => {
   rowGroupBy.value; // 依赖 rowGroupBy 来触发重新计算
   colGroupBy.value; // 依赖 colGroupBy 来触发重新计算
   visibleYears.value; // 依赖年份可见性来触发重新计算
+  showOnlyOutsource.value; // 依赖只显示有外包的选项来触发重新计算
 
   const map = new Map<string, FunctionItem[]>();
   functionStore.functionList.forEach(item => {
     // 过滤掉未勾选年份的数据
     if (item.targetYear && !isYearVisible(item.targetYear)) {
+      return;
+    }
+
+    // 如果勾选了"只显示有外包的条目"，过滤掉没有外包费用的数据
+    if (showOnlyOutsource.value && !hasOutsourceCost(item)) {
       return;
     }
 
@@ -570,6 +619,31 @@ const formatPersonMonths = (personMonths: number | string | null | undefined): s
   }
   return num.toFixed(1);
 };
+
+// 判断是否有外包费用
+const hasOutsourceCost = (item: FunctionItem): boolean => {
+  return (item.outsourceCost ?? 0) > 0;
+};
+
+// 格式化外包费用显示（元转万元，保留1位小数）
+const formatOutsourceCost = (cost: number | null | undefined): string => {
+  if (cost === null || cost === undefined || cost === 0) {
+    return '0.0';
+  }
+  const wan = cost / 10000;
+  return wan.toFixed(1);
+};
+
+// 外包费用万元输入的计算属性（用于编辑对话框）
+const formDataOutsourceCostWan = computed({
+  get: () => {
+    const cost = formData.value.outsourceCost ?? 0;
+    return cost / 10000;
+  },
+  set: (value: number) => {
+    formData.value.outsourceCost = value * 10000;
+  }
+});
 
 // 刷新视图（重新渲染）
 const handleRefresh = () => {
@@ -873,7 +947,7 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.function-table {
+.panorama-view {
   height: 100%;
   width: 100%;
   display: flex;
@@ -1223,6 +1297,23 @@ onMounted(() => {
   white-space: normal;
   line-height: 1.4;
   overflow-wrap: break-word;
+}
+
+.outsource-icon {
+  font-size: 14px;
+  line-height: 1;
+  flex-shrink: 0;
+  font-weight: 600;
+  margin-left: 4px;
+}
+
+.outsource-cost {
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+  font-weight: 600;
+  margin-left: 4px;
+  white-space: nowrap;
 }
 
 .attributes-panel h3 {

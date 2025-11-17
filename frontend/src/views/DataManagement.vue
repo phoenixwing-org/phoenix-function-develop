@@ -150,7 +150,7 @@ import { Upload, Document, Delete, Download, Refresh } from '@element-plus/icons
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
 import { dataApi } from '../api/data';
-import PhoenixPage from './PhoenixPage.vue';
+import PhoenixPage from '../components/PhoenixPage.vue';
 
 const functionStore = useFunctionStore();
 const configStore = useConfigStore();

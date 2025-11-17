@@ -4,15 +4,16 @@ export interface FunctionItem {
   id?: number;
   function: string;
   competitor: string; // 单个竞争方
-  competitorMore?: string; // 多个竞争方（用逗号分隔的字符串）
   targetYear: number;
+  phase?: string; // 阶段
+  personMonths?: number | null; // 人月数（内部开发）
+  outsourceCost?: number | null; // 外包费用（RMB，外部采购）
   clientGroup: string; // 自定义分组
   tag: string;
   developGroup: string;
-  phase?: string; // 阶段
   fatherFunctionId?: number; // 父功能ID
   fatherFunction?: string; // 父功能名称
-  personMonths?: number | null; // 人月数
+  competitorMore?: string; // 多个竞争方（用逗号分隔的字符串）
 }
 
 export interface ListParams {
