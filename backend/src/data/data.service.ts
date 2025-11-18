@@ -5,6 +5,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ExcelService } from '../excel/excel.service';
 import { FunctionEntity } from '../database/entities/function.entity';
+import { ActionService } from '../action/action.service';
 
 @Injectable()
 export class DataService {
@@ -14,6 +15,7 @@ export class DataService {
     private readonly excelService: ExcelService,
     @InjectRepository(FunctionEntity)
     private readonly functionRepository: Repository<FunctionEntity>,
+    private readonly actionService: ActionService,
   ) {
     // 检查数据库连接是否可用
     this.checkDatabaseConnection();
@@ -636,13 +638,18 @@ export class DataService {
   /**
    * 标记删除（软删除）
    */
-  async deleteFunction(id: number): Promise<void> {
+  async deleteFunction(id: number, author?: string): Promise<void> {
     await this.checkDatabaseConnection();
     
     if (!this.useDatabase) {
       throw new Error('数据库未连接，无法删除。请检查数据库配置和连接状态。');
     }
 
+    // 获取删除前的数据用于记录 Action
+    const existing = await this.functionRepository.findOne({
+      where: { id },
+    });
+    
     const result = await this.functionRepository.update(id, {
       deletedAt: new Date(),
     });
@@ -652,12 +659,37 @@ export class DataService {
     }
 
     console.log(`✅ 已标记删除 ID ${id} 的记录`);
+    
+    // 记录删除 Action
+    if (existing) {
+      try {
+        const frontendData = this.convertToFrontendFormat(existing);
+        const changes: Record<string, [any | null, any | null]> = {};
+        for (const [key, value] of Object.entries(frontendData)) {
+          if (key !== 'id' && key !== 'deletedAt' && value !== null && value !== undefined) {
+            changes[key] = [value, null];
+          }
+        }
+        
+        await this.actionService.logAction({
+          module: 'function',
+          targetId: id,
+          actionType: 'delete',
+          changes,
+          author,
+          description: `删除功能：${frontendData.function || '未知功能'}`,
+        });
+      } catch (error) {
+        console.error('记录 Action 失败:', error);
+        // 不抛出错误，避免影响主流程
+      }
+    }
   }
 
   /**
    * 批量标记删除（软删除）
    */
-  async deleteFunctions(ids: number[]): Promise<void> {
+  async deleteFunctions(ids: number[], author?: string): Promise<void> {
     await this.checkDatabaseConnection();
     
     if (!this.useDatabase) {
@@ -668,18 +700,48 @@ export class DataService {
       throw new Error('请提供要删除的记录 ID 列表');
     }
 
+    // 获取删除前的数据用于记录 Action
+    const existingList = await this.functionRepository.find({
+      where: { id: In(ids) },
+    });
+    
     const result = await this.functionRepository.update(
       { id: In(ids) },
       { deletedAt: new Date() }
     );
 
     console.log(`✅ 已标记删除 ${result.affected} 条记录`);
+    
+    // 记录批量删除 Action
+    try {
+      for (const existing of existingList) {
+        const frontendData = this.convertToFrontendFormat(existing);
+        const changes: Record<string, [any | null, any | null]> = {};
+        for (const [key, value] of Object.entries(frontendData)) {
+          if (key !== 'id' && key !== 'deletedAt' && value !== null && value !== undefined) {
+            changes[key] = [value, null];
+          }
+        }
+        
+        await this.actionService.logAction({
+          module: 'function',
+          targetId: existing.id,
+          actionType: 'archive',
+          changes,
+          author,
+          description: `批量归档：${frontendData.function || '未知功能'}`,
+        });
+      }
+    } catch (error) {
+      console.error('记录 Action 失败:', error);
+      // 不抛出错误，避免影响主流程
+    }
   }
 
   /**
    * 创建单个功能数据
    */
-  async createFunction(data: any): Promise<any> {
+  async createFunction(data: any, author?: string): Promise<any> {
     await this.checkDatabaseConnection();
     
     if (!this.useDatabase) {
@@ -703,6 +765,28 @@ export class DataService {
     // 返回前端格式的数据（包含 deletedAt 字段）
     const frontendData = this.convertToFrontendFormat(saved);
     console.log('创建后返回的前端数据:', frontendData);
+    
+    // 记录创建 Action
+    try {
+      const changes: Record<string, [any | null, any | null]> = {};
+      for (const [key, value] of Object.entries(frontendData)) {
+        if (key !== 'id' && key !== 'deletedAt' && value !== null && value !== undefined) {
+          changes[key] = [null, value];
+        }
+      }
+      
+      await this.actionService.logAction({
+        module: 'function',
+        targetId: saved.id,
+        actionType: 'create',
+        changes,
+        author,
+        description: `创建功能：${frontendData.function || '未知功能'}`,
+      });
+    } catch (error) {
+      console.error('记录 Action 失败:', error);
+      // 不抛出错误，避免影响主流程
+    }
     
     return frontendData;
   }
@@ -764,9 +848,64 @@ export class DataService {
   }
 
   /**
+   * 将Entity字段转换为前端字段格式（用于变更记录）
+   */
+  private convertPartialToFrontendFormat(entityData: Partial<FunctionEntity>): any {
+    const frontendData: any = {};
+    
+    if (entityData.functionName !== undefined) {
+      frontendData.function = entityData.functionName;
+    }
+    if (entityData.competitor !== undefined) {
+      frontendData.competitor = entityData.competitor;
+    }
+    if (entityData.competitorMore !== undefined) {
+      frontendData.competitorMore = entityData.competitorMore;
+    }
+    if (entityData.targetYear !== undefined) {
+      frontendData.targetYear = entityData.targetYear;
+    }
+    if (entityData.phase !== undefined) {
+      frontendData.phase = entityData.phase;
+    }
+    if (entityData.personMonths !== undefined) {
+      frontendData.personMonths = entityData.personMonths ? parseFloat(entityData.personMonths.toString()) : null;
+    }
+    if (entityData.outsourceCost !== undefined) {
+      frontendData.outsourceCost = entityData.outsourceCost ? parseFloat(entityData.outsourceCost.toString()) : null;
+    }
+    if (entityData.clientGroup !== undefined) {
+      frontendData.clientGroup = entityData.clientGroup;
+    }
+    if (entityData.tag !== undefined) {
+      frontendData.tag = entityData.tag;
+    }
+    if (entityData.developGroup !== undefined) {
+      frontendData.developGroup = entityData.developGroup;
+    }
+    if (entityData.fatherFunctionId !== undefined) {
+      frontendData.fatherFunctionId = entityData.fatherFunctionId;
+    }
+    if (entityData.fatherFunctionName !== undefined) {
+      frontendData.fatherFunction = entityData.fatherFunctionName;
+    }
+    if (entityData.attributes !== undefined) {
+      frontendData.attributes = entityData.attributes;
+    }
+    if (entityData.remark !== undefined) {
+      frontendData.remark = entityData.remark;
+    }
+    if (entityData.requirementDetail !== undefined) {
+      frontendData.requirementDetail = entityData.requirementDetail;
+    }
+    
+    return frontendData;
+  }
+
+  /**
    * 更新单个功能数据（只更新传入的字段）
    */
-  async updateFunction(id: number, data: any): Promise<any> {
+  async updateFunction(id: number, data: any, author?: string): Promise<any> {
     await this.checkDatabaseConnection();
     
     if (!this.useDatabase) {
@@ -791,6 +930,20 @@ export class DataService {
       return this.convertToFrontendFormat(existing);
     }
     
+    // 计算变更记录（只记录实际变更的字段）
+    const changes: Record<string, [any | null, any | null]> = {};
+    const frontendExisting = this.convertToFrontendFormat(existing);
+    const frontendUpdateData = this.convertPartialToFrontendFormat(updateData);
+    
+    for (const [frontendKey, newValue] of Object.entries(frontendUpdateData)) {
+      const oldValue = frontendExisting[frontendKey];
+      
+      // 只记录实际变更的字段
+      if (JSON.stringify(oldValue) !== JSON.stringify(newValue)) {
+        changes[frontendKey] = [oldValue ?? null, newValue ?? null];
+      }
+    }
+    
     // 只更新传入的字段
     await this.functionRepository.update(id, updateData);
     
@@ -804,6 +957,24 @@ export class DataService {
     }
 
     console.log(`✅ 已更新 ID ${id} 的记录，更新字段: ${Object.keys(updateData).join(', ')}`);
+    
+    // 记录 Action（如果有变更）
+    if (Object.keys(changes).length > 0) {
+      try {
+        const frontendUpdated = this.convertToFrontendFormat(updated);
+        await this.actionService.logAction({
+          module: 'function',
+          targetId: id,
+          actionType: 'edit',
+          changes,
+          author,
+          description: `编辑功能：${frontendUpdated.function || '未知功能'}`,
+        });
+      } catch (error) {
+        console.error('记录 Action 失败:', error);
+        // 不抛出错误，避免影响主流程
+      }
+    }
     
     // 返回前端格式的数据
     return this.convertToFrontendFormat(updated);

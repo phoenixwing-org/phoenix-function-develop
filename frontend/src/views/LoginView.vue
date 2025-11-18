@@ -11,7 +11,7 @@
         <el-form-item prop="username">
           <el-input
             v-model="loginForm.username"
-            placeholder="请输入用户名（可选）"
+            placeholder="请输入姓名（必填）"
             size="large"
             @keyup.enter="handleLogin"
           >
@@ -79,6 +79,10 @@ const loginForm = reactive({
 });
 
 const rules = reactive<FormRules>({
+  username: [
+    { required: true, message: '请输入姓名', trigger: 'blur' },
+    { min: 1, max: 50, message: '姓名长度在1到50个字符', trigger: 'blur' },
+  ],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
   ],
@@ -100,15 +104,17 @@ const handleLogin = async () => {
     if (valid) {
       loading.value = true;
       try {
-        const res = await authApi.login(loginForm.password);
+        // 验证姓名不能为空
+        if (!loginForm.username.trim()) {
+          ElMessage.error('请输入姓名');
+          return;
+        }
+        
+        const res = await authApi.login(loginForm.username.trim(), loginForm.password);
         if (res.data.code === 200 && res.data.data) {
           // 保存token和用户名
           authStore.setToken(res.data.data.token);
-          if (loginForm.username.trim()) {
-            authStore.setUsername(loginForm.username.trim());
-          } else {
-            authStore.setUsername('用户');
-          }
+          authStore.setUsername(loginForm.username.trim());
           ElMessage.success('登录成功');
           // 跳转到主页面
           router.push('/');

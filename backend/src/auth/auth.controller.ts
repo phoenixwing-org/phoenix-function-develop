@@ -7,8 +7,16 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('login')
-  async login(@Body() body: { password: string }, @Res() res: Response) {
+  async login(@Body() body: { username: string; password: string }, @Res() res: Response) {
     try {
+      if (!body.username || !body.username.trim()) {
+        return res.status(HttpStatus.BAD_REQUEST).json({
+          code: 400,
+          message: '姓名不能为空',
+          data: null,
+        });
+      }
+      
       if (!body.password) {
         return res.status(HttpStatus.BAD_REQUEST).json({
           code: 400,

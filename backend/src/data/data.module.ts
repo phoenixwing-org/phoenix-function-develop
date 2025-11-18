@@ -5,6 +5,7 @@ import { DataService } from './data.service';
 import { ConfigController } from './config.controller';
 import { ConfigService } from './config.service';
 import { ExcelModule } from '../excel/excel.module';
+import { ActionModule } from '../action/action.module';
 import { FunctionEntity } from '../database/entities/function.entity';
 import { ConfigEntity } from '../database/entities/config.entity';
 import { DatabaseModule } from '../database/database.module';
@@ -13,6 +14,7 @@ import { DatabaseModule } from '../database/database.module';
   imports: [
     ExcelModule,
     DatabaseModule,
+    ActionModule,
     TypeOrmModule.forFeature([FunctionEntity, ConfigEntity]),
   ],
   controllers: [DataController, ConfigController],

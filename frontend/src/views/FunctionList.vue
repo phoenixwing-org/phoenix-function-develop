@@ -333,6 +333,7 @@ import { Plus, Refresh, ArrowDown } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore, type ColumnConfig } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
+import { useAuthStore } from '../stores/authStore';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import FunctionDetailView from '../components/FunctionDetailView.vue';
 import SortableTableHeader from '../components/SortableTableHeader.vue';
@@ -344,6 +345,7 @@ const attributesExpanded = ref(true);
 const functionStore = useFunctionStore();
 const configStore = useConfigStore();
 const tabStore = useTabStore();
+const authStore = useAuthStore();
 const loading = ref(false);
 const searchKeyword = ref('');
 const selectedIds = ref<number[]>([]);
@@ -867,7 +869,7 @@ const handleDetailSave = async (data: Partial<FunctionItem>) => {
     let res;
     if (drawerIsNew.value) {
       // 新建功能
-      res = await dataApi.createFunction(data);
+      res = await dataApi.createFunction(data, authStore.username || undefined);
       if (res.data.code === 200 && res.data.data) {
         const newItem = res.data.data;
         console.log('新建功能返回的数据:', newItem);
@@ -890,7 +892,7 @@ const handleDetailSave = async (data: Partial<FunctionItem>) => {
         ElMessage.error('无法获取功能ID');
         return;
       }
-      res = await dataApi.updateFunction(currentFunction.value.id, data);
+      res = await dataApi.updateFunction(currentFunction.value.id, data, authStore.username || undefined);
       if (res.data.code === 200 && res.data.data) {
         const updatedItem = res.data.data;
         console.log('更新功能返回的数据:', updatedItem);
@@ -966,7 +968,7 @@ const handleSubmit = async () => {
 
     if (isNew) {
       // 新建功能
-      res = await dataApi.createFunction(formData.value);
+      res = await dataApi.createFunction(formData.value, authStore.username || undefined);
       if (res.data.code === 200 && res.data.data) {
         const newItem = res.data.data;
         // 添加到前端缓存
@@ -999,7 +1001,7 @@ const handleSubmit = async () => {
         ElMessage.error('无法获取功能ID');
         return;
       }
-      res = await dataApi.updateFunction(formData.value.id, formData.value);
+      res = await dataApi.updateFunction(formData.value.id, formData.value, authStore.username || undefined);
       if (res.data.code === 200 && res.data.data) {
         const updatedItem = res.data.data;
         // 更新前端缓存

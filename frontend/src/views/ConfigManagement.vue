@@ -721,7 +721,7 @@ const loadConfig = async () => {
     }
 
     // 如果都没有，从后端加载
-    await syncFromBackend();
+    await syncFromDatabase();
     // 确保列配置存在
     ensureColumnConfig();
   } catch (error) {

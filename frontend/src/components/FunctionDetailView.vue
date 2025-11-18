@@ -33,34 +33,123 @@
     <template #main>
       <!-- 详情模式 -->
       <div v-if="!editMode" class="detail-view">
-        <!-- 备注 -->
-        <el-card class="info-card" shadow="never">
-          <template #header>
-            <div class="card-header">
-              <span class="card-title">备注</span>
-            </div>
-          </template>
-          <div class="remark-content">{{ functionData?.remark || '暂无备注' }}</div>
-        </el-card>
+        <el-tabs v-model="activeTab" class="detail-tabs">
+          <!-- 基本信息 -->
+          <el-tab-pane label="基本信息" name="info">
+            <!-- 备注 -->
+            <el-card class="info-card" shadow="never">
+              <template #header>
+                <div class="card-header">
+                  <span class="card-title">备注</span>
+                </div>
+              </template>
+              <div class="remark-content">{{ functionData?.remark || '暂无备注' }}</div>
+            </el-card>
 
-        <!-- 需求详情 -->
-        <el-card class="info-card" shadow="never">
-          <template #header>
-            <div class="card-header">
-              <span class="card-title">需求详情</span>
-              <span class="card-hint">（Markdown 格式）</span>
-            </div>
-          </template>
-          <el-input
-            v-if="functionData?.requirementDetail"
-            :model-value="functionData.requirementDetail"
-            type="textarea"
-            :rows="10"
-            readonly
-            class="requirement-detail-readonly"
-          />
-          <div v-else class="empty-content">暂无需求详情</div>
-        </el-card>
+            <!-- 需求详情 -->
+            <el-card class="info-card" shadow="never">
+              <template #header>
+                <div class="card-header">
+                  <span class="card-title">需求详情</span>
+                  <span class="card-hint">（Markdown 格式）</span>
+                </div>
+              </template>
+              <el-input
+                v-if="functionData?.requirementDetail"
+                :model-value="functionData.requirementDetail"
+                type="textarea"
+                :rows="10"
+                readonly
+                class="requirement-detail-readonly"
+              />
+              <div v-else class="empty-content">暂无需求详情</div>
+            </el-card>
+          </el-tab-pane>
+
+          <!-- 评估记录 -->
+          <el-tab-pane label="评估记录" name="evaluations">
+            <el-card class="info-card" shadow="never">
+              <template #header>
+                <div class="card-header">
+                  <span class="card-title">评估记录</span>
+                  <el-button type="primary" size="small" @click="showEvaluationDialog">
+                    <el-icon><Plus /></el-icon>
+                    进行评估
+                  </el-button>
+                </div>
+              </template>
+              <div v-if="evaluations.length === 0" class="empty-content">暂无评估记录</div>
+              <el-table v-else :data="evaluations" border>
+                <el-table-column type="index" label="序号" width="60" />
+                <el-table-column prop="evaluator" label="评估人" width="120" />
+                <el-table-column prop="evaluatedAt" label="评估时间" width="180">
+                  <template #default="{ row }">
+                    {{ formatDateTime(row.evaluatedAt) }}
+                  </template>
+                </el-table-column>
+                <el-table-column prop="personMonths" label="人月数" width="100">
+                  <template #default="{ row }">
+                    {{ row.personMonths ?? '-' }}
+                  </template>
+                </el-table-column>
+                <el-table-column prop="outsourceCost" label="外包费用（万元）" width="140">
+                  <template #default="{ row }">
+                    {{ row.outsourceCost ? (row.outsourceCost / 10000).toFixed(2) : '-' }}
+                  </template>
+                </el-table-column>
+                <el-table-column prop="reason" label="评估理由" min-width="200" show-overflow-tooltip />
+                <el-table-column label="操作" width="120" fixed="right">
+                  <template #default="{ row }">
+                    <el-button link type="primary" size="small" @click="handleEditEvaluation(row)">编辑</el-button>
+                    <el-button link type="danger" size="small" @click="handleDeleteEvaluation(row.id)">删除</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </el-card>
+          </el-tab-pane>
+
+          <!-- 操作记录 -->
+          <el-tab-pane label="操作记录" name="actions">
+            <el-card class="info-card" shadow="never">
+              <template #header>
+                <div class="card-header">
+                  <span class="card-title">操作记录</span>
+                </div>
+              </template>
+              <div v-if="actions.length === 0" class="empty-content">暂无操作记录</div>
+              <el-timeline v-else>
+                <el-timeline-item
+                  v-for="action in actions"
+                  :key="action.id"
+                  :timestamp="formatDateTime(action.createdAt)"
+                  placement="top"
+                >
+                  <el-card>
+                    <div class="action-header">
+                      <el-tag :type="getActionTypeTag(action.actionType)" size="small">
+                        {{ getActionTypeLabel(action.actionType) }}
+                      </el-tag>
+                      <span class="action-author">{{ action.author || '未知' }}</span>
+                    </div>
+                    <div v-if="action.description" class="action-description">{{ action.description }}</div>
+                    <el-collapse v-if="Object.keys(action.changes).length > 0" class="action-changes">
+                      <el-collapse-item title="查看变更详情" name="changes">
+                        <div v-for="(change, field) in action.changes" :key="field" class="change-item">
+                          <div class="change-field">{{ field }}:</div>
+                          <div class="change-values">
+                            <span class="change-old">{{ formatChangeValue(change[0]) }}</span>
+                            <el-icon><ArrowRight /></el-icon>
+                            <span class="change-new">{{ formatChangeValue(change[1]) }}</span>
+                          </div>
+                        </div>
+                      </el-collapse-item>
+                    </el-collapse>
+                  </el-card>
+                </el-timeline-item>
+              </el-timeline>
+            </el-card>
+          </el-tab-pane>
+        </el-tabs>
       </div>
 
       <!-- 编辑模式 -->
@@ -300,14 +389,75 @@
       </template>
     </template>
   </PhoenixPage>
+
+  <!-- 评估表单对话框 -->
+  <el-dialog
+    v-model="evaluationDialogVisible"
+    :title="editingEvaluationId ? '编辑评估' : '进行评估'"
+    width="600px"
+  >
+    <el-form
+      ref="evaluationFormRef"
+      :model="evaluationForm"
+      :rules="evaluationFormRules"
+      label-width="100px"
+    >
+      <el-form-item label="评估人" prop="evaluator">
+        <el-input v-model="evaluationForm.evaluator" placeholder="请输入评估人姓名" />
+      </el-form-item>
+      <el-form-item label="评估时间">
+        <el-date-picker
+          v-model="evaluationForm.evaluatedAt"
+          type="datetime"
+          placeholder="选择评估时间"
+          format="YYYY-MM-DD HH:mm:ss"
+          value-format="YYYY-MM-DDTHH:mm:ss.SSSZ"
+          style="width: 100%"
+        />
+      </el-form-item>
+      <el-form-item label="人月数">
+        <el-input-number
+          v-model="evaluationForm.personMonths"
+          :min="0"
+          :precision="1"
+          placeholder="请输入人月数"
+          style="width: 100%"
+        />
+      </el-form-item>
+      <el-form-item label="外包费用（万元）">
+        <el-input-number
+          v-model="evaluationFormOutsourceCostWan"
+          :min="0"
+          :precision="2"
+          placeholder="请输入外包费用（万元）"
+          style="width: 100%"
+        />
+      </el-form-item>
+      <el-form-item label="评估理由" prop="reason">
+        <el-input
+          v-model="evaluationForm.reason"
+          type="textarea"
+          :rows="4"
+          placeholder="请输入评估理由"
+        />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="evaluationDialogVisible = false">取消</el-button>
+      <el-button type="primary" @click="handleSaveEvaluation">确定</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue';
-import { ElMessage, ElForm } from 'element-plus';
-import { Edit, Close, Check } from '@element-plus/icons-vue';
+import { ElMessage, ElForm, ElMessageBox } from 'element-plus';
+import { Edit, Close, Check, Plus, ArrowRight } from '@element-plus/icons-vue';
 import type { FunctionItem } from '../api/data';
 import { useConfigStore } from '../stores/configStore';
+import { useAuthStore } from '../stores/authStore';
+import { evaluationApi, type Evaluation, type CreateEvaluationParams } from '../api/evaluation';
+import { actionApi, type Action } from '../api/action';
 import PhoenixPage from './PhoenixPage.vue';
 
 interface Props {
@@ -330,8 +480,37 @@ const emit = defineEmits<{
 }>();
 
 const configStore = useConfigStore();
+const authStore = useAuthStore();
 const attributesExpanded = ref(true);
 const formRef = ref<InstanceType<typeof ElForm>>();
+const activeTab = ref('info');
+
+// 评估相关
+const evaluations = ref<Evaluation[]>([]);
+const evaluationDialogVisible = ref(false);
+const evaluationFormRef = ref<InstanceType<typeof ElForm>>();
+const evaluationForm = ref<CreateEvaluationParams>({
+  functionId: 0,
+  evaluator: '',
+  personMonths: undefined,
+  outsourceCost: undefined,
+  reason: '',
+});
+const editingEvaluationId = ref<number | null>(null);
+
+// 外包费用万元输入的计算属性
+const evaluationFormOutsourceCostWan = computed({
+  get: () => {
+    const cost = evaluationForm.value.outsourceCost ?? 0;
+    return cost / 10000;
+  },
+  set: (value: number) => {
+    evaluationForm.value.outsourceCost = value ? value * 10000 : undefined;
+  }
+});
+
+// Action 相关
+const actions = ref<Action[]>([]);
 
 const functionData = computed(() => props.function);
 
@@ -430,10 +609,184 @@ const initFormData = () => {
   }
 };
 
+// 加载评估记录
+const loadEvaluations = async () => {
+  if (!props.function?.id) return;
+  try {
+    const res = await evaluationApi.getEvaluations(props.function.id);
+    if (res.data.code === 200) {
+      evaluations.value = res.data.data;
+    }
+  } catch (error) {
+    console.error('加载评估记录失败:', error);
+  }
+};
+
+// 加载 Action 记录
+const loadActions = async () => {
+  if (!props.function?.id) return;
+  try {
+    const res = await actionApi.getActions({
+      module: 'function',
+      targetId: props.function.id,
+    });
+    if (res.data.code === 200) {
+      actions.value = res.data.data;
+    }
+  } catch (error) {
+    console.error('加载操作记录失败:', error);
+  }
+};
+
 // 监听 function 变化，更新表单数据
-watch(() => props.function, () => {
-  initFormData();
-}, { immediate: true, deep: true });
+watch(() => props.function, (newFunction) => {
+  if (newFunction) {
+    initFormData();
+    if (newFunction.id) {
+      loadEvaluations();
+      loadActions();
+    }
+  }
+}, { deep: true });
+
+// 显示评估对话框
+const showEvaluationDialog = () => {
+  if (!props.function?.id) {
+    ElMessage.warning('功能ID不存在');
+    return;
+  }
+  editingEvaluationId.value = null;
+  evaluationForm.value = {
+    functionId: props.function.id,
+    evaluator: authStore.username || '用户',
+    personMonths: undefined,
+    outsourceCost: undefined,
+    reason: '',
+  };
+  evaluationDialogVisible.value = true;
+};
+
+// 编辑评估
+const handleEditEvaluation = (evaluation: Evaluation) => {
+  editingEvaluationId.value = evaluation.id;
+  evaluationForm.value = {
+    functionId: evaluation.functionId,
+    evaluator: evaluation.evaluator,
+    evaluatedAt: evaluation.evaluatedAt,
+    personMonths: evaluation.personMonths,
+    outsourceCost: evaluation.outsourceCost,
+    reason: evaluation.reason || '',
+  };
+  evaluationDialogVisible.value = true;
+};
+
+// 保存评估
+const handleSaveEvaluation = async () => {
+  if (!evaluationFormRef.value) return;
+  
+  try {
+    await evaluationFormRef.value.validate();
+    
+    if (!evaluationForm.value.personMonths && !evaluationForm.value.outsourceCost) {
+      ElMessage.warning('请至少填写人月数或外包费用');
+      return;
+    }
+
+    if (editingEvaluationId.value) {
+      // 更新
+      const res = await evaluationApi.updateEvaluation(editingEvaluationId.value, {
+        evaluator: evaluationForm.value.evaluator,
+        evaluatedAt: evaluationForm.value.evaluatedAt,
+        personMonths: evaluationForm.value.personMonths,
+        outsourceCost: evaluationForm.value.outsourceCost,
+        reason: evaluationForm.value.reason,
+      });
+      if (res.data.code === 200) {
+        ElMessage.success('更新成功');
+        evaluationDialogVisible.value = false;
+        loadEvaluations();
+      }
+    } else {
+      // 创建
+      const res = await evaluationApi.createEvaluation(evaluationForm.value);
+      if (res.data.code === 200) {
+        ElMessage.success('创建成功');
+        evaluationDialogVisible.value = false;
+        loadEvaluations();
+      }
+    }
+  } catch (error: any) {
+    if (error.message !== 'validation failed') {
+      ElMessage.error(error.response?.data?.message || '保存失败');
+    }
+  }
+};
+
+// 删除评估
+const handleDeleteEvaluation = async (id: number) => {
+  try {
+    await ElMessageBox.confirm('确定要删除这条评估记录吗？', '确认删除', {
+      type: 'warning',
+    });
+    const res = await evaluationApi.deleteEvaluation(id);
+    if (res.data.code === 200) {
+      ElMessage.success('删除成功');
+      loadEvaluations();
+    }
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      ElMessage.error(error.response?.data?.message || '删除失败');
+    }
+  }
+};
+
+// 格式化日期时间
+const formatDateTime = (dateStr: string): string => {
+  if (!dateStr) return '-';
+  const date = new Date(dateStr);
+  return date.toLocaleString('zh-CN', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
+// 获取操作类型标签
+const getActionTypeLabel = (actionType: string): string => {
+  const labels: Record<string, string> = {
+    create: '创建',
+    edit: '编辑',
+    delete: '删除',
+    archive: '归档',
+  };
+  return labels[actionType] || actionType;
+};
+
+// 获取操作类型标签颜色
+const getActionTypeTag = (actionType: string): string => {
+  const tags: Record<string, string> = {
+    create: 'success',
+    edit: 'primary',
+    delete: 'danger',
+    archive: 'warning',
+  };
+  return tags[actionType] || '';
+};
+
+// 格式化变更值
+const formatChangeValue = (value: any): string => {
+  if (value === null || value === undefined) return '空';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
+};
+
+// 评估表单验证规则
+const evaluationFormRules = {
+  evaluator: [{ required: true, message: '请输入评估人', trigger: 'blur' }],
+  reason: [{ required: true, message: '请输入评估理由', trigger: 'blur' }],
+};
 
 // 编辑
 const handleEdit = () => {
@@ -465,7 +818,13 @@ const handleClose = () => {
 };
 
 onMounted(() => {
-  initFormData();
+  if (props.function) {
+    initFormData();
+    if (props.function.id) {
+      loadEvaluations();
+      loadActions();
+    }
+  }
 });
 </script>
 
@@ -647,6 +1006,77 @@ onMounted(() => {
 
 .function-detail-page :deep(.phoenix-page) {
   height: 100%;
+}
+
+.detail-tabs {
+  height: 100%;
+}
+
+.detail-tabs :deep(.el-tabs__content) {
+  height: calc(100% - 55px);
+  overflow-y: auto;
+}
+
+.detail-tabs :deep(.el-tab-pane) {
+  height: 100%;
+}
+
+.action-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.action-author {
+  color: #909399;
+  font-size: 14px;
+}
+
+.action-description {
+  color: #303133;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.action-changes {
+  margin-top: 8px;
+}
+
+.change-item {
+  margin-bottom: 12px;
+  padding: 8px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+}
+
+.change-field {
+  font-weight: 500;
+  color: #606266;
+  margin-bottom: 4px;
+  font-size: 14px;
+}
+
+.change-values {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.change-old {
+  color: #f56c6c;
+  text-decoration: line-through;
+  padding: 2px 6px;
+  background-color: #fef0f0;
+  border-radius: 2px;
+}
+
+.change-new {
+  color: #67c23a;
+  padding: 2px 6px;
+  background-color: #f0f9ff;
+  border-radius: 2px;
 }
 </style>
 

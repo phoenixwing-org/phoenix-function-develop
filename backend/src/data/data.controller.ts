@@ -179,9 +179,9 @@ export class DataController {
   }
 
   @Post('delete')
-  async deleteFunction(@Body() body: { id: number }) {
+  async deleteFunction(@Body() body: { id: number; author?: string }) {
     try {
-      const { id } = body;
+      const { id, author } = body;
       if (!id) {
         return {
           code: 400,
@@ -189,7 +189,7 @@ export class DataController {
           data: null,
         };
       }
-      await this.dataService.deleteFunction(id);
+      await this.dataService.deleteFunction(id, author);
       return {
         code: 200,
         message: '删除成功',
@@ -205,9 +205,9 @@ export class DataController {
   }
 
   @Post('batch-delete')
-  async batchDeleteFunctions(@Body() body: { ids: number[] }) {
+  async batchDeleteFunctions(@Body() body: { ids: number[]; author?: string }) {
     try {
-      const { ids } = body;
+      const { ids, author } = body;
       if (!ids || ids.length === 0) {
         return {
           code: 400,
@@ -215,7 +215,7 @@ export class DataController {
           data: null,
         };
       }
-      await this.dataService.deleteFunctions(ids);
+      await this.dataService.deleteFunctions(ids, author);
       return {
         code: 200,
         message: '批量删除成功',
@@ -231,9 +231,9 @@ export class DataController {
   }
 
   @Post('create')
-  async createFunction(@Body() body: { data: any }) {
+  async createFunction(@Body() body: { data: any; author?: string }) {
     try {
-      const { data } = body;
+      const { data, author } = body;
       if (!data) {
         return {
           code: 400,
@@ -241,7 +241,7 @@ export class DataController {
           data: null,
         };
       }
-      const created = await this.dataService.createFunction(data);
+      const created = await this.dataService.createFunction(data, author);
       return {
         code: 200,
         message: '创建成功',
@@ -257,9 +257,9 @@ export class DataController {
   }
 
   @Post('update')
-  async updateFunction(@Body() body: { id: number; data: any }) {
+  async updateFunction(@Body() body: { id: number; data: any; author?: string }) {
     try {
-      const { id, data } = body;
+      const { id, data, author } = body;
       if (!id) {
         return {
           code: 400,
@@ -274,7 +274,7 @@ export class DataController {
           data: null,
         };
       }
-      const updated = await this.dataService.updateFunction(id, data);
+      const updated = await this.dataService.updateFunction(id, data, author);
       return {
         code: 200,
         message: '更新成功',

@@ -86,20 +86,20 @@ export const dataApi = {
     api.post<{ code: number; message: string; data: { total: number; inserted: number; updated: number } }>('/api/data/import', { filename }),
   
   // 删除功能（标记删除）
-  deleteFunction: (id: number) =>
-    api.post<{ code: number; message: string; data: null }>('/api/data/delete', { id }),
+  deleteFunction: (id: number, author?: string) =>
+    api.post<{ code: number; message: string; data: null }>('/api/data/delete', { id, author }),
   
   // 批量删除功能（标记删除）
-  batchDeleteFunctions: (ids: number[]) =>
-    api.post<{ code: number; message: string; data: null }>('/api/data/batch-delete', { ids }),
+  batchDeleteFunctions: (ids: number[], author?: string) =>
+    api.post<{ code: number; message: string; data: null }>('/api/data/batch-delete', { ids, author }),
   
   // 创建功能数据
-  createFunction: (data: Partial<FunctionItem>) =>
-    api.post<{ code: number; message: string; data: FunctionItem }>('/api/data/create', { data }),
+  createFunction: (data: Partial<FunctionItem>, author?: string) =>
+    api.post<{ code: number; message: string; data: FunctionItem }>('/api/data/create', { data, author }),
   
   // 更新功能数据
-  updateFunction: (id: number, data: Partial<FunctionItem>) =>
-    api.post<{ code: number; message: string; data: FunctionItem }>('/api/data/update', { id, data }),
+  updateFunction: (id: number, data: Partial<FunctionItem>, author?: string) =>
+    api.post<{ code: number; message: string; data: FunctionItem }>('/api/data/update', { id, data, author }),
   
   // 获取数据库状态
   getDbStatus: () =>
