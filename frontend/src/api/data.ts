@@ -14,6 +14,9 @@ export interface FunctionItem {
   fatherFunctionId?: number; // 父功能ID
   fatherFunction?: string; // 父功能名称
   competitorMore?: string; // 多个竞争方（用逗号分隔的字符串）
+  attributes?: Record<string, any>; // 扩展属性（JSON对象）
+  remark?: string; // 备注（纯文本）
+  requirementDetail?: string; // 需求详情（Markdown格式）
 }
 
 export interface ListParams {

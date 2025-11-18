@@ -87,15 +87,21 @@
               <span class="column-header-label">{{ col.label }}</span>
             </div>
           </template>
-          <template #default="{ row }" v-if="col.prop === 'personMonths'">
+          <template #default="{ row }" v-if="col.prop === 'function'">
+            <el-button link type="primary" @click="handleViewDetail(row)" style="padding: 0;">
+              {{ row.function }}
+            </el-button>
+          </template>
+          <template #default="{ row }" v-else-if="col.prop === 'personMonths'">
             {{ row.personMonths ?? '-' }}
           </template>
           <template #default="{ row }" v-else-if="col.prop === 'outsourceCost'">
             <span style="text-align: right; display: block;">{{ formatOutsourceCost(row.outsourceCost) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="150" fixed="right">
+        <el-table-column label="操作" width="200" fixed="right">
           <template #default="{ row }">
+            <el-button link type="primary" @click="handleViewDetail(row)">详情</el-button>
             <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
             <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
           </template>
@@ -369,7 +375,28 @@
     </template>
   </PhoenixPage>
     
-    <!-- 添加/编辑对话框 -->
+    <!-- 功能详情抽屉 -->
+    <el-drawer
+      v-model="drawerVisible"
+      :size="drawerSize"
+      :with-header="false"
+      :close-on-click-modal="true"
+      :close-on-press-escape="true"
+      direction="rtl"
+      :before-close="handleDrawerBeforeClose"
+    >
+      <FunctionDetailView
+        :function="currentFunction"
+        :edit-mode="drawerEditMode"
+        :is-new="drawerIsNew"
+        @save="handleDetailSave"
+        @cancel="handleDetailCancel"
+        @close="handleDetailClose"
+        @update:edit-mode="drawerEditMode = $event"
+      />
+    </el-drawer>
+
+    <!-- 添加/编辑对话框（保留兼容性） -->
     <el-dialog
       v-model="dialogVisible"
       :title="dialogTitle"
@@ -462,6 +489,7 @@ import { Plus, Refresh, Rank, ArrowDown } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore, type ColumnConfig } from '../stores/configStore';
 import PhoenixPage from '../components/PhoenixPage.vue';
+import FunctionDetailView from '../components/FunctionDetailView.vue';
 
 const attributesExpanded = ref(true);
 // TODO: 后续功能 - 从后端加载数据
@@ -476,6 +504,15 @@ const selectedIds = ref<number[]>([]);
 const dialogVisible = ref(false);
 const dialogTitle = ref('添加功能');
 const editingId = ref<number | null>(null);
+
+// 抽屉相关状态
+const drawerVisible = ref(false);
+const drawerEditMode = ref(false);
+const drawerIsNew = ref(false);
+const currentFunction = ref<FunctionItem | null>(null);
+const drawerSize = computed(() => {
+  return window.innerWidth * 0.85 + 'px';
+});
 
 // 默认列配置（功能名称固定第一列，其他可排序）
 // 注意：outsourceCost 默认显示在 personMonths 后面
@@ -890,34 +927,98 @@ defineExpose({
   refresh,
 });
 
+// 查看详情
+const handleViewDetail = (row: FunctionItem) => {
+  currentFunction.value = { ...row };
+  drawerEditMode.value = false;
+  drawerIsNew.value = false;
+  drawerVisible.value = true;
+};
+
+// 抽屉关闭前确认
+const handleDrawerBeforeClose = (done: () => void) => {
+  if (drawerEditMode.value) {
+    ElMessageBox.confirm('编辑内容未保存，确定要关闭吗？', '提示', {
+      type: 'warning',
+    }).then(() => {
+      drawerEditMode.value = false;
+      done();
+    }).catch(() => {
+      // 用户取消
+    });
+  } else {
+    done();
+  }
+};
+
+// 详情保存
+const handleDetailSave = (data: Partial<FunctionItem>) => {
+  if (drawerIsNew.value) {
+    (functionStore as any).addFunction(data as FunctionItem);
+    drawerVisible.value = false;
+    drawerIsNew.value = false;
+  } else if (currentFunction.value?.id) {
+    (functionStore as any).updateFunction(currentFunction.value.id, data);
+    currentFunction.value = { ...currentFunction.value, ...data };
+    drawerEditMode.value = false;
+  }
+};
+
+// 详情取消
+const handleDetailCancel = () => {
+  drawerEditMode.value = false;
+};
+
+// 详情关闭
+const handleDetailClose = () => {
+  drawerVisible.value = false;
+  drawerEditMode.value = false;
+  drawerIsNew.value = false;
+  currentFunction.value = null;
+};
+
 const handleAdd = () => {
-  dialogTitle.value = '添加功能';
-  editingId.value = null;
-  formData.value = {
-    function: '',
-    competitor: '',
-    competitorMore: '',
-    targetYear: new Date().getFullYear(),
-    clientGroup: '',
-    tag: '',
-    developGroup: '',
-    phase: '',
-    fatherFunctionId: undefined,
-    fatherFunction: '',
-    personMonths: undefined,
-    outsourceCost: 0,
-  };
-  dialogVisible.value = true;
+  // 使用抽屉模式
+  currentFunction.value = null;
+  drawerEditMode.value = true;
+  drawerIsNew.value = true;
+  drawerVisible.value = true;
+  
+  // 保留对话框模式作为备选
+  // dialogTitle.value = '添加功能';
+  // editingId.value = null;
+  // formData.value = {
+  //   function: '',
+  //   competitor: '',
+  //   competitorMore: '',
+  //   targetYear: new Date().getFullYear(),
+  //   clientGroup: '',
+  //   tag: '',
+  //   developGroup: '',
+  //   phase: '',
+  //   fatherFunctionId: undefined,
+  //   fatherFunction: '',
+  //   personMonths: undefined,
+  //   outsourceCost: 0,
+  // };
+  // dialogVisible.value = true;
 };
 
 const handleEdit = (row: FunctionItem) => {
-  dialogTitle.value = '编辑功能';
-  editingId.value = row.id || null;
-  formData.value = { 
-    ...row,
-    outsourceCost: row.outsourceCost ?? 0, // 如果为null或undefined，默认为0（单位：元）
-  };
-  dialogVisible.value = true;
+  // 使用抽屉模式
+  currentFunction.value = { ...row };
+  drawerEditMode.value = true;
+  drawerIsNew.value = false;
+  drawerVisible.value = true;
+  
+  // 保留对话框模式作为备选
+  // dialogTitle.value = '编辑功能';
+  // editingId.value = row.id || null;
+  // formData.value = { 
+  //   ...row,
+  //   outsourceCost: row.outsourceCost ?? 0,
+  // };
+  // dialogVisible.value = true;
 };
 
 const handleDelete = async (row: FunctionItem) => {
