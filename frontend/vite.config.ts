@@ -57,12 +57,33 @@ export default defineConfig(({ mode }) => {
     ],
     server: {
       port: parseInt(env.VITE_PORT) || 9202,
+      host: '0.0.0.0', // 允许外部访问（生产环境需要）
+      strictPort: false, // 如果端口被占用，尝试下一个端口
     },
     optimizeDeps: {
       include: ['codemirror'],
       esbuildOptions: {
         define: {
           global: 'globalThis',
+        },
+      },
+    },
+    build: {
+      // 生产环境构建配置
+      sourcemap: false,
+      minify: 'terser',
+      terserOptions: {
+        compress: {
+          drop_console: false, // 保留 console，方便调试
+          drop_debugger: true,
+        },
+      },
+      rollupOptions: {
+        output: {
+          // 确保资源路径正确
+          assetFileNames: 'assets/[name].[hash].[ext]',
+          chunkFileNames: 'assets/[name].[hash].js',
+          entryFileNames: 'assets/[name].[hash].js',
         },
       },
     },

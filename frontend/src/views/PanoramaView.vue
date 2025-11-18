@@ -407,7 +407,9 @@ const configOptions = computed(() => ({
 
 // 年份颜色配置（从 configStore 读取）
 const yearColorConfig = computed(() => {
-  return configStore.config.yearColors || [];
+  const colors = configStore.config.yearColors || [];
+  // 如果配置为空，返回空数组（getYearColor 会使用默认颜色）
+  return colors;
 });
 
 // 全景图标题和副标题

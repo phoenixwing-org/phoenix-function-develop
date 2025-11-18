@@ -104,16 +104,25 @@ export const useConfigStore = defineStore('config', {
             ...data,
             phases: data.phases || [],
             tagIcons: data.tagIcons || [],
-            yearColors: data.yearColors || [],
+            yearColors: data.yearColors || [], // 即使为空，getYearColor 会使用默认颜色
             functionListColumns: data.functionListColumns,
+            clientGroups: data.clientGroups || [],
+            competitors: data.competitors || [],
+            tags: data.tags || [],
+            developGroups: data.developGroups || [],
           };
           this.config = newConfig;
           this.loaded = true;
         } else {
           console.warn('配置接口返回异常:', res.data);
+          // 即使接口异常，也标记为已加载，避免重复请求
+          this.loaded = true;
         }
       } catch (error) {
         console.error('加载配置失败', error);
+        // 即使加载失败，也标记为已加载，避免重复请求
+        // getYearColor 会使用默认颜色，所以即使配置为空也能正常工作
+        this.loaded = true;
       }
     },
     

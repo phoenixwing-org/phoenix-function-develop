@@ -40,11 +40,35 @@ function findYearConfig(year: number): YearColorConfig | undefined {
   });
 }
 
+// 默认颜色配置（当后端没有配置时使用）
+const DEFAULT_YEAR_COLORS: YearColorConfig[] = [
+  { year: 'before', label: '2024年及以前', color: '#909399' },
+  { year: 2025, label: '2025年', color: '#409EFF' },
+  { year: 2026, label: '2026年', color: '#67C23A' },
+  { year: 2027, label: '2027年', color: '#E6A23C' },
+  { year: 2028, label: '2028年', color: '#F56C6C' },
+  { year: 2029, label: '2029年', color: '#9C27B0' },
+  { year: 'after', label: '2030年及以后', color: '#303133' },
+];
+
 /**
  * 根据年份获取颜色
  */
 export function getYearColor(year: number): string {
-  return findYearConfig(year)?.color || '';
+  const config = findYearConfig(year);
+  if (config?.color) {
+    return config.color;
+  }
+  
+  // 如果没有配置，使用默认颜色
+  const defaultConfig = DEFAULT_YEAR_COLORS.find(c => {
+    if (c.year === 'before' && year <= 2024) return true;
+    if (c.year === 'after' && year >= 2030) return true;
+    if (typeof c.year === 'number' && c.year === year) return true;
+    return false;
+  });
+  
+  return defaultConfig?.color || '#409EFF'; // 默认蓝色
 }
 
 /**
