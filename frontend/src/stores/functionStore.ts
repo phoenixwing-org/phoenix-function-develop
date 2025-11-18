@@ -107,14 +107,6 @@ export const useFunctionStore = defineStore('function', {
         throw error;
       }
     },
-    
-    /**
-     * 清空数据
-     */
-    clearAll() {
-      this.functionList = [];
-      this.lastLoadTime = null;
-    },
   },
   
   persist: {

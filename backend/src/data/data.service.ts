@@ -42,10 +42,10 @@ export class DataService {
    */
   private cleanNumber(value: any, defaultValue: number | null = null): number | null {
     if (value === null || value === undefined || value === '') {
-      return defaultValue;
+      return defaultValue ?? 0; // 如果 defaultValue 为 null，返回 0
     }
     const num = parseFloat(value.toString());
-    return isNaN(num) ? defaultValue : num;
+    return isNaN(num) ? (defaultValue ?? 0) : num; // 如果 defaultValue 为 null，返回 0
   }
 
   /**
@@ -53,14 +53,10 @@ export class DataService {
    */
   private cleanInteger(value: any, defaultValue: number | null = null): number | null {
     if (value === null || value === undefined || value === '') {
-      return defaultValue;
+      return defaultValue ?? 0; // 如果 defaultValue 为 null，返回 0
     }
     const num = parseInt(value.toString(), 10);
-    // 如果解析结果为 0 或 NaN，且 defaultValue 为 null，返回 null
-    if ((num === 0 || isNaN(num)) && defaultValue === null) {
-      return null;
-    }
-    return isNaN(num) ? defaultValue : num;
+    return isNaN(num) ? (defaultValue ?? 0) : num; // 如果 defaultValue 为 null，返回 0
   }
 
   /**
@@ -113,16 +109,17 @@ export class DataService {
       competitorMore: this.cleanString(item.competitorMore),
       targetYear: this.cleanInteger(item.targetYear, new Date().getFullYear()) || new Date().getFullYear(),
       phase: this.cleanString(item.phase),
-      personMonths: this.cleanNumber(item.personMonths, 0), // 人月数：空值默认为 0
-      outsourceCost: this.cleanNumber(item.outsourceCost, 0), // 外包费用：空值默认为 0
+      personMonths: this.cleanNumber(item.personMonths, 0) ?? 0, // 人月数：空值默认为 0，确保非 null
+      outsourceCost: this.cleanNumber(item.outsourceCost, 0) ?? 0, // 外包费用：空值默认为 0，确保非 null
       clientGroup: item.clientGroup || '',
       tag: item.tag || '',
       developGroup: item.developGroup || '',
-      fatherFunctionId: this.cleanInteger(item.fatherFunctionId, 0), // 父功能ID：空值默认为 0（无外键约束，允许任意值）
+      fatherFunctionId: this.cleanInteger(item.fatherFunctionId, 0) ?? 0, // 父功能ID：空值默认为 0，确保非 null
       fatherFunctionName: this.cleanString(item.fatherFunction),
       attributes: this.cleanAttributes(item.attributes),
       remark: this.cleanString(item.remark) || '',
       requirementDetail: this.cleanString(item.requirementDetail) || '',
+      adoptedEvaluationId: this.cleanInteger(item.adoptedEvaluationId, 0) ?? 0, // 0 表示未采纳，确保非 null
     };
   }
 
@@ -137,8 +134,8 @@ export class DataService {
       competitorMore: entity.competitorMore,
       targetYear: entity.targetYear,
       phase: entity.phase,
-      personMonths: entity.personMonths ? parseFloat(entity.personMonths.toString()) : null,
-      outsourceCost: entity.outsourceCost ? parseFloat(entity.outsourceCost.toString()) : null,
+      personMonths: entity.personMonths !== null && entity.personMonths !== undefined ? parseFloat(entity.personMonths.toString()) : 0,
+      outsourceCost: entity.outsourceCost !== null && entity.outsourceCost !== undefined ? parseFloat(entity.outsourceCost.toString()) : 0,
       clientGroup: entity.clientGroup,
       tag: entity.tag,
       developGroup: entity.developGroup,
@@ -147,11 +144,13 @@ export class DataService {
       attributes: entity.attributes || {},
       remark: entity.remark || '',
       requirementDetail: entity.requirementDetail || '',
+      adoptedEvaluationId: entity.adoptedEvaluationId ?? 0, // 0 表示未采纳
       deletedAt: entity.deletedAt ? entity.deletedAt.toISOString() : null, // 添加 deletedAt 字段
     };
   }
 
   private getDataDir(): string {
+    // 保存到 backend/data 目录
     if (process.env.NODE_ENV === 'production') {
       return path.join(__dirname, '../../data');
     }
@@ -370,19 +369,10 @@ export class DataService {
   }
 
   /**
-   * 保存数据（兼容模式：优先数据库，失败则保存 JSON 文件）
+   * 保存数据到 JSON 文件（仅保存文件，不保存到数据库）
    */
   async saveData(data: any[], format: string): Promise<any> {
-    if (this.useDatabase) {
-      try {
-        return await this.saveDataToDatabase(data);
-      } catch (error) {
-        console.error('保存到数据库失败，回退到 JSON 文件:', error);
-        this.useDatabase = false;
-      }
-    }
-
-    // 回退到 JSON 文件保存
+    // 保存到 JSON 文件
     const dataDir = this.getDataDir();
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true });
@@ -402,9 +392,18 @@ export class DataService {
     
     try {
       if (format === 'json' || format === 'both' || format === 'excel') {
-        const jsonPath = path.join(dataDir, `functions_${dateStr}.json`);
-        fs.writeFileSync(jsonPath, JSON.stringify(data), 'utf-8');
-        result.jsonFile = `functions_${dateStr}.json`;
+        const fileName = `functions_${dateStr}.json`;
+        const jsonPath = path.join(dataDir, fileName);
+        fs.writeFileSync(jsonPath, JSON.stringify(data, null, 2), 'utf-8');
+        // 返回路径信息
+        result.jsonFile = fileName;
+        // 计算相对于项目根目录的路径（显示为 backend/data/xxx.json）
+        const projectRoot = path.basename(process.cwd()) === 'backend' 
+          ? path.join(process.cwd(), '..') 
+          : process.cwd();
+        const relativePath = path.relative(projectRoot, jsonPath);
+        result.jsonPath = relativePath.replace(/\\/g, '/'); // 统一使用 / 分隔符，显示为 backend/data/functions_xxx.json
+        result.fullPath = jsonPath; // 完整绝对路径
       }
     } catch (error: any) {
       throw new Error(`保存文件失败: ${error.message}`);
@@ -843,6 +842,9 @@ export class DataService {
     if (data.requirementDetail !== undefined) {
       updateData.requirementDetail = this.cleanString(data.requirementDetail) || '';
     }
+    if (data.adoptedEvaluationId !== undefined) {
+      updateData.adoptedEvaluationId = this.cleanInteger(data.adoptedEvaluationId, 0); // 0 表示未采纳
+    }
     
     return updateData;
   }
@@ -869,10 +871,10 @@ export class DataService {
       frontendData.phase = entityData.phase;
     }
     if (entityData.personMonths !== undefined) {
-      frontendData.personMonths = entityData.personMonths ? parseFloat(entityData.personMonths.toString()) : null;
+      frontendData.personMonths = entityData.personMonths !== null && entityData.personMonths !== undefined ? parseFloat(entityData.personMonths.toString()) : 0;
     }
     if (entityData.outsourceCost !== undefined) {
-      frontendData.outsourceCost = entityData.outsourceCost ? parseFloat(entityData.outsourceCost.toString()) : null;
+      frontendData.outsourceCost = entityData.outsourceCost !== null && entityData.outsourceCost !== undefined ? parseFloat(entityData.outsourceCost.toString()) : 0;
     }
     if (entityData.clientGroup !== undefined) {
       frontendData.clientGroup = entityData.clientGroup;
@@ -897,6 +899,9 @@ export class DataService {
     }
     if (entityData.requirementDetail !== undefined) {
       frontendData.requirementDetail = entityData.requirementDetail;
+    }
+    if (entityData.adoptedEvaluationId !== undefined) {
+      frontendData.adoptedEvaluationId = entityData.adoptedEvaluationId ?? 0; // 0 表示未采纳
     }
     
     return frontendData;

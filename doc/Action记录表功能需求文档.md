@@ -176,6 +176,10 @@ CREATE INDEX idx_phoenix_config_key ON phoenix_config(configKey);
 
 **注意**：用户将手动执行表重命名操作，不需要编写迁移脚本。
 
+#### 新增字段
+
+- **adoptedEvaluationId**: INTEGER NOT NULL DEFAULT 0，采纳的评估记录ID。当某个评估记录被采纳时，会将其ID记录在此字段中。值为 0 表示未采纳任何评估记录。一个功能只能有一个采纳的评估记录。
+
 ### 2.4 phoenix_evaluations 表
 
 用于记录功能的人月和费用评估记录。一个功能可以有多个评估记录（多人评估）。
@@ -185,34 +189,49 @@ CREATE INDEX idx_phoenix_config_key ON phoenix_config(configKey);
 ```sql
 CREATE TABLE phoenix_evaluations (
     id SERIAL PRIMARY KEY,
-    functionId INTEGER NOT NULL COMMENT '功能ID（关联 phoenix_functions.id）',
+    "functionId" INTEGER NOT NULL COMMENT '功能ID（关联 phoenix_functions.id）',
     evaluator VARCHAR(100) NOT NULL COMMENT '评估人',
-    evaluatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '评估时间',
-    personMonths DECIMAL(10, 2) COMMENT '评估的人月数',
-    outsourceCost DECIMAL(15, 2) COMMENT '评估的外包费用（单位：元）',
+    "evaluatedAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '评估时间',
+    "personMonths" NUMERIC(10, 2) NOT NULL DEFAULT 0 COMMENT '评估的人月数（0表示没有）',
+    "outsourceCost" NUMERIC(15, 2) NOT NULL DEFAULT 0 COMMENT '评估的外包费用，单位：元（0表示没有）',
     reason TEXT COMMENT '评估理由',
-    createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
-    updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '更新时间'
+    status VARCHAR(20) DEFAULT 'draft' COMMENT '评估状态：draft-草稿，archived-归档',
+    "createdAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    "updatedAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '更新时间'
 );
 
 -- 索引
-CREATE INDEX idx_phoenix_evaluations_functionId ON phoenix_evaluations(functionId);
+CREATE INDEX idx_phoenix_evaluations_functionId ON phoenix_evaluations("functionId");
 CREATE INDEX idx_phoenix_evaluations_evaluator ON phoenix_evaluations(evaluator);
-CREATE INDEX idx_phoenix_evaluations_evaluatedAt ON phoenix_evaluations(evaluatedAt);
+CREATE INDEX idx_phoenix_evaluations_evaluatedAt ON phoenix_evaluations("evaluatedAt");
+CREATE INDEX idx_phoenix_evaluations_status ON phoenix_evaluations(status);
 
 -- 外键约束（可选）
 -- ALTER TABLE phoenix_evaluations ADD CONSTRAINT fk_evaluations_function 
---   FOREIGN KEY (functionId) REFERENCES phoenix_functions(id) ON DELETE CASCADE;
+--   FOREIGN KEY ("functionId") REFERENCES phoenix_functions(id) ON DELETE CASCADE;
 ```
 
 #### 字段说明
 
 - **functionId**: 关联的功能ID，一个功能可以有多个评估记录
-- **evaluator**: 评估人姓名或用户名
-- **evaluatedAt**: 评估时间（可以手动设置，默认为当前时间）
-- **personMonths**: 评估的人月数（可空，如果只评估费用）
-- **outsourceCost**: 评估的外包费用，单位：元（可空，如果只评估人月）
+- **evaluator**: 评估人姓名或用户名（从登录信息自动获取，不可编辑）
+- **evaluatedAt**: 评估时间（默认当前时间，可修改）
+- **personMonths**: 评估的人月数（NOT NULL，默认值为0，0表示没有）
+- **outsourceCost**: 评估的外包费用，单位：元（NOT NULL，默认值为0，0表示没有）
 - **reason**: 评估理由，说明为什么给出这样的人月和费用评估
+- **status**: 评估状态
+  - `draft`: 草稿状态，可以编辑和删除
+  - `archived`: 归档状态，不可编辑和删除（采纳后自动归档）
+
+#### 采纳状态管理
+
+**重要变更**：采纳状态不再存储在评估表中，而是通过 `phoenix_functions` 表的 `adoptedEvaluationId` 字段来管理。
+
+- `adoptedEvaluationId` 字段为 `NOT NULL DEFAULT 0`，值为 0 表示未采纳任何评估记录
+- 当某个评估记录被采纳时，会将其ID（>=1）写入 `phoenix_functions.adoptedEvaluationId`
+- 一个功能只能有一个采纳的评估记录（采纳新记录时，会自动清除之前的采纳状态）
+- 采纳时必须同时归档（`status` 自动设置为 `archived`）
+- 已归档的评估记录可以再次采纳（如果之前未被采纳）
 
 ## 3. 功能需求
 
@@ -303,24 +322,25 @@ CREATE INDEX idx_phoenix_evaluations_evaluatedAt ON phoenix_evaluations(evaluate
 
 #### 3.3.1 添加评估记录
 
-在功能详情页面添加"评估"按钮，点击后弹出评估表单：
+在功能详情页面添加"进行评估"按钮，点击后弹出评估表单：
 
 1. **评估表单字段**
-   - 评估人（自动填充当前登录用户，可修改）
+   - 评估人（自动填充当前登录用户，**不可编辑**，从登录信息获取）
    - 评估时间（默认当前时间，可修改）
-   - 人月数（数字输入，可选）
-   - 外包费用（数字输入，单位：万元，可选）
+   - 人月数（数字输入，默认值：6，0表示没有）
+   - 外包费用（数字输入，单位：万元，默认值：0，0表示没有）
    - 评估理由（文本域，必填）
 
 2. **表单验证**
    - 评估理由必填
-   - 人月和费用至少填写一个
+   - 人月和费用至少填写一个（可以为0）
    - 数字格式验证
 
 3. **提交评估**
-   - 点击"提交"按钮保存评估记录
+   - 点击"确定"按钮保存评估记录
    - 保存成功后刷新评估记录列表
    - 显示成功提示
+   - 新创建的评估记录默认为 `draft` 状态
 
 #### 3.3.2 评估记录显示
 
@@ -329,38 +349,82 @@ CREATE INDEX idx_phoenix_evaluations_evaluatedAt ON phoenix_evaluations(evaluate
 1. **评估记录列表**
    - 显示该功能的所有评估记录
    - 按评估时间倒序排列（最新的在前）
-   - 显示字段：
+   - 显示字段（列顺序）：
+     - 序号
      - 评估人
-     - 评估时间
-     - 评估的人月数
-     - 评估的费用
+     - **状态**（已采纳、已归档、草稿）
+     - **评估时间**
+     - 人月数
+     - 外包费用（万元）
      - 评估理由
-     - 操作按钮（编辑、删除）
+     - 操作按钮（采纳、编辑、归档、删除）
 
-2. **评估统计**
-   - 显示评估记录总数
-   - 显示平均人月数（如果有）
-   - 显示平均费用（如果有）
-   - 显示评估人数
+2. **状态显示逻辑**
+   - **已采纳**：当 `phoenix_functions.adoptedEvaluationId === evaluation.id` 时显示"已采纳"标签
+   - **已归档**：当 `evaluation.status === 'archived'` 时显示"已归档"标签
+   - **草稿**：当既未采纳也未归档时显示"草稿"标签
+   - 可以同时显示多个状态标签（如：已采纳 + 已归档）
 
-3. **评估对比**
-   - 以图表形式展示不同评估人的评估值对比
-   - 支持时间趋势图（如果同一人多次评估）
+3. **操作按钮逻辑**
+   - **采纳按钮**：当 `function.adoptedEvaluationId !== evaluation.id` 时显示（包括 `adoptedEvaluationId === 0` 的情况）
+   - **编辑按钮**：当 `evaluation.status !== 'archived'` 时显示
+   - **归档按钮**：当 `evaluation.status !== 'archived'` 时显示
+   - **删除按钮**：当 `evaluation.status !== 'archived'` 时显示
+   - 已归档的记录显示提示："已归档，不可编辑或删除"或"已归档，可采纳"
 
-#### 3.3.3 评估记录管理
+#### 3.3.3 采纳评估记录
+
+1. **采纳单条评估**
+   - 点击"采纳"按钮可以采纳该评估记录
+   - 采纳时会：
+     - 更新 `phoenix_functions.personMonths` 和 `phoenix_functions.outsourceCost` 为评估记录的值
+     - 设置 `phoenix_functions.adoptedEvaluationId = evaluation.id`
+     - 自动将评估记录的 `status` 设置为 `archived`（采纳必须同时归档）
+     - 记录采纳 Action
+   - 需要确认对话框，显示评估详情
+   - 采纳后，该评估记录显示"已采纳"和"已归档"状态
+
+2. **采纳平均值**
+   - 点击"采纳平均值"按钮，显示对话框
+   - 对话框显示：
+     - 人月平均值（基于有效评估记录计算）
+     - 费用平均值（基于有效评估记录计算）
+     - 每个平均值显示基于多少条评估记录
+   - 点击"确定创建评估记录"后：
+     - 创建一条新的草稿评估记录，包含平均值
+     - 评估理由自动填写："平均值评估（人月：X条，费用：Y条）"
+   - 创建后可以继续走正常的采纳流程
+
+3. **采纳逻辑**
+   - 一个功能只能有一个采纳的评估记录
+   - 采纳新记录时，会自动清除之前的采纳状态（通过更新 `adoptedEvaluationId`）
+   - 采纳时必须同时归档
+   - 已归档但未采纳的记录可以采纳
+
+#### 3.3.4 评估记录管理
 
 1. **编辑评估**
    - 点击"编辑"按钮可以修改评估记录
-   - 只能编辑自己创建的评估记录（或管理员可以编辑所有）
+   - 只能编辑未归档的记录（`status !== 'archived'`）
+   - 已归档的记录不可编辑
+   - 评估人字段不可编辑（始终从登录信息获取）
 
 2. **删除评估**
    - 点击"删除"按钮可以删除评估记录
    - 需要确认删除操作
-   - 只能删除自己创建的评估记录（或管理员可以删除所有）
+   - 只能删除未归档的记录（`status !== 'archived'`）
+   - 已归档的记录不可删除
 
-3. **筛选和搜索**
+3. **归档评估**
+   - 点击"归档"按钮可以手动归档评估记录
+   - 归档后评估记录不可编辑和删除
+   - 归档的评估记录可以采纳
+   - 需要确认对话框
+
+4. **筛选和搜索**
    - 按评估人筛选
    - 按时间范围筛选
+   - 按状态筛选（已采纳、已归档、草稿）
    - 搜索评估理由关键词
 
 ### 3.4 未来扩展
@@ -428,14 +492,17 @@ export class EvaluationEntity {
   @Column({ type: 'timestamp', default: () => 'CURRENT_TIMESTAMP' })
   evaluatedAt: Date;
 
-  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
-  personMonths: number;
+  @Column({ type: 'decimal', precision: 10, scale: 2, default: 0 })
+  personMonths: number; // NOT NULL，默认值0（0表示没有）
 
-  @Column({ type: 'decimal', precision: 15, scale: 2, nullable: true })
-  outsourceCost: number;
+  @Column({ type: 'decimal', precision: 15, scale: 2, default: 0 })
+  outsourceCost: number; // NOT NULL，默认值0（0表示没有）
 
   @Column({ type: 'text', nullable: true })
   reason: string;
+
+  @Column({ type: 'varchar', length: 20, default: 'draft' })
+  status: string; // 'draft' | 'archived'
 
   @CreateDateColumn()
   createdAt: Date;
@@ -444,6 +511,8 @@ export class EvaluationEntity {
   updatedAt: Date;
 }
 ```
+
+**注意**：评估表中已移除 `adopted`、`adoptedAt`、`adoptedBy` 字段，采纳状态通过 `phoenix_functions.adoptedEvaluationId` 管理。
 
 #### 4.1.3 Service 层
 
@@ -492,8 +561,11 @@ export class EvaluationService {
     personMonths?: number;
     outsourceCost?: number;
     reason: string;
+    status?: string;
   }): Promise<EvaluationEntity> {
     // 实现创建逻辑
+    // personMonths 和 outsourceCost 默认为 0（如果未提供）
+    // status 默认为 'draft'
   }
 
   // 获取某个功能的所有评估记录
@@ -504,11 +576,14 @@ export class EvaluationService {
   // 更新评估记录
   async updateEvaluation(id: number, params: Partial<EvaluationEntity>): Promise<EvaluationEntity> {
     // 实现更新逻辑
+    // 已归档的记录不允许修改（除非是设置为 archived）
+    // personMonths 和 outsourceCost 如果为 null/undefined，转换为 0
   }
 
   // 删除评估记录
   async deleteEvaluation(id: number): Promise<void> {
     // 实现删除逻辑
+    // 已归档的记录不允许删除
   }
 
   // 获取评估统计信息
@@ -647,10 +722,10 @@ POST /api/evaluations
 Body: {
   functionId: number;
   evaluator: string;
-  evaluatedAt?: string; // ISO 8601 格式，可选
-  personMonths?: number;
-  outsourceCost?: number; // 单位：元
-  reason: string;
+  evaluatedAt?: string; // ISO 8601 格式，可选，默认当前时间
+  personMonths?: number; // 可选，默认0（0表示没有）
+  outsourceCost?: number; // 单位：元，可选，默认0（0表示没有）
+  reason: string; // 必填
 }
 
 Response: {
@@ -658,6 +733,10 @@ Response: {
   data: EvaluationEntity,
   message: "创建成功"
 }
+
+注意：
+- personMonths 和 outsourceCost 如果未提供或为 null，会设置为 0
+- 新创建的评估记录 status 默认为 'draft'
 ```
 
 #### 5.3.2 获取功能的评估记录
@@ -696,9 +775,10 @@ PUT /api/evaluations/:id
 Body: {
   evaluator?: string;
   evaluatedAt?: string;
-  personMonths?: number;
-  outsourceCost?: number;
+  personMonths?: number; // 如果为 null/undefined，会转换为 0
+  outsourceCost?: number; // 如果为 null/undefined，会转换为 0
   reason?: string;
+  status?: string; // 'draft' | 'archived'
 }
 
 Response: {
@@ -706,6 +786,10 @@ Response: {
   data: EvaluationEntity,
   message: "更新成功"
 }
+
+注意：
+- 已归档的记录不允许修改（除非是设置为 archived）
+- personMonths 和 outsourceCost 如果为 null/undefined，会转换为 0
 ```
 
 #### 5.3.5 删除评估记录
@@ -774,12 +858,32 @@ Response: {
    - 支持筛选和搜索功能
 
 5. **评估功能注意事项**
-   - 评估记录应该保留历史，不建议直接修改，而是创建新的评估记录
-   - 如果允许编辑评估记录，应该记录编辑的 action
-   - 评估理由应该详细说明评估依据，便于后续参考
-   - 支持多人评估，可以对比不同评估人的评估结果
-   - 评估统计信息可以帮助快速了解评估情况
-   - 考虑添加评估权限控制（谁可以评估、谁可以查看评估记录）
+   - **字段约束**：
+     - `personMonths` 和 `outsourceCost` 字段为 NOT NULL，默认值为 0（0表示没有）
+     - 评估人（`evaluator`）从登录信息自动获取，不可编辑
+     - 评估时间（`evaluatedAt`）默认当前时间，可修改
+   - **采纳机制**：
+     - 采纳状态通过 `phoenix_functions.adoptedEvaluationId` 字段管理，不在评估表中存储
+     - 一个功能只能有一个采纳的评估记录
+     - 采纳时必须同时归档（`status` 自动设置为 `archived`）
+     - 采纳时会更新功能的 `personMonths` 和 `outsourceCost` 字段
+   - **状态管理**：
+     - `draft`：草稿状态，可以编辑、删除、归档、采纳
+     - `archived`：归档状态，不可编辑和删除，但可以采纳
+     - 已归档的记录如果被采纳，会同时显示"已采纳"和"已归档"状态
+   - **采纳平均值流程**：
+     - 点击"采纳平均值"按钮，显示对话框展示两个平均值
+     - 确定后创建一条草稿评估记录（包含平均值）
+     - 然后可以走正常的采纳流程
+   - **评估记录管理**：
+     - 评估记录应该保留历史，不建议直接修改，而是创建新的评估记录
+     - 如果允许编辑评估记录，只能编辑未归档的记录
+     - 评估理由应该详细说明评估依据，便于后续参考
+     - 支持多人评估，可以对比不同评估人的评估结果
+     - 评估统计信息可以帮助快速了解评估情况
+   - **数据一致性**：
+     - 采纳操作会记录 Action，包含 `adoptedEvaluationId` 的变更
+     - 采纳时同时更新功能的 `personMonths`、`outsourceCost` 和 `adoptedEvaluationId`
 
 ## 8. 参考实现
 

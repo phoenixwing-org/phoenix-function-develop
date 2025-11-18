@@ -36,17 +36,17 @@ export class FunctionEntity {
     type: 'decimal',
     precision: 10,
     scale: 2,
-    nullable: true,
+    default: 0,
   })
-  personMonths?: number;
+  personMonths: number;
 
   @Column({
     type: 'decimal',
     precision: 15,
     scale: 2,
-    nullable: true,
+    default: 0,
   })
-  outsourceCost?: number;
+  outsourceCost: number;
 
   @Column({ length: 200 })
   @Index()
@@ -60,9 +60,9 @@ export class FunctionEntity {
   @Index()
   developGroup: string;
 
-  @Column({ nullable: true })
+  @Column({ type: 'int', default: 0 })
   @Index()
-  fatherFunctionId?: number;
+  fatherFunctionId: number; // 0 表示没有父功能
 
   @ManyToOne(() => FunctionEntity, { nullable: true })
   @JoinColumn({ name: 'fatherFunctionId' })
@@ -79,6 +79,10 @@ export class FunctionEntity {
 
   @Column({ type: 'text', nullable: true })
   requirementDetail?: string;
+
+  @Column({ type: 'int', default: 0 })
+  @Index()
+  adoptedEvaluationId: number; // 0 表示未采纳
 
   @CreateDateColumn()
   @Index()

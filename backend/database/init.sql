@@ -34,16 +34,17 @@ CREATE TABLE IF NOT EXISTS phoenix_functions (
   "competitorMore" TEXT,
   "targetYear" INTEGER NOT NULL,
   phase VARCHAR(100),
-  "personMonths" NUMERIC(10, 2),
-  "outsourceCost" NUMERIC(15, 2),
+  "personMonths" NUMERIC(10, 2) NOT NULL DEFAULT 0,
+  "outsourceCost" NUMERIC(15, 2) NOT NULL DEFAULT 0,
   "clientGroup" VARCHAR(200) NOT NULL,
   tag VARCHAR(200) NOT NULL,
   "developGroup" VARCHAR(200) NOT NULL,
-  "fatherFunctionId" INTEGER,
+  "fatherFunctionId" INTEGER NOT NULL DEFAULT 0,
   "fatherFunctionName" VARCHAR(500),
   attributes JSONB,
   remark TEXT,
   "requirementDetail" TEXT,
+  "adoptedEvaluationId" INTEGER NOT NULL DEFAULT 0,
   "createdAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   "updatedAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   "deletedAt" TIMESTAMP
@@ -61,8 +62,13 @@ CREATE INDEX IF NOT EXISTS idx_phoenix_functions_clientGroup ON phoenix_function
 CREATE INDEX IF NOT EXISTS idx_phoenix_functions_tag ON phoenix_functions(tag);
 CREATE INDEX IF NOT EXISTS idx_phoenix_functions_developGroup ON phoenix_functions("developGroup");
 CREATE INDEX IF NOT EXISTS idx_phoenix_functions_fatherFunctionId ON phoenix_functions("fatherFunctionId");
+CREATE INDEX IF NOT EXISTS idx_phoenix_functions_adoptedEvaluationId ON phoenix_functions("adoptedEvaluationId");
 CREATE INDEX IF NOT EXISTS idx_phoenix_functions_createdAt ON phoenix_functions("createdAt");
 CREATE INDEX IF NOT EXISTS idx_phoenix_functions_attributes ON phoenix_functions USING GIN(attributes);
+
+-- 添加字段注释
+COMMENT ON COLUMN phoenix_functions."fatherFunctionId" IS '父功能ID（0表示没有父功能）';
+COMMENT ON COLUMN phoenix_functions."adoptedEvaluationId" IS '采纳的评估记录ID（0表示未采纳）';
 
 -- 授予表权限
 GRANT ALL PRIVILEGES ON TABLE phoenix_functions TO "phoenix-function-develop";
@@ -146,9 +152,10 @@ CREATE TABLE IF NOT EXISTS phoenix_evaluations (
     "functionId" INTEGER NOT NULL,
     evaluator VARCHAR(100) NOT NULL,
     "evaluatedAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    "personMonths" NUMERIC(10, 2),
-    "outsourceCost" NUMERIC(15, 2),
+    "personMonths" NUMERIC(10, 2) NOT NULL DEFAULT 0,
+    "outsourceCost" NUMERIC(15, 2) NOT NULL DEFAULT 0,
     reason TEXT,
+    status VARCHAR(20) DEFAULT 'draft',
     "createdAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     "updatedAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -157,6 +164,7 @@ CREATE TABLE IF NOT EXISTS phoenix_evaluations (
 CREATE INDEX IF NOT EXISTS idx_phoenix_evaluations_functionId ON phoenix_evaluations("functionId");
 CREATE INDEX IF NOT EXISTS idx_phoenix_evaluations_evaluator ON phoenix_evaluations(evaluator);
 CREATE INDEX IF NOT EXISTS idx_phoenix_evaluations_evaluatedAt ON phoenix_evaluations("evaluatedAt");
+CREATE INDEX IF NOT EXISTS idx_phoenix_evaluations_status ON phoenix_evaluations(status);
 
 -- 外键约束（可选）
 -- ALTER TABLE phoenix_evaluations ADD CONSTRAINT fk_evaluations_function 
@@ -165,6 +173,25 @@ CREATE INDEX IF NOT EXISTS idx_phoenix_evaluations_evaluatedAt ON phoenix_evalua
 -- 授予表权限
 GRANT ALL PRIVILEGES ON TABLE phoenix_evaluations TO "phoenix-function-develop";
 GRANT USAGE, SELECT ON SEQUENCE phoenix_evaluations_id_seq TO "phoenix-function-develop";
+
+-- 为现有表添加 adopted 相关字段（如果表已存在）
+DO $$ 
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'phoenix_evaluations') THEN
+        -- 添加 adopted 字段
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'phoenix_evaluations' AND column_name = 'adopted') THEN
+            ALTER TABLE phoenix_evaluations ADD COLUMN adopted BOOLEAN DEFAULT FALSE;
+        END IF;
+        -- 添加 adoptedAt 字段
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'phoenix_evaluations' AND column_name = 'adoptedAt') THEN
+            ALTER TABLE phoenix_evaluations ADD COLUMN "adoptedAt" TIMESTAMP;
+        END IF;
+        -- 添加 adoptedBy 字段
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'phoenix_evaluations' AND column_name = 'adoptedBy') THEN
+            ALTER TABLE phoenix_evaluations ADD COLUMN "adoptedBy" VARCHAR(100);
+        END IF;
+    END IF;
+END $$;
 
 -- 创建更新时间触发器
 DROP TRIGGER IF EXISTS update_phoenix_evaluations_updated_at ON phoenix_evaluations;

@@ -36,34 +36,34 @@
         <el-tabs v-model="activeTab" class="detail-tabs">
           <!-- 基本信息 -->
           <el-tab-pane label="基本信息" name="info">
-            <!-- 备注 -->
-            <el-card class="info-card" shadow="never">
-              <template #header>
-                <div class="card-header">
-                  <span class="card-title">备注</span>
-                </div>
-              </template>
-              <div class="remark-content">{{ functionData?.remark || '暂无备注' }}</div>
-            </el-card>
+        <!-- 备注 -->
+        <el-card class="info-card" shadow="never">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">备注</span>
+            </div>
+          </template>
+          <div class="remark-content">{{ functionData?.remark || '暂无备注' }}</div>
+        </el-card>
 
-            <!-- 需求详情 -->
-            <el-card class="info-card" shadow="never">
-              <template #header>
-                <div class="card-header">
-                  <span class="card-title">需求详情</span>
-                  <span class="card-hint">（Markdown 格式）</span>
-                </div>
-              </template>
-              <el-input
-                v-if="functionData?.requirementDetail"
-                :model-value="functionData.requirementDetail"
-                type="textarea"
-                :rows="10"
-                readonly
-                class="requirement-detail-readonly"
-              />
-              <div v-else class="empty-content">暂无需求详情</div>
-            </el-card>
+        <!-- 需求详情 -->
+        <el-card class="info-card" shadow="never">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">需求详情</span>
+              <span class="card-hint">（Markdown 格式）</span>
+            </div>
+          </template>
+          <el-input
+            v-if="functionData?.requirementDetail"
+            :model-value="functionData.requirementDetail"
+            type="textarea"
+            :rows="10"
+            readonly
+            class="requirement-detail-readonly"
+          />
+          <div v-else class="empty-content">暂无需求详情</div>
+        </el-card>
           </el-tab-pane>
 
           <!-- 评估记录 -->
@@ -72,16 +72,30 @@
               <template #header>
                 <div class="card-header">
                   <span class="card-title">评估记录</span>
-                  <el-button type="primary" size="small" @click="showEvaluationDialog">
-                    <el-icon><Plus /></el-icon>
-                    进行评估
-                  </el-button>
+                  <div class="card-header-actions">
+                    <el-button type="success" size="small" @click="showAdoptAverageDialog" :disabled="evaluations.length === 0">
+                      采纳平均值
+                    </el-button>
+                    <el-button type="primary" size="small" @click="showEvaluationDialog">
+                      <el-icon><Plus /></el-icon>
+                      进行评估
+                    </el-button>
+                  </div>
                 </div>
               </template>
               <div v-if="evaluations.length === 0" class="empty-content">暂无评估记录</div>
               <el-table v-else :data="evaluations" border>
                 <el-table-column type="index" label="序号" width="60" />
                 <el-table-column prop="evaluator" label="评估人" width="120" />
+                <el-table-column prop="status" label="状态" width="150">
+                  <template #default="{ row }">
+                    <div style="display: flex; gap: 4px; flex-wrap: wrap;">
+                      <el-tag v-if="functionData?.adoptedEvaluationId === row.id" type="warning" size="small">已采纳</el-tag>
+                      <el-tag v-if="row.status === 'archived'" type="success" size="small">已归档</el-tag>
+                      <el-tag v-if="functionData?.adoptedEvaluationId !== row.id && row.status !== 'archived'" type="info" size="small">草稿</el-tag>
+                    </div>
+                  </template>
+                </el-table-column>
                 <el-table-column prop="evaluatedAt" label="评估时间" width="180">
                   <template #default="{ row }">
                     {{ formatDateTime(row.evaluatedAt) }}
@@ -98,10 +112,14 @@
                   </template>
                 </el-table-column>
                 <el-table-column prop="reason" label="评估理由" min-width="200" show-overflow-tooltip />
-                <el-table-column label="操作" width="120" fixed="right">
+                <el-table-column label="操作" width="250" fixed="right">
                   <template #default="{ row }">
-                    <el-button link type="primary" size="small" @click="handleEditEvaluation(row)">编辑</el-button>
-                    <el-button link type="danger" size="small" @click="handleDeleteEvaluation(row.id)">删除</el-button>
+                    <el-button v-if="functionData?.adoptedEvaluationId !== row.id" link type="success" size="small" @click="handleAdoptEvaluation(row)">采纳</el-button>
+                    <el-button v-if="row.status !== 'archived'" link type="primary" size="small" @click="handleEditEvaluation(row)">编辑</el-button>
+                    <el-button v-if="row.status !== 'archived'" link type="info" size="small" @click="handleArchiveEvaluation(row)">归档</el-button>
+                    <el-button v-if="row.status !== 'archived'" link type="danger" size="small" @click="handleDeleteEvaluation(row.id)">删除</el-button>
+                    <span v-if="row.status === 'archived' && functionData?.adoptedEvaluationId === row.id" class="adopted-hint">已归档，不可编辑或删除</span>
+                    <span v-else-if="row.status === 'archived' && functionData?.adoptedEvaluationId !== row.id" class="adopted-hint">已归档，可采纳</span>
                   </template>
                 </el-table-column>
               </el-table>
@@ -366,11 +384,13 @@
 
           <div class="attributes-section">
             <el-form-item label="人月数：" class="edit-form-item-row">
-              <el-input-number v-model="formData.personMonths" :min="0" :precision="1" placeholder="人月数" style="width: 100%;" size="small" />
+              <el-input-number v-model="formData.personMonths" :min="0" :precision="1" placeholder="人月数（请通过评估功能设置）" style="width: 100%;" size="small" disabled />
+              <div class="field-hint">提示：人月数需要通过评估功能设置，不能直接编辑</div>
             </el-form-item>
 
             <el-form-item label="外包费用（万元）：" class="edit-form-item-row">
-              <el-input-number v-model="formDataOutsourceCostWan" :min="0" :precision="1" placeholder="外包费用（万元）" style="width: 100%;" size="small" />
+              <el-input-number v-model="formDataOutsourceCostWan" :min="0" :precision="1" placeholder="外包费用（万元）（请通过评估功能设置）" style="width: 100%;" size="small" disabled />
+              <div class="field-hint">提示：外包费用需要通过评估功能设置，不能直接编辑</div>
             </el-form-item>
           </div>
 
@@ -403,13 +423,13 @@
       label-width="100px"
     >
       <el-form-item label="评估人" prop="evaluator">
-        <el-input v-model="evaluationForm.evaluator" placeholder="请输入评估人姓名" />
+        <el-input v-model="evaluationForm.evaluator" placeholder="评估人" disabled />
       </el-form-item>
       <el-form-item label="评估时间">
         <el-date-picker
           v-model="evaluationForm.evaluatedAt"
           type="datetime"
-          placeholder="选择评估时间"
+          placeholder="选择评估时间（默认当前时间）"
           format="YYYY-MM-DD HH:mm:ss"
           value-format="YYYY-MM-DDTHH:mm:ss.SSSZ"
           style="width: 100%"
@@ -420,7 +440,7 @@
           v-model="evaluationForm.personMonths"
           :min="0"
           :precision="1"
-          placeholder="请输入人月数"
+          placeholder="请输入人月数（默认6）"
           style="width: 100%"
         />
       </el-form-item>
@@ -429,7 +449,7 @@
           v-model="evaluationFormOutsourceCostWan"
           :min="0"
           :precision="2"
-          placeholder="请输入外包费用（万元）"
+          placeholder="请输入外包费用（万元，默认0）"
           style="width: 100%"
         />
       </el-form-item>
@@ -447,6 +467,38 @@
       <el-button type="primary" @click="handleSaveEvaluation">确定</el-button>
     </template>
   </el-dialog>
+
+  <!-- 采纳平均值对话框 -->
+  <el-dialog
+    v-model="adoptAverageDialogVisible"
+    title="采纳平均值"
+    width="500px"
+  >
+    <div class="average-info">
+      <div class="average-item">
+        <div class="average-label">人月平均值：</div>
+        <div class="average-value">
+          {{ avgPersonMonths !== null ? avgPersonMonths.toFixed(1) : '无数据' }}
+        </div>
+        <div class="average-count" v-if="avgPersonMonths !== null">
+          （基于{{ personMonthsCount }}条评估记录）
+        </div>
+      </div>
+      <div class="average-item">
+        <div class="average-label">费用平均值：</div>
+        <div class="average-value">
+          {{ avgOutsourceCost !== null ? (avgOutsourceCost / 10000).toFixed(2) + '万元' : '无数据' }}
+        </div>
+        <div class="average-count" v-if="avgOutsourceCost !== null">
+          （基于{{ outsourceCostCount }}条评估记录）
+        </div>
+      </div>
+    </div>
+    <template #footer>
+      <el-button @click="adoptAverageDialogVisible = false">取消</el-button>
+      <el-button type="primary" @click="handleCreateAverageEvaluation">确定创建评估记录</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
@@ -454,6 +506,7 @@ import { ref, computed, watch, onMounted } from 'vue';
 import { ElMessage, ElForm, ElMessageBox } from 'element-plus';
 import { Edit, Close, Check, Plus, ArrowRight } from '@element-plus/icons-vue';
 import type { FunctionItem } from '../api/data';
+import { dataApi } from '../api/data';
 import { useConfigStore } from '../stores/configStore';
 import { useAuthStore } from '../stores/authStore';
 import { evaluationApi, type Evaluation, type CreateEvaluationParams } from '../api/evaluation';
@@ -498,11 +551,16 @@ const evaluationForm = ref<CreateEvaluationParams>({
 });
 const editingEvaluationId = ref<number | null>(null);
 
+// 采纳平均值对话框
+const adoptAverageDialogVisible = ref(false);
+
 // 外包费用万元输入的计算属性
 const evaluationFormOutsourceCostWan = computed({
   get: () => {
     const cost = evaluationForm.value.outsourceCost ?? 0;
-    return cost / 10000;
+    // 确保 cost 是数字类型
+    const numCost = typeof cost === 'string' ? parseFloat(cost) : Number(cost);
+    return isNaN(numCost) ? 0 : numCost / 10000;
   },
   set: (value: number) => {
     evaluationForm.value.outsourceCost = value ? value * 10000 : undefined;
@@ -641,7 +699,7 @@ const loadActions = async () => {
 // 监听 function 变化，更新表单数据
 watch(() => props.function, (newFunction) => {
   if (newFunction) {
-    initFormData();
+  initFormData();
     if (newFunction.id) {
       loadEvaluations();
       loadActions();
@@ -656,11 +714,13 @@ const showEvaluationDialog = () => {
     return;
   }
   editingEvaluationId.value = null;
+  const now = new Date();
   evaluationForm.value = {
     functionId: props.function.id,
     evaluator: authStore.username || '用户',
-    personMonths: undefined,
-    outsourceCost: undefined,
+    evaluatedAt: now.toISOString(),
+    personMonths: 6,
+    outsourceCost: 0,
     reason: '',
   };
   evaluationDialogVisible.value = true;
@@ -668,13 +728,28 @@ const showEvaluationDialog = () => {
 
 // 编辑评估
 const handleEditEvaluation = (evaluation: Evaluation) => {
+  // 检查是否已归档
+  if (evaluation.status === 'archived') {
+    ElMessage.warning('已归档的评估记录不可编辑');
+    return;
+  }
+  
   editingEvaluationId.value = evaluation.id;
+  
+  // 确保 personMonths 和 outsourceCost 是数字类型（后端可能返回字符串）
+  const personMonths = evaluation.personMonths 
+    ? (typeof evaluation.personMonths === 'string' ? parseFloat(evaluation.personMonths) : Number(evaluation.personMonths))
+    : undefined;
+  const outsourceCost = evaluation.outsourceCost
+    ? (typeof evaluation.outsourceCost === 'string' ? parseFloat(evaluation.outsourceCost) : Number(evaluation.outsourceCost))
+    : undefined;
+  
   evaluationForm.value = {
     functionId: evaluation.functionId,
-    evaluator: evaluation.evaluator,
+    evaluator: authStore.username || evaluation.evaluator || '用户', // 编辑时也使用当前登录用户
     evaluatedAt: evaluation.evaluatedAt,
-    personMonths: evaluation.personMonths,
-    outsourceCost: evaluation.outsourceCost,
+    personMonths: personMonths,
+    outsourceCost: outsourceCost,
     reason: evaluation.reason || '',
   };
   evaluationDialogVisible.value = true;
@@ -693,6 +768,13 @@ const handleSaveEvaluation = async () => {
     }
 
     if (editingEvaluationId.value) {
+      // 检查是否已归档
+      const editingEvaluation = evaluations.value.find(e => e.id === editingEvaluationId.value);
+      if (editingEvaluation?.status === 'archived') {
+        ElMessage.warning('已归档的评估记录不可修改');
+        return;
+      }
+      
       // 更新
       const res = await evaluationApi.updateEvaluation(editingEvaluationId.value, {
         evaluator: evaluationForm.value.evaluator,
@@ -725,6 +807,13 @@ const handleSaveEvaluation = async () => {
 // 删除评估
 const handleDeleteEvaluation = async (id: number) => {
   try {
+    // 检查是否已归档
+    const evaluation = evaluations.value.find(e => e.id === id);
+    if (evaluation?.status === 'archived') {
+      ElMessage.warning('已归档的评估记录不可删除');
+      return;
+    }
+    
     await ElMessageBox.confirm('确定要删除这条评估记录吗？', '确认删除', {
       type: 'warning',
     });
@@ -739,6 +828,247 @@ const handleDeleteEvaluation = async (id: number) => {
     }
   }
 };
+
+// 采纳评估
+const handleAdoptEvaluation = async (evaluation: Evaluation) => {
+  try {
+    if (!props.function?.id) {
+      ElMessage.warning('功能ID不存在');
+      return;
+    }
+
+    const updateData: Partial<FunctionItem> = {};
+    const changes: Record<string, [any | null, any | null]> = {};
+    
+    // 更新人月数和外包费用（0表示没有，也需要更新）
+    updateData.personMonths = evaluation.personMonths ?? 0;
+    updateData.outsourceCost = evaluation.outsourceCost ?? 0;
+    changes.personMonths = [props.function.personMonths ?? 0, evaluation.personMonths ?? 0];
+    changes.outsourceCost = [props.function.outsourceCost ?? 0, evaluation.outsourceCost ?? 0];
+
+    const confirmMessage = `确定要采纳 ${evaluation.evaluator} 的评估吗？\n\n` +
+      (evaluation.personMonths ? `人月数：${evaluation.personMonths}\n` : '') +
+      (evaluation.outsourceCost ? `外包费用：${(evaluation.outsourceCost / 10000).toFixed(2)}万元\n` : '') +
+      (evaluation.reason ? `\n评估理由：${evaluation.reason}` : '');
+    
+    await ElMessageBox.confirm(
+      confirmMessage.trim(),
+      '确认采纳评估',
+      { 
+        type: 'warning',
+        confirmButtonText: '确定采纳',
+        cancelButtonText: '取消'
+      }
+    );
+
+    // 更新功能数据，包括adoptedEvaluationId
+    updateData.adoptedEvaluationId = evaluation.id;
+    changes.adoptedEvaluationId = [props.function.adoptedEvaluationId ?? 0, evaluation.id];
+    
+    const res = await dataApi.updateFunction(props.function.id, updateData, authStore.username || undefined);
+    if (res.data.code === 200) {
+      const updatedFunction = res.data.data;
+      
+      // 标记评估记录为已归档（采纳必须同时归档）
+      try {
+        await evaluationApi.updateEvaluation(evaluation.id, {
+          status: 'archived', // 采纳时必须同时归档
+        });
+      } catch (error) {
+        console.error('更新评估记录失败:', error);
+        ElMessage.error('更新评估记录状态失败');
+        return;
+      }
+
+      // 记录采纳Action
+      try {
+        await actionApi.createAction({
+          module: 'function',
+          targetId: props.function.id,
+          actionType: 'edit',
+          changes,
+          author: authStore.username || undefined,
+          description: `采纳评估：${evaluation.evaluator}的评估（${evaluation.reason || '无理由'}）`,
+        });
+      } catch (error) {
+        console.error('记录Action失败:', error);
+      }
+
+      ElMessage.success('采纳成功');
+      
+      // 触发父组件更新，传递完整的功能数据
+      emit('save', updatedFunction);
+      
+      // 重新加载评估和Action记录（确保状态更新）
+      await loadEvaluations();
+      await loadActions();
+    } else {
+      ElMessage.error(res.data.message || '采纳失败');
+    }
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      ElMessage.error(error.response?.data?.message || '采纳失败');
+    }
+  }
+};
+
+// 归档评估
+const handleArchiveEvaluation = async (evaluation: Evaluation) => {
+  try {
+    if (!props.function?.id) {
+      ElMessage.warning('功能ID不存在');
+      return;
+    }
+
+    if (evaluation.status === 'archived') {
+      ElMessage.warning('该评估记录已归档');
+      return;
+    }
+
+    await ElMessageBox.confirm(
+      `确定要归档 ${evaluation.evaluator} 的评估吗？\n\n归档后，该评估记录将不可编辑或删除。`,
+      '确认归档',
+      { 
+        type: 'warning',
+        confirmButtonText: '确定归档',
+        cancelButtonText: '取消'
+      }
+    );
+
+    // 归档评估记录
+    try {
+      await evaluationApi.updateEvaluation(evaluation.id, {
+        status: 'archived',
+      });
+
+      // 记录归档Action
+      try {
+        await actionApi.createAction({
+          module: 'function',
+          targetId: props.function.id,
+          actionType: 'edit',
+          changes: {},
+          author: authStore.username || undefined,
+          description: `归档评估：${evaluation.evaluator}的评估`,
+        });
+      } catch (error) {
+        console.error('记录Action失败:', error);
+      }
+
+      ElMessage.success('归档成功');
+      
+      // 重新加载评估和Action记录
+      await loadEvaluations();
+      await loadActions();
+    } catch (error: any) {
+      ElMessage.error(error.response?.data?.message || '归档失败');
+    }
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      ElMessage.error(error.response?.data?.message || '归档失败');
+    }
+  }
+};
+
+// 计算人月平均值
+const calculatePersonMonthsAverage = (): { average: number | null; count: number } => {
+  const validValues = evaluations.value
+    .map(e => {
+      const val = e.personMonths;
+      if (val === null || val === undefined) return null;
+      const num = typeof val === 'string' ? parseFloat(val) : Number(val);
+      return isNaN(num) ? null : num;
+    })
+    .filter((v): v is number => v !== null);
+  
+  if (validValues.length === 0) return { average: null, count: 0 };
+  const sum = validValues.reduce((acc, val) => acc + val, 0);
+  return { average: parseFloat((sum / validValues.length).toFixed(1)), count: validValues.length };
+};
+
+// 计算费用平均值
+const calculateOutsourceCostAverage = (): { average: number | null; count: number } => {
+  const validValues = evaluations.value
+    .map(e => {
+      const val = e.outsourceCost;
+      if (val === null || val === undefined) return null;
+      const num = typeof val === 'string' ? parseFloat(val) : Number(val);
+      return isNaN(num) ? null : num;
+    })
+    .filter((v): v is number => v !== null);
+  
+  if (validValues.length === 0) return { average: null, count: 0 };
+  const sum = validValues.reduce((acc, val) => acc + val, 0);
+  return { average: Math.round(sum / validValues.length), count: validValues.length };
+};
+
+// 计算属性：人月平均值和费用平均值
+const avgPersonMonths = computed(() => calculatePersonMonthsAverage().average);
+const avgOutsourceCost = computed(() => calculateOutsourceCostAverage().average);
+const personMonthsCount = computed(() => calculatePersonMonthsAverage().count);
+const outsourceCostCount = computed(() => calculateOutsourceCostAverage().count);
+
+// 显示采纳平均值对话框
+const showAdoptAverageDialog = () => {
+  if (!props.function?.id) {
+    ElMessage.warning('功能ID不存在');
+    return;
+  }
+
+  if (evaluations.value.length === 0) {
+    ElMessage.warning('没有评估记录');
+    return;
+  }
+
+  const personMonthsResult = calculatePersonMonthsAverage();
+  const outsourceCostResult = calculateOutsourceCostAverage();
+
+  if (personMonthsResult.average === null && outsourceCostResult.average === null) {
+    ElMessage.warning('没有可用的评估数据');
+    return;
+  }
+
+  adoptAverageDialogVisible.value = true;
+};
+
+// 创建平均值评估记录
+const handleCreateAverageEvaluation = async () => {
+  try {
+    if (!props.function?.id) {
+      ElMessage.warning('功能ID不存在');
+      return;
+    }
+
+    const personMonthsResult = calculatePersonMonthsAverage();
+    const outsourceCostResult = calculateOutsourceCostAverage();
+
+    if (personMonthsResult.average === null && outsourceCostResult.average === null) {
+      ElMessage.warning('没有可用的评估数据');
+      return;
+    }
+
+    // 创建草稿评估记录
+    const res = await evaluationApi.createEvaluation({
+      functionId: props.function.id,
+      evaluator: authStore.username || '系统',
+      evaluatedAt: new Date().toISOString(),
+      personMonths: personMonthsResult.average ?? undefined,
+      outsourceCost: outsourceCostResult.average ?? undefined,
+      reason: `平均值评估（人月：${personMonthsResult.count}条，费用：${outsourceCostResult.count}条）`,
+    });
+
+    if (res.data.code === 200) {
+      ElMessage.success('平均值评估记录创建成功，可以继续采纳');
+      adoptAverageDialogVisible.value = false;
+      await loadEvaluations();
+    } else {
+      ElMessage.error(res.data.message || '创建失败');
+    }
+  } catch (error: any) {
+    ElMessage.error(error.response?.data?.message || '创建失败');
+  }
+};
+
 
 // 格式化日期时间
 const formatDateTime = (dateStr: string): string => {
@@ -819,7 +1149,7 @@ const handleClose = () => {
 
 onMounted(() => {
   if (props.function) {
-    initFormData();
+  initFormData();
     if (props.function.id) {
       loadEvaluations();
       loadActions();
@@ -845,10 +1175,29 @@ onMounted(() => {
   align-items: center;
 }
 
+.card-header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
 .card-title {
   font-size: 16px;
   font-weight: 500;
   color: #303133;
+}
+
+.field-hint {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+
+.adopted-hint {
+  font-size: 12px;
+  color: #909399;
+  font-style: italic;
 }
 
 .card-hint {
@@ -1077,6 +1426,40 @@ onMounted(() => {
   padding: 2px 6px;
   background-color: #f0f9ff;
   border-radius: 2px;
+}
+
+.average-info {
+  padding: 20px 0;
+}
+
+.average-item {
+  margin-bottom: 24px;
+  padding: 16px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+}
+
+.average-item:last-child {
+  margin-bottom: 0;
+}
+
+.average-label {
+  font-size: 14px;
+  color: #606266;
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+
+.average-value {
+  font-size: 20px;
+  color: #303133;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.average-count {
+  font-size: 12px;
+  color: #909399;
 }
 </style>
 

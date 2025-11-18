@@ -20,6 +20,7 @@ export class EvaluationService {
     personMonths?: number;
     outsourceCost?: number;
     reason: string;
+    status?: string;
   }): Promise<EvaluationEntity> {
     const evaluation = this.evaluationRepository.create({
       functionId: params.functionId,
@@ -28,6 +29,7 @@ export class EvaluationService {
       personMonths: params.personMonths,
       outsourceCost: params.outsourceCost,
       reason: params.reason,
+      status: params.status || 'draft',
     });
 
     return await this.evaluationRepository.save(evaluation);
@@ -51,6 +53,18 @@ export class EvaluationService {
    * 更新评估记录
    */
   async updateEvaluation(id: number, params: Partial<EvaluationEntity>): Promise<EvaluationEntity> {
+    const existing = await this.evaluationRepository.findOne({
+      where: { id },
+    });
+    if (!existing) {
+      throw new Error('评估记录不存在');
+    }
+    
+    // 如果状态为 archived，不允许修改
+    if (existing.status === 'archived' && params.status !== 'archived') {
+      throw new Error('已归档的评估记录不可修改');
+    }
+    
     await this.evaluationRepository.update(id, params);
     const evaluation = await this.evaluationRepository.findOne({
       where: { id },
@@ -65,6 +79,15 @@ export class EvaluationService {
    * 删除评估记录
    */
   async deleteEvaluation(id: number): Promise<void> {
+    const evaluation = await this.evaluationRepository.findOne({
+      where: { id },
+    });
+    if (!evaluation) {
+      throw new Error('评估记录不存在');
+    }
+    if (evaluation.status === 'archived') {
+      throw new Error('已归档的评估记录不可删除');
+    }
     await this.evaluationRepository.delete(id);
   }
 

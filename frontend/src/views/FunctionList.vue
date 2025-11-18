@@ -864,7 +864,7 @@ const handleDrawerBeforeClose = (done: () => void) => {
 };
 
 // 详情保存（调用后端API创建或更新）
-const handleDetailSave = async (data: Partial<FunctionItem>) => {
+const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
   try {
     let res;
     if (drawerIsNew.value) {
@@ -887,27 +887,43 @@ const handleDetailSave = async (data: Partial<FunctionItem>) => {
         ElMessage.error(res.data.message || '创建失败');
       }
     } else {
-      // 更新功能
+      // 更新功能（可能是采纳操作，data 可能是完整的功能数据）
       if (!currentFunction.value?.id) {
         ElMessage.error('无法获取功能ID');
         return;
       }
-      res = await dataApi.updateFunction(currentFunction.value.id, data, authStore.username || undefined);
-      if (res.data.code === 200 && res.data.data) {
-        const updatedItem = res.data.data;
-        console.log('更新功能返回的数据:', updatedItem);
+      
+      // 如果 data 是完整的功能数据（有 id），直接使用；否则调用 API 更新
+      if ((data as FunctionItem).id && Object.keys(data).length > 3) {
+        // 这是完整的功能数据（来自采纳操作）
+        const updatedItem = data as FunctionItem;
         // 更新前端缓存
         (functionStore as any).updateFunctionInCache(updatedItem);
         // 更新当前功能引用
         currentFunction.value = updatedItem;
-        ElMessage.success('更新成功');
-        drawerVisible.value = false;
+        // 不关闭抽屉，保持查看状态
         drawerEditMode.value = false;
-        drawerIsNew.value = false;
         // 触发视图刷新
         refresh();
       } else {
-        ElMessage.error(res.data.message || '更新失败');
+        // 这是部分更新数据，调用 API
+        res = await dataApi.updateFunction(currentFunction.value.id, data, authStore.username || undefined);
+        if (res.data.code === 200 && res.data.data) {
+          const updatedItem = res.data.data;
+          console.log('更新功能返回的数据:', updatedItem);
+          // 更新前端缓存
+          (functionStore as any).updateFunctionInCache(updatedItem);
+          // 更新当前功能引用
+          currentFunction.value = updatedItem;
+          ElMessage.success('更新成功');
+          drawerVisible.value = false;
+          drawerEditMode.value = false;
+          drawerIsNew.value = false;
+          // 触发视图刷新
+          refresh();
+        } else {
+          ElMessage.error(res.data.message || '更新失败');
+        }
       }
     }
   } catch (error: any) {

@@ -19,8 +19,12 @@ export class EvaluationController {
     reason: string;
   }): Promise<{ code: number; data: EvaluationEntity; message: string }> {
     const evaluation = await this.evaluationService.createEvaluation({
-      ...body,
+      functionId: body.functionId,
+      evaluator: body.evaluator,
       evaluatedAt: body.evaluatedAt ? new Date(body.evaluatedAt) : undefined,
+      personMonths: body.personMonths !== null && body.personMonths !== undefined ? body.personMonths : 0,
+      outsourceCost: body.outsourceCost !== null && body.outsourceCost !== undefined ? body.outsourceCost : 0,
+      reason: body.reason,
     });
 
     return {
@@ -77,6 +81,7 @@ export class EvaluationController {
       personMonths: number;
       outsourceCost: number;
       reason: string;
+      status: string;
     }>,
   ): Promise<{ code: number; data: EvaluationEntity; message: string }> {
     const updateData: Partial<EvaluationEntity> = {};
@@ -88,13 +93,16 @@ export class EvaluationController {
       updateData.evaluatedAt = new Date(body.evaluatedAt);
     }
     if (body.personMonths !== undefined) {
-      updateData.personMonths = body.personMonths;
+      updateData.personMonths = body.personMonths !== null && body.personMonths !== undefined ? body.personMonths : 0;
     }
     if (body.outsourceCost !== undefined) {
-      updateData.outsourceCost = body.outsourceCost;
+      updateData.outsourceCost = body.outsourceCost !== null && body.outsourceCost !== undefined ? body.outsourceCost : 0;
     }
     if (body.reason !== undefined) {
       updateData.reason = body.reason;
+    }
+    if (body.status !== undefined) {
+      updateData.status = body.status;
     }
 
     const evaluation = await this.evaluationService.updateEvaluation(id, updateData);

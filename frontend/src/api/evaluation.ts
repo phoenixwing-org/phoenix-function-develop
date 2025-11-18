@@ -8,6 +8,7 @@ export interface Evaluation {
   personMonths?: number;
   outsourceCost?: number;
   reason?: string;
+  status?: 'draft' | 'archived';
   createdAt: string;
   updatedAt: string;
 }
@@ -27,6 +28,7 @@ export interface UpdateEvaluationParams {
   personMonths?: number;
   outsourceCost?: number;
   reason?: string;
+  status?: 'draft' | 'archived';
 }
 
 export interface EvaluationStats {

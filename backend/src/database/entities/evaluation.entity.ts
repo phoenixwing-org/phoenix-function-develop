@@ -36,20 +36,24 @@ export class EvaluationEntity {
     type: 'decimal',
     precision: 10,
     scale: 2,
-    nullable: true,
+    default: 0,
   })
-  personMonths?: number;
+  personMonths: number;
 
   @Column({
     type: 'decimal',
     precision: 15,
     scale: 2,
-    nullable: true,
+    default: 0,
   })
-  outsourceCost?: number;
+  outsourceCost: number;
 
   @Column({ type: 'text', nullable: true })
   reason: string;
+
+  @Column({ type: 'varchar', length: 20, default: 'draft' })
+  @Index()
+  status: string; // 'draft' | 'archived'
 
   @CreateDateColumn()
   createdAt: Date;

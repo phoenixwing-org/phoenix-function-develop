@@ -18,6 +18,7 @@ export interface FunctionItem {
   remark?: string; // 备注（纯文本）
   requirementDetail?: string; // 需求详情（Markdown格式）
   deletedAt?: string | null; // 删除时间（软删除标记）
+  adoptedEvaluationId?: number; // 采纳的评估记录ID（0表示未采纳）
 }
 
 export interface ListParams {
