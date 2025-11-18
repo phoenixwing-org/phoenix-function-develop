@@ -1,0 +1,134 @@
+import { Controller, Post, Get, Put, Delete, Body, Query, Param, ParseIntPipe } from '@nestjs/common';
+import { EvaluationService } from './evaluation.service';
+import { EvaluationEntity } from '../database/entities/evaluation.entity';
+
+@Controller('api/evaluations')
+export class EvaluationController {
+  constructor(private readonly evaluationService: EvaluationService) {}
+
+  /**
+   * 创建评估记录
+   */
+  @Post()
+  async createEvaluation(@Body() body: {
+    functionId: number;
+    evaluator: string;
+    evaluatedAt?: string;
+    personMonths?: number;
+    outsourceCost?: number;
+    reason: string;
+  }): Promise<{ code: number; data: EvaluationEntity; message: string }> {
+    const evaluation = await this.evaluationService.createEvaluation({
+      ...body,
+      evaluatedAt: body.evaluatedAt ? new Date(body.evaluatedAt) : undefined,
+    });
+
+    return {
+      code: 200,
+      data: evaluation,
+      message: '创建成功',
+    };
+  }
+
+  /**
+   * 获取功能的评估记录
+   */
+  @Get()
+  async getEvaluations(@Query('functionId', ParseIntPipe) functionId: number): Promise<{ code: number; data: EvaluationEntity[]; message: string }> {
+    const evaluations = await this.evaluationService.getEvaluationsByFunction(functionId);
+    return {
+      code: 200,
+      data: evaluations,
+      message: '查询成功',
+    };
+  }
+
+  /**
+   * 获取评估统计信息
+   */
+  @Get('stats')
+  async getEvaluationStats(@Query('functionId', ParseIntPipe) functionId: number): Promise<{
+    code: number;
+    data: {
+      total: number;
+      evaluators: string[];
+      avgPersonMonths?: number;
+      avgOutsourceCost?: number;
+    };
+    message: string;
+  }> {
+    const stats = await this.evaluationService.getEvaluationStats(functionId);
+    return {
+      code: 200,
+      data: stats,
+      message: '查询成功',
+    };
+  }
+
+  /**
+   * 更新评估记录
+   */
+  @Put(':id')
+  async updateEvaluation(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() body: Partial<{
+      evaluator: string;
+      evaluatedAt: string;
+      personMonths: number;
+      outsourceCost: number;
+      reason: string;
+    }>,
+  ): Promise<{ code: number; data: EvaluationEntity; message: string }> {
+    const updateData: Partial<EvaluationEntity> = {};
+    
+    if (body.evaluator !== undefined) {
+      updateData.evaluator = body.evaluator;
+    }
+    if (body.evaluatedAt !== undefined) {
+      updateData.evaluatedAt = new Date(body.evaluatedAt);
+    }
+    if (body.personMonths !== undefined) {
+      updateData.personMonths = body.personMonths;
+    }
+    if (body.outsourceCost !== undefined) {
+      updateData.outsourceCost = body.outsourceCost;
+    }
+    if (body.reason !== undefined) {
+      updateData.reason = body.reason;
+    }
+
+    const evaluation = await this.evaluationService.updateEvaluation(id, updateData);
+    return {
+      code: 200,
+      data: evaluation,
+      message: '更新成功',
+    };
+  }
+
+  /**
+   * 删除评估记录
+   */
+  @Delete(':id')
+  async deleteEvaluation(@Param('id', ParseIntPipe) id: number): Promise<{ code: number; data: null; message: string }> {
+    await this.evaluationService.deleteEvaluation(id);
+    return {
+      code: 200,
+      data: null,
+      message: '删除成功',
+    };
+  }
+
+  /**
+   * 根据 ID 获取评估记录
+   */
+  @Get(':id')
+  async getEvaluationById(@Param('id', ParseIntPipe) id: number): Promise<{ code: number; data: EvaluationEntity | null; message: string }> {
+    const evaluation = await this.evaluationService.getEvaluationById(id);
+    return {
+      code: 200,
+      data: evaluation,
+      message: '查询成功',
+    };
+  }
+}
+

@@ -8,8 +8,9 @@ import {
   UpdateDateColumn,
   Index,
 } from 'typeorm';
+import { PHOENIX_TABLE } from '../constants';
 
-@Entity('functions')
+@Entity(PHOENIX_TABLE.FUNCTIONS)
 export class FunctionEntity {
   @PrimaryGeneratedColumn()
   id: number;

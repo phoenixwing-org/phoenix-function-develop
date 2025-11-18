@@ -3,6 +3,7 @@ import { InjectConnection } from '@nestjs/typeorm';
 import { Connection } from 'typeorm';
 import * as fs from 'fs';
 import * as path from 'path';
+import { PHOENIX_TABLE } from './constants';
 
 @Injectable()
 export class DatabaseService implements OnModuleInit {
@@ -39,21 +40,21 @@ export class DatabaseService implements OnModuleInit {
         // console.log(`🏠 主机: ${pgOptions.host}:${pgOptions.port}`);
         
         // 检查表是否存在
-        const tableExists = await this.tableExists('functions');
+        const tableExists = await this.tableExists(PHOENIX_TABLE.FUNCTIONS);
         
         if (tableExists) {
-          // console.log('✅ functions 表已存在');
+          // console.log('✅ phoenix_functions 表已存在');
           
           // 检查表记录数
           try {
-            const countResult = await this.connection.query('SELECT COUNT(*) as count FROM functions');
+            const countResult = await this.connection.query(`SELECT COUNT(*) as count FROM ${PHOENIX_TABLE.FUNCTIONS}`);
             const count = parseInt(countResult[0].count);
             // console.log(`📈 当前数据记录数: ${count}`);
           } catch (countError: any) {
             // console.warn('⚠️ 无法获取表记录数:', countError.message);
           }
         } else {
-          console.warn('⚠️ functions 表不存在，请执行初始化脚本');
+          console.warn(`⚠️ ${PHOENIX_TABLE.FUNCTIONS} 表不存在，请执行初始化脚本`);
         }
         
         return true;
@@ -137,7 +138,7 @@ export class DatabaseService implements OnModuleInit {
             WHERE table_schema = 'public' 
             AND table_name = $1
           ) as exists
-        `, ['functions']);
+        `, [PHOENIX_TABLE.FUNCTIONS]);
         
         tableExists = tableCheckResult && tableCheckResult[0] && 
                      (tableCheckResult[0].exists === true || tableCheckResult[0].exists === 't');
@@ -150,7 +151,7 @@ export class DatabaseService implements OnModuleInit {
         
         try {
           // 直接查询表，如果表不存在会抛出错误
-          await this.connection.query('SELECT 1 FROM functions LIMIT 1');
+          await this.connection.query(`SELECT 1 FROM ${PHOENIX_TABLE.FUNCTIONS} LIMIT 1`);
           tableExists = true;
           console.log('通过直接查询确认表存在');
         } catch (directError: any) {
@@ -159,7 +160,7 @@ export class DatabaseService implements OnModuleInit {
           if (errorMsg.includes('does not exist') || 
               (errorMsg.includes('relation') && errorMsg.includes('does not exist'))) {
             tableExists = false;
-            tableCheckError = 'functions 表不存在';
+            tableCheckError = `${PHOENIX_TABLE.FUNCTIONS} 表不存在`;
             console.log('确认表不存在');
           } else {
             // 其他错误，可能是权限问题等
@@ -177,14 +178,14 @@ export class DatabaseService implements OnModuleInit {
           database: pgOptions.database,
           host: `${pgOptions.host}:${pgOptions.port}`,
           totalRecords: 0,
-          message: '数据库已连接，但 functions 表不存在',
+          message: `数据库已连接，但 ${PHOENIX_TABLE.FUNCTIONS} 表不存在`,
           error: tableCheckError || '表不存在',
         };
       }
 
       // 表存在，获取记录数
       try {
-        const totalCount = await this.connection.query('SELECT COUNT(*) as count FROM functions WHERE "deletedAt" IS NULL');
+        const totalCount = await this.connection.query(`SELECT COUNT(*) as count FROM ${PHOENIX_TABLE.FUNCTIONS} WHERE "deletedAt" IS NULL`);
         const total = parseInt(totalCount[0].count);
         
         return {
@@ -193,7 +194,7 @@ export class DatabaseService implements OnModuleInit {
           database: pgOptions.database,
           host: `${pgOptions.host}:${pgOptions.port}`,
           totalRecords: total,
-          message: '数据库已连接，functions 表已存在',
+          message: `数据库已连接，${PHOENIX_TABLE.FUNCTIONS} 表已存在`,
         };
       } catch (countError: any) {
         // 如果查询记录数失败，可能是权限问题，但表是存在的
@@ -219,7 +220,7 @@ export class DatabaseService implements OnModuleInit {
   /**
    * 检查表是否存在
    */
-  async tableExists(tableName: string = 'functions'): Promise<boolean> {
+  async tableExists(tableName: string = PHOENIX_TABLE.FUNCTIONS): Promise<boolean> {
     try {
       if (!this.connection.isConnected) {
         console.log('数据库未连接，无法检查表是否存在');
@@ -285,7 +286,7 @@ export class DatabaseService implements OnModuleInit {
       }
 
       // 检查表是否已存在
-      const tableExists = await this.tableExists('functions');
+      const tableExists = await this.tableExists(PHOENIX_TABLE.FUNCTIONS);
       if (tableExists) {
         return {
           success: false,

@@ -5,16 +5,30 @@ import { ConfigService } from './config.service';
 export class ConfigController {
   constructor(private readonly configService: ConfigService) {}
 
+  /**
+   * 获取配置（从数据库读取并合并）
+   */
   @Get()
   async getConfig() {
-    const config = await this.configService.getConfig();
-    return {
-      code: 200,
-      message: 'success',
-      data: config,
-    };
+    try {
+      const config = await this.configService.getConfig();
+      return {
+        code: 200,
+        message: 'success',
+        data: config,
+      };
+    } catch (error: any) {
+      return {
+        code: 500,
+        message: error.message || '获取配置失败',
+        data: null,
+      };
+    }
   }
 
+  /**
+   * 保存配置到数据库
+   */
   @Post()
   async saveConfig(@Body() body: { data: any }) {
     try {
@@ -41,4 +55,3 @@ export class ConfigController {
     }
   }
 }
-

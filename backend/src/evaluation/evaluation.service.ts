@@ -1,0 +1,113 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { EvaluationEntity } from '../database/entities/evaluation.entity';
+
+@Injectable()
+export class EvaluationService {
+  constructor(
+    @InjectRepository(EvaluationEntity)
+    private readonly evaluationRepository: Repository<EvaluationEntity>,
+  ) {}
+
+  /**
+   * 创建评估记录
+   */
+  async createEvaluation(params: {
+    functionId: number;
+    evaluator: string;
+    evaluatedAt?: Date;
+    personMonths?: number;
+    outsourceCost?: number;
+    reason: string;
+  }): Promise<EvaluationEntity> {
+    const evaluation = this.evaluationRepository.create({
+      functionId: params.functionId,
+      evaluator: params.evaluator,
+      evaluatedAt: params.evaluatedAt || new Date(),
+      personMonths: params.personMonths,
+      outsourceCost: params.outsourceCost,
+      reason: params.reason,
+    });
+
+    return await this.evaluationRepository.save(evaluation);
+  }
+
+  /**
+   * 获取某个功能的所有评估记录
+   */
+  async getEvaluationsByFunction(functionId: number): Promise<EvaluationEntity[]> {
+    return await this.evaluationRepository.find({
+      where: {
+        functionId,
+      },
+      order: {
+        evaluatedAt: 'DESC',
+      },
+    });
+  }
+
+  /**
+   * 更新评估记录
+   */
+  async updateEvaluation(id: number, params: Partial<EvaluationEntity>): Promise<EvaluationEntity> {
+    await this.evaluationRepository.update(id, params);
+    const evaluation = await this.evaluationRepository.findOne({
+      where: { id },
+    });
+    if (!evaluation) {
+      throw new Error('评估记录不存在');
+    }
+    return evaluation;
+  }
+
+  /**
+   * 删除评估记录
+   */
+  async deleteEvaluation(id: number): Promise<void> {
+    await this.evaluationRepository.delete(id);
+  }
+
+  /**
+   * 获取评估统计信息
+   */
+  async getEvaluationStats(functionId: number): Promise<{
+    total: number;
+    evaluators: string[];
+    avgPersonMonths?: number;
+    avgOutsourceCost?: number;
+  }> {
+    const evaluations = await this.getEvaluationsByFunction(functionId);
+
+    const evaluators = [...new Set(evaluations.map((e) => e.evaluator))];
+    const personMonthsValues = evaluations.map((e) => e.personMonths).filter((v): v is number => v != null);
+    const outsourceCostValues = evaluations.map((e) => e.outsourceCost).filter((v): v is number => v != null);
+
+    let avgPersonMonths: number | undefined;
+    if (personMonthsValues.length > 0) {
+      avgPersonMonths = personMonthsValues.reduce((sum, val) => sum + Number(val), 0) / personMonthsValues.length;
+    }
+
+    let avgOutsourceCost: number | undefined;
+    if (outsourceCostValues.length > 0) {
+      avgOutsourceCost = outsourceCostValues.reduce((sum, val) => sum + Number(val), 0) / outsourceCostValues.length;
+    }
+
+    return {
+      total: evaluations.length,
+      evaluators,
+      avgPersonMonths,
+      avgOutsourceCost,
+    };
+  }
+
+  /**
+   * 根据 ID 获取评估记录
+   */
+  async getEvaluationById(id: number): Promise<EvaluationEntity | null> {
+    return await this.evaluationRepository.findOne({
+      where: { id },
+    });
+  }
+}
+

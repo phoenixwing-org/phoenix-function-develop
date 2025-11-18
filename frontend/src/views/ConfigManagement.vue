@@ -374,40 +374,24 @@
       <div class="config-attributes">
         <h4 class="attributes-title">操作</h4>
         <div class="action-buttons">
-          <el-button type="primary" @click="handleSync" :loading="syncing" style="width: 100%; margin-bottom: 10px;">
-            <el-icon>
-              <Refresh />
-            </el-icon>
-            配置同步
+          <el-button type="primary" @click="handleSync" class="action-button" :loading="syncing" size="default">
+            <el-icon><Refresh /></el-icon>
+            <span>拉取配置</span>
           </el-button>
 
-          <el-button type="success" @click="handleSaveToFrontend" style="width: 100%; margin-bottom: 10px;">
-            <el-icon>
-              <Document />
-            </el-icon>
-            保存到前端
+          <el-button type="success" @click="handleSave" class="action-button" :loading="saving" size="default">
+            <el-icon><Document /></el-icon>
+            <span>保存配置</span>
           </el-button>
 
-          <el-button type="warning" @click="handleSaveToBackend" :loading="saving"
-            style="width: 100%; margin-bottom: 10px;">
-            <el-icon>
-              <Upload />
-            </el-icon>
-            保存到后端
+          <el-button type="info" @click="handleBackup" class="action-button" size="default">
+            <el-icon><Download /></el-icon>
+            <span>备份</span>
           </el-button>
 
-          <el-button type="info" @click="handleBackup" style="width: 100%; margin-bottom: 10px;">
-            <el-icon>
-              <Download />
-            </el-icon>
-            备份配置
-          </el-button>
-
-          <el-button type="info" @click="handleRestore" style="width: 100%; margin-bottom: 20px;">
-            <el-icon>
-              <FolderOpened />
-            </el-icon>
-            恢复备份
+          <el-button type="warning" @click="handleRestore" class="action-button" size="default">
+            <el-icon><FolderOpened /></el-icon>
+            <span>恢复</span>
           </el-button>
         </div>
 
@@ -415,25 +399,8 @@
 
         <h4 class="attributes-title">配置状态</h4>
         <div class="config-status">
-          <div class="status-item">
-            <span class="status-label">前端配置:</span>
-            <el-tag :type="hasFrontendConfig ? 'success' : 'info'" size="small">
-              {{ hasFrontendConfig ? '已保存' : '未保存' }}
-            </el-tag>
-          </div>
-          <div class="status-item">
-            <span class="status-label">后端配置:</span>
-            <el-tag :type="hasBackendConfig ? 'success' : 'info'" size="small">
-              {{ hasBackendConfig ? '已同步' : '未同步' }}
-            </el-tag>
-          </div>
-          <div class="status-item" v-if="hasChanges">
-            <el-alert type="warning" :closable="false" show-icon>
-              <template #title>
-                <span style="font-size: 12px;">有未保存的更改</span>
-              </template>
-            </el-alert>
-          </div>
+          <p v-if="hasChanges" style="color: #E6A23C;">⚠️ 有未保存的更改</p>
+          <p v-else style="color: #67C23A;">✅ 配置已同步</p>
         </div>
       </div>
     </template>
@@ -446,7 +413,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Refresh, Document, Upload, Download, FolderOpened, Plus } from '@element-plus/icons-vue';
+import { Refresh, Document, Download, FolderOpened, Plus } from '@element-plus/icons-vue';
 import { dataApi } from '../api/data';
 import { useConfigStore, type ColumnConfig } from '../stores/configStore';
 import PhoenixPage from '../components/PhoenixPage.vue';
@@ -478,24 +445,16 @@ const localConfig = reactive({
   functionListColumns: undefined as any,
 });
 
-// 后端配置数据（用于比较）
-const backendConfig = ref<any>(null);
+// 数据库配置数据（用于比较）
+const databaseConfig = ref<any>(null);
 
 // 年份选项
 const yearOptions = Array.from({ length: 11 }, (_, i) => 2024 + i);
 
 // 计算属性
-const hasFrontendConfig = computed(() => {
-  return !!localStorage.getItem('config-management');
-});
-
-const hasBackendConfig = computed(() => {
-  return backendConfig.value !== null;
-});
-
 const hasChanges = computed(() => {
-  if (!backendConfig.value) return false;
-  return JSON.stringify(localConfig) !== JSON.stringify(backendConfig.value);
+  if (!databaseConfig.value) return false;
+  return JSON.stringify(localConfig) !== JSON.stringify(databaseConfig.value);
 });
 
 // 刷新配置
@@ -504,38 +463,33 @@ const handleRefresh = async () => {
   ElMessage.success('配置已刷新');
 };
 
-// 从后端同步配置
-const syncFromBackend = async () => {
+// 从数据库同步配置
+const syncFromDatabase = async () => {
   try {
     const res = await dataApi.getConfig();
-    // console.log('📥 [ConfigManagement] 从后端获取配置响应:', res.data);
     if (res.data.code === 200) {
       const config = res.data.data;
-      // console.log('📋 [ConfigManagement] 后端配置数据:', JSON.stringify(config, null, 2));
-      // console.log('🎨 [ConfigManagement] 年份颜色配置:', config.yearColors);
-      // console.log('🏷️ [ConfigManagement] 标签图标配置:', config.tagIcons);
-      backendConfig.value = JSON.parse(JSON.stringify(config));
+      databaseConfig.value = JSON.parse(JSON.stringify(config));
       Object.assign(localConfig, config);
       // 同时更新 Pinia store
       const configStore = useConfigStore();
-      (configStore as any).setConfig(config);
-      // console.log('✅ [ConfigManagement] 配置同步成功');
-      ElMessage.success('配置同步成功');
+      configStore.setConfig(config);
+      ElMessage.success('拉取配置成功');
     }
   } catch (error) {
-    console.error('❌ [ConfigManagement] 同步配置失败:', error);
-    ElMessage.error('同步配置失败');
+    console.error('拉取配置失败:', error);
+    ElMessage.error('拉取配置失败');
   }
 };
 
-// 配置同步
+// 拉取配置（从数据库拉取）
 const handleSync = async () => {
   // 检查是否有未保存的更改
   if (hasChanges.value) {
     try {
       await ElMessageBox.confirm(
-        '前端配置与后端不一致，是否用后端配置覆盖？此操作不可恢复！',
-        '确认同步',
+        '有未保存的更改，是否用数据库配置覆盖？此操作不可恢复！',
+        '确认拉取',
         {
           type: 'warning',
           confirmButtonText: '确认覆盖',
@@ -549,51 +503,14 @@ const handleSync = async () => {
 
   syncing.value = true;
   try {
-    await syncFromBackend();
+    await syncFromDatabase();
   } finally {
     syncing.value = false;
   }
 };
 
-// 保存到前端
-const handleSaveToFrontend = () => {
-  try {
-    // 确保包含最新的 functionListColumns（从 configStore 获取）
-    const configStore = useConfigStore();
-    const configToSave = {
-      ...localConfig,
-      functionListColumns: configStore.config?.functionListColumns || localConfig.functionListColumns,
-    };
-    
-    // 保存到 localStorage
-    localStorage.setItem('config-management', JSON.stringify(configToSave));
-    // 同时更新 Pinia store
-    (configStore as any).setConfig(configToSave as any);
-    // 更新 localConfig
-    localConfig.functionListColumns = configToSave.functionListColumns;
-    ElMessage.success('已保存到前端');
-  } catch (error) {
-    console.error('保存到前端失败:', error);
-    ElMessage.error('保存到前端失败');
-  }
-};
-
-// 保存到后端
-const handleSaveToBackend = async () => {
-  // 检查是否有未保存到前端的配置
-  if (!hasFrontendConfig.value) {
-    try {
-      await ElMessageBox.confirm('是否先保存到前端？', '提示', {
-        type: 'info',
-        confirmButtonText: '先保存到前端',
-        cancelButtonText: '直接保存到后端',
-      });
-      handleSaveToFrontend();
-    } catch {
-      // 用户选择直接保存到后端
-    }
-  }
-
+// 保存配置（到数据库）
+const handleSave = async () => {
   saving.value = true;
   try {
     // 确保包含最新的 functionListColumns（从 configStore 获取）
@@ -605,16 +522,18 @@ const handleSaveToBackend = async () => {
     
     const res = await dataApi.saveConfig(configToSave);
     if (res.data.code === 200) {
-      backendConfig.value = JSON.parse(JSON.stringify(configToSave));
-      // 同时更新 localConfig
+      databaseConfig.value = JSON.parse(JSON.stringify(configToSave));
+      // 同时更新 Pinia store
+      configStore.setConfig(configToSave as any);
+      // 更新 localConfig
       localConfig.functionListColumns = configToSave.functionListColumns;
-      ElMessage.success('已保存到后端');
+      ElMessage.success('保存成功');
     } else {
       ElMessage.error(res.data.message || '保存失败');
     }
   } catch (error: any) {
-    console.error('保存到后端失败:', error);
-    ElMessage.error(error.response?.data?.message || '保存到后端失败');
+    console.error('保存失败:', error);
+    ElMessage.error(error.response?.data?.message || '保存失败');
   } finally {
     saving.value = false;
   }
@@ -649,7 +568,7 @@ const handleBackup = () => {
   }
 };
 
-// 恢复备份
+// 恢复备份（从 JSON 文件导入到数据库）
 const handleRestore = () => {
   fileInput.value?.click();
 };
@@ -661,23 +580,27 @@ const handleFileChange = async (e: Event) => {
   if (!file) return;
 
   try {
+    // 读取文件内容
     const text = await file.text();
     const config = JSON.parse(text);
+    
+    // 先更新本地显示
     Object.assign(localConfig, config);
-    ElMessage.success('恢复备份成功');
-
-    // 询问是否保存到后端
-    try {
-      await ElMessageBox.confirm('是否保存到后端？', '提示', {
-        type: 'info',
-      });
-      await handleSaveToBackend();
-    } catch {
-      // 用户取消
+    
+    // 保存到数据库
+    const res = await dataApi.saveConfig(config);
+    if (res.data.code === 200) {
+      databaseConfig.value = JSON.parse(JSON.stringify(config));
+      // 同时更新 Pinia store
+      const configStore = useConfigStore();
+      configStore.setConfig(config);
+      ElMessage.success('恢复成功，配置已导入到数据库');
+    } else {
+      ElMessage.error(res.data.message || '恢复失败');
     }
-  } catch (error) {
-    console.error('恢复备份失败:', error);
-    ElMessage.error('恢复备份失败，请检查文件格式');
+  } catch (error: any) {
+    console.error('恢复失败:', error);
+    ElMessage.error(error.response?.data?.message || '恢复失败，请检查文件格式');
   }
 
   target.value = '';
@@ -907,21 +830,41 @@ onMounted(() => {
 }
 
 .action-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.action-button {
+  width: 100%;
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 16px;
+}
+
+.action-button .el-icon {
+  margin-right: 6px;
+  font-size: 16px;
+}
+
+.action-button span {
+  font-size: 14px;
 }
 
 .config-status {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  margin-top: 20px;
 }
 
-.status-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 13px;
+.config-status h3 {
+  margin: 0 0 10px 0;
+  font-size: 14px;
+}
+
+.config-status p {
+  margin: 5px 0;
+  font-size: 12px;
+  color: #666;
 }
 
 .status-label {

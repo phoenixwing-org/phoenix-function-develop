@@ -6,13 +6,14 @@ import { ConfigController } from './config.controller';
 import { ConfigService } from './config.service';
 import { ExcelModule } from '../excel/excel.module';
 import { FunctionEntity } from '../database/entities/function.entity';
+import { ConfigEntity } from '../database/entities/config.entity';
 import { DatabaseModule } from '../database/database.module';
 
 @Module({
   imports: [
     ExcelModule,
     DatabaseModule,
-    TypeOrmModule.forFeature([FunctionEntity]),
+    TypeOrmModule.forFeature([FunctionEntity, ConfigEntity]),
   ],
   controllers: [DataController, ConfigController],
   providers: [DataService, ConfigService],

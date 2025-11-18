@@ -65,11 +65,11 @@ export const dataApi = {
     });
   },
   
-  // 获取配置选项
+  // 获取配置选项（从数据库）
   getConfig: () => 
     api.get<{ code: number; message: string; data: { company?: { name?: string; author?: string; owner?: string; [key: string]: any }; panorama?: { title?: string; subtitle?: string; width?: number; contrastThreshold?: number }; clientGroups: string[]; competitors: string[]; tags: string[]; developGroups: string[]; phases: string[]; tagIcons: Array<{ tag: string; icon: string }>; yearColors: Array<{ year: number | 'before' | 'after'; label: string; color: string }> } }>('/api/config'),
   
-  // 保存配置
+  // 保存配置（到数据库）
   saveConfig: (config: any) =>
     api.post<{ code: number; message: string; data: null }>('/api/config', { data: config }),
   

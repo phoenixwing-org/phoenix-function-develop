@@ -2,6 +2,9 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { FunctionEntity } from './entities/function.entity';
+import { ActionEntity } from './entities/action.entity';
+import { EvaluationEntity } from './entities/evaluation.entity';
+import { ConfigEntity } from './entities/config.entity';
 import { DatabaseService } from './database.service';
 
 @Module({
@@ -15,7 +18,7 @@ import { DatabaseService } from './database.service';
         username: configService.get('DB_USERNAME', 'phoenix-function-develop'),
         password: configService.get('DB_PASSWORD'),
         database: configService.get('DB_NAME', 'phoenix-function-develop'),
-        entities: [FunctionEntity],
+        entities: [FunctionEntity, ActionEntity, EvaluationEntity, ConfigEntity],
         synchronize: false, // 关闭自动同步，避免创建外键约束（已手动管理表结构）
         logging: false, // 关闭 SQL 查询日志
         // 连接池配置
@@ -26,7 +29,7 @@ import { DatabaseService } from './database.service';
       }),
       inject: [ConfigService],
     }),
-    TypeOrmModule.forFeature([FunctionEntity]),
+    TypeOrmModule.forFeature([FunctionEntity, ActionEntity, EvaluationEntity, ConfigEntity]),
   ],
   providers: [DatabaseService],
   exports: [TypeOrmModule, DatabaseService],

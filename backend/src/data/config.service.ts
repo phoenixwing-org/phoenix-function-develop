@@ -1,25 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import * as fs from 'fs';
-import * as path from 'path';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+import { ConfigEntity } from '../database/entities/config.entity';
 
 @Injectable()
 export class ConfigService {
-  private getConfigPath(): string {
-    if (process.env.NODE_ENV === 'production') {
-      return path.join(__dirname, '../../config/config.json');
-    }
-    // 开发模式：检查当前工作目录
-    const cwd = process.cwd();
-    // 如果当前目录已经是 backend 目录，直接使用 config/config.json
-    if (path.basename(cwd) === 'backend') {
-      return path.join(cwd, 'config/config.json');
-    }
-    // 否则从项目根目录计算
-    return path.join(cwd, 'backend/config/config.json');
-  }
+  constructor(
+    @InjectRepository(ConfigEntity)
+    private readonly configRepository: Repository<ConfigEntity>,
+  ) {}
 
   /**
-   * 获取所有配置选项（从config.json文件读取）
+   * 获取所有配置选项（从数据库读取并合并）
    */
   async getConfig(): Promise<{
     company?: {
@@ -32,7 +24,7 @@ export class ConfigService {
       title?: string;
       subtitle?: string;
       width?: number;
-      contrastThreshold?: number; // 黑白文字对比度阈值（0-1），默认0.4
+      contrastThreshold?: number;
     };
     clientGroups: string[];
     competitors: string[];
@@ -42,76 +34,130 @@ export class ConfigService {
     tagIcons: Array<{ tag: string; icon: string }>;
     yearColors: Array<{ year: number | 'before' | 'after'; label: string; color: string }>;
   }> {
-    const configPath = this.getConfigPath();
-    
-    // 如果配置文件存在，读取配置文件
-    if (fs.existsSync(configPath)) {
-      try {
-        const configData = fs.readFileSync(configPath, 'utf-8');
-        const config = JSON.parse(configData);
-        return config;
-      } catch (error) {
-        console.error('读取配置文件失败:', error);
-      }
-    } else {
-      console.error('配置文件不存在:', configPath);
-      // 尝试备用路径
-      const altPath = path.join(__dirname, '../../config/config.json');
-      if (fs.existsSync(altPath)) {
-        try {
-          const configData = fs.readFileSync(altPath, 'utf-8');
-          return JSON.parse(configData);
-        } catch (error) {
-          console.error('读取备用配置文件失败:', error);
+    try {
+      // 从数据库获取所有配置
+      const configs = await this.configRepository.find();
+      
+      // 将配置数组转换为配置对象
+      const configObj: any = {
+        clientGroups: [],
+        competitors: [],
+        tags: [],
+        developGroups: [],
+        phases: [],
+        tagIcons: [],
+        yearColors: [],
+      };
+
+      for (const config of configs) {
+        if (config.configValue) {
+          configObj[config.configKey] = config.configValue;
         }
       }
+
+      // 确保所有必需字段存在
+      return {
+        company: configObj.company || {
+          name: 'Phoenix',
+          author: '',
+          owner: '',
+        },
+        panorama: configObj.panorama || {
+          title: '软件开发评估',
+          subtitle: '没有银弹 - 《人月神话》',
+          width: 1400,
+          contrastThreshold: 0.4,
+        },
+        clientGroups: configObj.clientGroups || [],
+        competitors: configObj.competitors || [],
+        tags: configObj.tags || [],
+        developGroups: configObj.developGroups || [],
+        phases: configObj.phases || [],
+        tagIcons: configObj.tagIcons || [],
+        yearColors: configObj.yearColors || [],
+      };
+    } catch (error) {
+      console.error('从数据库读取配置失败:', error);
+      // 返回默认值
+      return {
+        company: {
+          name: 'Phoenix',
+          author: '',
+          owner: '',
+        },
+        panorama: {
+          title: '软件开发评估',
+          subtitle: '没有银弹 - 《人月神话》',
+          width: 1400,
+          contrastThreshold: 0.4,
+        },
+        clientGroups: [],
+        competitors: [],
+        tags: [],
+        developGroups: [],
+        phases: [],
+        tagIcons: [],
+        yearColors: [],
+      };
     }
-    
-    // 如果配置文件不存在或读取失败，返回默认值
-    return {
-      company: {
-        name: 'Phoenix',
-        author: '',
-        owner: '',
-      },
-      panorama: {
-        title: '软件开发评估',
-        subtitle: '没有银弹 - 《人月神话》',
-        width: 1400,
-        contrastThreshold: 0.4,
-      },
-      clientGroups: [],
-      competitors: [],
-      tags: [],
-      developGroups: [],
-      phases: [],
-      tagIcons: [],
-      yearColors: [],
-    };
   }
 
   /**
-   * 保存配置到文件
+   * 保存配置到数据库（将配置对象拆分成多个配置项）
    */
   async saveConfig(config: any): Promise<void> {
-    const configPath = this.getConfigPath();
-    
-    try {
-      // 确保目录存在
-      const configDir = path.dirname(configPath);
-      if (!fs.existsSync(configDir)) {
-        fs.mkdirSync(configDir, { recursive: true });
+    if (!config) {
+      throw new Error('配置数据不能为空');
+    }
+
+    // 将配置对象拆分成多个配置项
+    const configKeys = [
+      'company',
+      'panorama',
+      'clientGroups',
+      'competitors',
+      'tags',
+      'developGroups',
+      'phases',
+      'tagIcons',
+      'yearColors',
+    ];
+
+    for (const key of configKeys) {
+      if (config[key] !== undefined) {
+        await this.saveConfigItem(key, config[key]);
       }
-      
-      // 格式化JSON（2空格缩进）
-      const configJson = JSON.stringify(config, null, 2);
-      
-      // 写入文件
-      fs.writeFileSync(configPath, configJson, 'utf-8');
-    } catch (error) {
-      console.error('保存配置文件失败:', error);
-      throw new Error('保存配置文件失败');
+    }
+  }
+
+  /**
+   * 保存单个配置项到数据库（插入或更新）
+   */
+  private async saveConfigItem(
+    configKey: string,
+    configValue: Record<string, any>,
+  ): Promise<ConfigEntity> {
+    if (!configKey) {
+      throw new Error('配置键不能为空');
+    }
+
+    // 查找是否已存在
+    const existing = await this.configRepository.findOne({
+      where: { configKey },
+    });
+
+    if (existing) {
+      // 更新现有配置
+      existing.configValue = configValue;
+      return await this.configRepository.save(existing);
+    } else {
+      // 插入新配置
+      const newConfig = this.configRepository.create({
+        configKey,
+        configValue,
+        description: `系统配置项: ${configKey}`,
+      });
+      return await this.configRepository.save(newConfig);
     }
   }
 }
-
