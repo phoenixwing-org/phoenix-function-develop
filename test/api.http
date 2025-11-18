@@ -1,0 +1,250 @@
+### Phoenix Function Develop API 测试
+### 使用 REST Client 插件（VS Code）进行接口测试
+### 点击每个请求上方的 "Send Request" 按钮即可测试
+
+@baseUrl = http://localhost:9201
+@apiBase = {{baseUrl}}/api/data
+@configBase = {{baseUrl}}/api/config
+
+### ============================================
+### 数据库相关接口
+### ============================================
+
+### 1. 检查数据库状态
+GET {{apiBase}}/db-status
+Content-Type: application/json
+
+###
+
+### ============================================
+### 数据查询接口
+### ============================================
+
+### 2. 拉取所有 JSON 数据
+GET {{apiBase}}/json
+Content-Type: application/json
+
+###
+
+### 3. 获取列表数据（分页）
+GET {{apiBase}}/list?page=1&pageSize=20
+Content-Type: application/json
+
+###
+
+### 4. 获取列表数据（筛选 - clientGroup）
+GET {{apiBase}}/list?page=1&pageSize=10&clientGroup=CAD
+Content-Type: application/json
+
+###
+
+### 5. 获取列表数据（筛选 - competitor）
+GET {{apiBase}}/list?page=1&pageSize=10&competitor=AutoCAD
+Content-Type: application/json
+
+###
+
+### 6. 获取列表数据（筛选 - targetYear）
+GET {{apiBase}}/list?page=1&pageSize=10&targetYear=2025
+Content-Type: application/json
+
+###
+
+### 7. 获取列表数据（筛选 - tag）
+GET {{apiBase}}/list?page=1&pageSize=10&tag=核心功能
+Content-Type: application/json
+
+###
+
+### 8. 获取列表数据（筛选 - developGroup）
+GET {{apiBase}}/list?page=1&pageSize=10&developGroup=前端组
+Content-Type: application/json
+
+###
+
+### 9. 获取列表数据（关键词搜索）
+GET {{apiBase}}/list?page=1&pageSize=10&keyword=绘图
+Content-Type: application/json
+
+###
+
+### 10. 获取列表数据（排序 - 按 ID 升序）
+GET {{apiBase}}/list?page=1&pageSize=10&sortBy=id&sortOrder=asc
+Content-Type: application/json
+
+###
+
+### 11. 获取列表数据（排序 - 按功能名称降序）
+GET {{apiBase}}/list?page=1&pageSize=10&sortBy=function&sortOrder=desc
+Content-Type: application/json
+
+###
+
+### 12. 获取列表数据（组合筛选）
+GET {{apiBase}}/list?page=1&pageSize=10&clientGroup=CAD&targetYear=2025&tag=核心功能
+Content-Type: application/json
+
+###
+
+### 13. 获取分组表格数据
+GET {{apiBase}}/table
+Content-Type: application/json
+
+###
+
+### ============================================
+### 文件管理接口
+### ============================================
+
+### 14. 获取已保存的文件列表
+GET {{apiBase}}/files
+Content-Type: application/json
+
+###
+
+### 15. 加载指定的备份文件
+GET {{apiBase}}/load?filename=functions_20250113110323.json
+Content-Type: application/json
+
+###
+
+### ============================================
+### 数据操作接口
+### ============================================
+
+### 16. 保存数据（JSON 格式）
+POST {{apiBase}}/save
+Content-Type: application/json
+
+{
+  "format": "json",
+  "data": [
+    {
+      "id": 1,
+      "function": "测试功能",
+      "competitor": "测试软件",
+      "targetYear": 2025,
+      "clientGroup": "测试分组",
+      "tag": "测试标签",
+      "developGroup": "测试开发组",
+      "personMonths": 2.5,
+      "outsourceCost": 50000,
+      "remark": "这是测试备注",
+      "requirementDetail": "# 测试需求详情\n\n这是 Markdown 格式的测试内容。"
+    }
+  ]
+}
+
+###
+
+### 17. 导入数据到数据库（从默认 functions.json）
+POST {{apiBase}}/import
+Content-Type: application/json
+
+{
+  "filename": null
+}
+
+###
+
+### 18. 导入数据到数据库（从指定文件）
+POST {{apiBase}}/import
+Content-Type: application/json
+
+{
+  "filename": "functions_20251116084615.json"
+}
+
+###
+
+### ============================================
+### 配置相关接口
+### ============================================
+
+### 19. 获取配置信息
+GET {{configBase}}
+Content-Type: application/json
+
+###
+
+### 20. 更新配置信息
+POST {{configBase}}
+Content-Type: application/json
+
+{
+  "data": {
+    "company": {
+      "name": "宇宙",
+      "author": "张三",
+      "owner": "李四"
+    },
+    "panorama": {
+      "title": "宇宙 自研软件",
+      "subtitle": "没有银弹 - 《人月神话》",
+      "width": 1300
+    },
+    "clientGroups": ["CAD", "CAM", "CAE"],
+    "competitors": ["AutoCAD", "SolidWorks", "CATIA"],
+    "tags": ["核心功能", "辅助功能", "扩展功能"],
+    "developGroups": ["前端组", "后端组", "算法组"],
+    "phases": ["规划", "开发", "测试", "上线"],
+    "tagIcons": [
+      {
+        "tag": "核心功能",
+        "icon": "star"
+      }
+    ],
+    "yearColors": [
+      {
+        "year": "before",
+        "label": "2024年及以前",
+        "color": "#909399"
+      },
+      {
+        "year": 2025,
+        "label": "2025年",
+        "color": "#409EFF"
+      },
+      {
+        "year": 2026,
+        "label": "2026年",
+        "color": "#67C23A"
+      }
+    ]
+  }
+}
+
+###
+
+### ============================================
+### 认证相关接口（如果需要）
+### ============================================
+
+### 21. 登录
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "password": "your_password_here"
+}
+
+###
+
+### ============================================
+### 测试说明
+### ============================================
+###
+### 使用说明：
+### 1. 安装 VS Code REST Client 插件
+### 2. 打开此文件
+### 3. 点击每个请求上方的 "Send Request" 按钮
+### 4. 查看右侧的响应结果
+###
+### 变量说明：
+### - @baseUrl: 后端服务地址（默认: http://localhost:9201）
+### - @apiBase: 数据 API 基础路径
+### - @configBase: 配置 API 基础路径
+###
+### 修改服务器地址：
+### 修改文件顶部的 @baseUrl 变量即可
+###

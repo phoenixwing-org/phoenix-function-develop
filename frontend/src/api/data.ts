@@ -17,6 +17,7 @@ export interface FunctionItem {
   attributes?: Record<string, any>; // 扩展属性（JSON对象）
   remark?: string; // 备注（纯文本）
   requirementDetail?: string; // 需求详情（Markdown格式）
+  deletedAt?: string | null; // 删除时间（软删除标记）
 }
 
 export interface ListParams {
@@ -66,7 +67,7 @@ export const dataApi = {
   
   // 获取配置选项
   getConfig: () => 
-    api.get<{ code: number; message: string; data: { company?: { name?: string; author?: string; owner?: string; [key: string]: any }; panorama?: { title?: string; subtitle?: string; width?: number }; clientGroups: string[]; competitors: string[]; tags: string[]; developGroups: string[]; phases: string[]; tagIcons: Array<{ tag: string; icon: string }>; yearColors: Array<{ year: number | 'before' | 'after'; label: string; color: string }> } }>('/api/config'),
+    api.get<{ code: number; message: string; data: { company?: { name?: string; author?: string; owner?: string; [key: string]: any }; panorama?: { title?: string; subtitle?: string; width?: number; contrastThreshold?: number }; clientGroups: string[]; competitors: string[]; tags: string[]; developGroups: string[]; phases: string[]; tagIcons: Array<{ tag: string; icon: string }>; yearColors: Array<{ year: number | 'before' | 'after'; label: string; color: string }> } }>('/api/config'),
   
   // 保存配置
   saveConfig: (config: any) =>
@@ -76,8 +77,36 @@ export const dataApi = {
   getSavedFiles: () =>
     api.get<{ code: number; message: string; data: Array<{ name: string; type: 'json' | 'xlsx'; date: string; size: number }> }>('/api/data/files'),
   
-  // 加载指定的数据文件
+  // 加载指定的数据文件（已废弃，改用 importFromJson）
   loadSavedFile: (filename: string) =>
     api.get<{ code: number; message: string; data: FunctionItem[] }>('/api/data/load', { params: { filename } }),
+  
+  // 从 JSON 文件导入到数据库（更新/插入模式）
+  importFromJson: (filename: string) =>
+    api.post<{ code: number; message: string; data: { total: number; inserted: number; updated: number } }>('/api/data/import', { filename }),
+  
+  // 删除功能（标记删除）
+  deleteFunction: (id: number) =>
+    api.post<{ code: number; message: string; data: null }>('/api/data/delete', { id }),
+  
+  // 批量删除功能（标记删除）
+  batchDeleteFunctions: (ids: number[]) =>
+    api.post<{ code: number; message: string; data: null }>('/api/data/batch-delete', { ids }),
+  
+  // 创建功能数据
+  createFunction: (data: Partial<FunctionItem>) =>
+    api.post<{ code: number; message: string; data: FunctionItem }>('/api/data/create', { data }),
+  
+  // 更新功能数据
+  updateFunction: (id: number, data: Partial<FunctionItem>) =>
+    api.post<{ code: number; message: string; data: FunctionItem }>('/api/data/update', { id, data }),
+  
+  // 获取数据库状态
+  getDbStatus: () =>
+    api.get<{ code: number; message: string; data: { connected: boolean; database: string; host: string; totalRecords: number; tableExists: boolean } }>('/api/data/db-status'),
+  
+  // 初始化数据库
+  initializeDatabase: () =>
+    api.post<{ code: number; message: string; data: { executed?: number; errors?: string[]; tableCreated?: boolean } }>('/api/data/db-init'),
 };
 

@@ -8,67 +8,114 @@
   >
     <template #main>
       <div class="data-management">
-        <el-row :gutter="20">
-          <!-- 左侧：操作按钮 -->
-          <el-col :span="8">
-            <el-card>
-              <template #header>
-                <div class="card-header">
-                  <span>数据操作</span>
-                </div>
-              </template>
-              
-              <div class="data-actions">
-                <el-button type="primary" @click="handleImport" size="large" class="data-action-button">
-                  <el-icon><Upload /></el-icon>
-                  <span>导入Excel</span>
-                </el-button>
-                
-                <el-button type="success" @click="handleSave" size="large" class="data-action-button">
-                  <el-icon><Document /></el-icon>
-                  <span>保存数据</span>
-                </el-button>
-                
-                <el-button type="info" @click="handleLoadFromBackend" size="large" class="data-action-button">
-                  <el-icon><Download /></el-icon>
-                  <span>从后台恢复</span>
-                </el-button>
-                
-                <el-button type="warning" @click="handleExport" size="large" class="data-action-button">
-                  <el-icon><Download /></el-icon>
-                  <span>导出Excel</span>
-                </el-button>
-                
-                <el-button type="danger" @click="handleClear" size="large" class="data-action-button">
-                  <el-icon><Delete /></el-icon>
-                  <span>清空数据</span>
-                </el-button>
-              </div>
-            </el-card>
-          </el-col>
+        <!-- 数据库已连接但表不存在 -->
+        <el-alert
+          v-if="dbStatus.connected && !dbStatus.tableExists"
+          title="数据库已连接，但数据表不存在"
+          type="warning"
+          :closable="false"
+          style="margin-bottom: 20px;"
+        >
+          <template #default>
+            <div style="margin-top: 10px;">
+              <p><strong>状态：</strong>数据库连接正常，但 functions 表尚未创建。</p>
+              <p v-if="dbStatus.database"><strong>数据库：</strong>{{ dbStatus.database }} @ {{ dbStatus.host }}</p>
+              <p v-if="dbStatus.error" style="color: #909399; font-size: 12px; margin-top: 5px;">
+                <strong>详情：</strong>{{ dbStatus.error }}
+              </p>
+              <p style="margin-top: 15px; font-weight: 500;">请点击下方按钮初始化数据库，创建数据表：</p>
+              <el-button 
+                type="primary" 
+                @click="handleInitDatabase" 
+                size="large"
+                style="margin-top: 10px; width: 100%;"
+              >
+                <el-icon><Setting /></el-icon>
+                <span>初始化数据库（创建表）</span>
+              </el-button>
+            </div>
+          </template>
+        </el-alert>
+        
+        <!-- 数据库已连接且表存在 -->
+        <el-alert
+          v-if="dbStatus.connected && dbStatus.tableExists"
+          title="数据库连接正常"
+          type="success"
+          :closable="false"
+          style="margin-bottom: 20px;"
+        >
+          <template #default>
+            <div style="margin-top: 10px;">
+              <p><strong>状态：</strong>数据库连接正常，functions 表已存在。</p>
+              <p v-if="dbStatus.database"><strong>数据库：</strong>{{ dbStatus.database }} @ {{ dbStatus.host }}</p>
+              <p v-if="dbStatus.totalRecords !== undefined"><strong>数据记录数：</strong>{{ dbStatus.totalRecords }} 条</p>
+            </div>
+          </template>
+        </el-alert>
+        
+        <!-- 数据库未连接 -->
+        <el-alert
+          v-if="!dbStatus.connected"
+          title="数据库未连接"
+          type="info"
+          :closable="false"
+          style="margin-bottom: 20px;"
+        >
+          <template #default>
+            <div style="margin-top: 10px;">
+              <p><strong>状态：</strong>无法连接到数据库。</p>
+              <p v-if="dbStatus.error"><strong>错误信息：</strong>{{ dbStatus.error }}</p>
+              <p style="margin-top: 10px;">当前使用 JSON 文件存储模式。如需使用数据库，请：</p>
+              <ul style="margin-top: 5px; padding-left: 20px;">
+                <li>检查数据库服务是否运行</li>
+                <li>检查后端配置文件（.env）中的数据库连接信息</li>
+                <li>确认数据库用户权限是否正确</li>
+              </ul>
+            </div>
+          </template>
+        </el-alert>
+        
+        <el-card>
+          <template #header>
+            <div class="card-header">
+              <span>数据操作</span>
+            </div>
+          </template>
           
-          <!-- 右侧：数据信息 -->
-          <el-col :span="16">
-            <el-card>
-              <template #header>
-                <div class="card-header">
-                  <span>数据信息</span>
-                </div>
-              </template>
-              
-              <div class="data-info">
-                <el-descriptions :column="1" border>
-                  <el-descriptions-item label="总记录数">
-                    {{ functionStore.functionList.length }}
-                  </el-descriptions-item>
-                  <el-descriptions-item label="最后更新时间">
-                    {{ lastUpdateTime }}
-                  </el-descriptions-item>
-                </el-descriptions>
-              </div>
-            </el-card>
-          </el-col>
-        </el-row>
+          <div class="data-actions">
+            <el-button type="primary" @click="handleImport" size="large" class="data-action-button">
+              <el-icon><Upload /></el-icon>
+              <span>导入Excel</span>
+            </el-button>
+            
+            <el-button type="success" @click="handleSave" size="large" class="data-action-button">
+              <el-icon><Document /></el-icon>
+              <span>保存数据</span>
+            </el-button>
+            
+            <el-button 
+              type="info" 
+              @click="handleLoadFromBackend" 
+              size="large" 
+              class="data-action-button"
+              :disabled="!dbStatus.connected"
+            >
+              <el-icon><Download /></el-icon>
+              <span>导入 JSON 到数据库</span>
+            </el-button>
+            
+            <el-button type="warning" @click="handleExport" size="large" class="data-action-button">
+              <el-icon><Download /></el-icon>
+              <span>导出Excel</span>
+            </el-button>
+            
+            <el-button type="danger" @click="handleClear" size="large" class="data-action-button">
+              <el-icon><Delete /></el-icon>
+              <span>清空数据</span>
+            </el-button>
+          </div>
+        </el-card>
       </div>
     </template>
 
@@ -86,22 +133,42 @@
         
         <el-divider />
         
-        <h3>快捷操作</h3>
-        <el-button type="primary" @click="handleImport" style="width: 100%; margin-bottom: 10px;">
-          <el-icon><Upload /></el-icon>
-          导入Excel
-        </el-button>
-        <el-button type="success" @click="handleSave" style="width: 100%; margin-bottom: 10px;">
-          <el-icon><Document /></el-icon>
-          保存数据
-        </el-button>
-        <el-button type="warning" @click="handleExport" :disabled="functionStore.functionList.length === 0" style="width: 100%; margin-bottom: 10px;">
-          <el-icon><Download /></el-icon>
-          导出Excel
-        </el-button>
-        <el-button type="danger" @click="handleClear" style="width: 100%;">
-          <el-icon><Delete /></el-icon>
-          清空数据
+        <h3>数据库状态</h3>
+        <div class="stat-item">
+          <span class="stat-label">连接状态：</span>
+          <el-tag :type="dbStatus.connected ? 'success' : 'danger'" size="small">
+            {{ dbStatus.connected ? '已连接' : '未连接' }}
+          </el-tag>
+        </div>
+        <div class="stat-item" v-if="dbStatus.connected">
+          <span class="stat-label">表状态：</span>
+          <el-tag :type="dbStatus.tableExists ? 'success' : 'warning'" size="small">
+            {{ dbStatus.tableExists ? '表已存在' : '表不存在' }}
+          </el-tag>
+        </div>
+        <div class="stat-item" v-if="dbStatus.connected && dbStatus.database">
+          <span class="stat-label">数据库：</span>
+          <span class="stat-value">{{ dbStatus.database }}</span>
+        </div>
+        <div class="stat-item" v-if="dbStatus.connected && dbStatus.host">
+          <span class="stat-label">主机：</span>
+          <span class="stat-value">{{ dbStatus.host }}</span>
+        </div>
+        <div class="stat-item" v-if="dbStatus.connected && dbStatus.totalRecords !== undefined">
+          <span class="stat-label">数据库记录数：</span>
+          <span class="stat-value">{{ dbStatus.totalRecords }}</span>
+        </div>
+        
+        <el-divider />
+        
+        <el-button 
+          v-if="!dbStatus.tableExists && dbStatus.connected" 
+          type="primary" 
+          @click="handleInitDatabase" 
+          style="width: 100%;"
+        >
+          <el-icon><Setting /></el-icon>
+          <span>初始化数据库</span>
         </el-button>
       </div>
     </template>
@@ -111,14 +178,22 @@
   <input ref="fileInput" type="file" accept=".xlsx,.xls" style="display: none" @change="handleFileChange" />
   
   <!-- 从后台恢复对话框 -->
-  <el-dialog v-model="loadFileDialogVisible" title="从后台恢复数据" width="600px">
-    <el-table :data="savedFiles" style="width: 100%">
+  <el-dialog v-model="loadFileDialogVisible" title="导入 JSON 数据到数据库" width="600px">
+    <el-alert
+      title="提示"
+      type="info"
+      :closable="false"
+      style="margin-bottom: 15px;"
+    >
+      <template #default>
+        <div>选择 JSON 文件导入到数据库，将执行更新/插入操作（upsert），不会删除已有数据。</div>
+      </template>
+    </el-alert>
+    <el-table :data="savedFiles.filter(f => f.type === 'json')" style="width: 100%">
       <el-table-column prop="name" label="文件名" />
       <el-table-column prop="type" label="类型" width="100">
         <template #default="{ row }">
-          <el-tag :type="row.type === 'json' ? 'success' : 'primary'">
-            {{ row.type === 'json' ? 'JSON' : 'Excel' }}
-          </el-tag>
+          <el-tag type="success">JSON</el-tag>
         </template>
       </el-table-column>
       <el-table-column prop="date" label="日期" width="180">
@@ -131,9 +206,9 @@
           {{ formatFileSize(row.size) }}
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="100">
+      <el-table-column label="操作" width="120">
         <template #default="{ row }">
-          <el-button link type="primary" @click="handleSelectFileToLoad(row.name)">加载</el-button>
+          <el-button link type="primary" @click="handleSelectFileToLoad(row.name)">导入</el-button>
         </template>
       </el-table-column>
     </el-table>
@@ -146,7 +221,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Upload, Document, Delete, Download, Refresh } from '@element-plus/icons-vue';
+import { Upload, Document, Delete, Download, Refresh, Setting } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
 import { dataApi } from '../api/data';
@@ -161,6 +236,20 @@ const savedFiles = ref<Array<{ name: string; type: 'json' | 'xlsx'; date: string
 
 // 最后更新时间
 const lastUpdateTime = ref<string>('暂无数据');
+
+// 数据库状态
+const dbStatus = ref<{
+  connected: boolean;
+  database?: string;
+  host?: string;
+  totalRecords?: number;
+  tableExists: boolean;
+  error?: string;
+  message?: string;
+}>({
+  connected: false,
+  tableExists: false,
+});
 
 // 更新最后更新时间
 const updateLastUpdateTime = () => {
@@ -252,35 +341,63 @@ const handleLoadFromBackend = async () => {
 };
 
 const handleSelectFileToLoad = async (filename: string) => {
-  const hasCurrentData = functionStore.functionList.length > 0;
+  // 只允许导入 JSON 文件
+  if (!filename.endsWith('.json')) {
+    ElMessage.warning('只能导入 JSON 格式的文件');
+    return;
+  }
   
   try {
-    if (hasCurrentData) {
-      const message = `⚠️ 警告：当前有 ${functionStore.functionList.length} 条数据，恢复数据后当前数据将被覆盖且无法找回！\n\n请先点击"保存数据"按钮保存当前数据，否则所有未保存的数据将永久丢失。\n\n确定要从 ${filename} 恢复数据吗？`;
-      
-      await ElMessageBox.confirm(message, '恢复数据确认', {
-        type: 'warning',
-        confirmButtonText: '我已保存，继续恢复',
-        cancelButtonText: '取消',
-        distinguishCancelAndClose: true,
-      });
-    }
+    const message = `确定要从后端文件 ${filename} 导入数据到数据库吗？\n\n这将执行更新/插入操作（upsert）：\n- 如果数据已存在（根据 ID），将更新\n- 如果数据不存在，将新增\n- 不会删除已有数据`;
     
-    const res = await dataApi.loadSavedFile(filename);
-    if (res.data.code === 200) {
-      (functionStore as any).setFunctionList(res.data.data);
-      updateLastUpdateTime();
-      ElMessage.success(`数据已从 ${filename} 恢复`);
-      loadFileDialogVisible.value = false;
-    } else {
-      ElMessage.error('恢复数据失败');
+    await ElMessageBox.confirm(message, '导入数据确认', {
+      type: 'info',
+      confirmButtonText: '确定导入',
+      cancelButtonText: '取消',
+      distinguishCancelAndClose: true,
+    });
+    
+    // 显示加载提示
+    const loadingMessage = ElMessage({
+      message: '正在导入数据到数据库...',
+      type: 'info',
+      duration: 0, // 不自动关闭
+    });
+    
+    try {
+      // 调用导入接口，更新到数据库
+      const res = await dataApi.importFromJson(filename);
+      loadingMessage.close();
+      
+      if (res.data.code === 200 && res.data.data) {
+        const result = res.data.data;
+        ElMessage.success(`导入成功：总计 ${result.total} 条，新增 ${result.inserted} 条，更新 ${result.updated} 条`);
+        
+        // 从后端重新加载数据，更新前端缓存
+        try {
+          await (functionStore as any).loadFromBackend();
+          updateLastUpdateTime();
+          ElMessage.success('前端缓存已更新');
+        } catch (loadError) {
+          console.error('从后端加载数据失败:', loadError);
+          ElMessage.warning('数据已导入到数据库，但前端缓存更新失败，请刷新页面');
+        }
+        
+        loadFileDialogVisible.value = false;
+      } else {
+        ElMessage.error(res.data.message || '导入数据失败');
+      }
+    } catch (importError: any) {
+      loadingMessage.close();
+      throw importError;
     }
   } catch (error: any) {
     if (error === 'cancel' || error === 'close') {
       return;
     }
-    ElMessage.error('恢复数据失败');
-    console.error(error);
+    const errorMessage = error.response?.data?.message || error.message || '导入数据失败';
+    ElMessage.error(errorMessage);
+    console.error('导入数据失败:', error);
   }
 };
 
@@ -355,9 +472,98 @@ const handleExport = async () => {
   }
 };
 
+// 加载数据库状态
+const loadDbStatus = async () => {
+  try {
+    const res = await dataApi.getDbStatus();
+    if (res.data.code === 200 && res.data.data) {
+      dbStatus.value = {
+        connected: res.data.data.connected || false,
+        database: res.data.data.database,
+        host: res.data.data.host,
+        totalRecords: res.data.data.totalRecords,
+        tableExists: res.data.data.tableExists || false,
+        error: res.data.data.error,
+        message: res.data.data.message,
+      };
+      console.log('数据库状态:', dbStatus.value);
+    } else {
+      dbStatus.value = {
+        connected: false,
+        tableExists: false,
+        error: res.data.message || '获取数据库状态失败',
+      };
+    }
+  } catch (error: any) {
+    console.error('获取数据库状态失败:', error);
+    dbStatus.value = {
+      connected: false,
+      tableExists: false,
+      error: error.response?.data?.message || error.message || '无法连接到后端服务',
+    };
+  }
+};
+
+// 初始化数据库
+const handleInitDatabase = async () => {
+  try {
+    const message = `确定要初始化数据库吗？\n\n这将执行 init.sql 脚本创建 functions 数据表及其索引、触发器等。\n\n注意：如果表已存在，将不会执行初始化。`;
+    
+    await ElMessageBox.confirm(message, '初始化数据库确认', {
+      type: 'warning',
+      confirmButtonText: '确定初始化',
+      cancelButtonText: '取消',
+      distinguishCancelAndClose: true,
+    });
+    
+    // 显示加载提示
+    const loadingMessage = ElMessage({
+      message: '正在初始化数据库，创建数据表...',
+      type: 'info',
+      duration: 0,
+    });
+    
+    try {
+      const res = await dataApi.initializeDatabase();
+      loadingMessage.close();
+      
+      if (res.data.code === 200) {
+        ElMessage.success(res.data.message || '数据库初始化成功');
+        // 等待一下让数据库操作完成
+        await new Promise(resolve => setTimeout(resolve, 500));
+        // 重新加载数据库状态
+        await loadDbStatus();
+      } else {
+        ElMessage.warning(res.data.message || '数据库初始化失败');
+        if (res.data.data?.errors && res.data.data.errors.length > 0) {
+          console.warn('初始化过程中的错误:', res.data.data.errors);
+          ElMessage.warning(`部分操作失败，请查看控制台了解详情`);
+        }
+        // 即使有错误，也重新加载状态，可能表已经创建了
+        await loadDbStatus();
+      }
+    } catch (initError: any) {
+      loadingMessage.close();
+      const errorMessage = initError.response?.data?.message || initError.message || '初始化数据库失败';
+      ElMessage.error(errorMessage);
+      console.error('初始化数据库失败:', initError);
+      // 即使失败，也重新加载状态
+      await loadDbStatus();
+    }
+  } catch (error: any) {
+    if (error === 'cancel' || error === 'close') {
+      return;
+    }
+    const errorMessage = error.response?.data?.message || error.message || '初始化数据库失败';
+    ElMessage.error(errorMessage);
+    console.error('初始化数据库失败:', error);
+  }
+};
+
 // 暴露刷新方法
 const refresh = () => {
   updateLastUpdateTime();
+  loadDbStatus();
 };
 
 defineExpose({
@@ -366,6 +572,7 @@ defineExpose({
 
 onMounted(() => {
   updateLastUpdateTime();
+  loadDbStatus();
 });
 </script>
 

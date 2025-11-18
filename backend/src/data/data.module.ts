@@ -1,12 +1,19 @@
 import { Module } from '@nestjs/common';
+import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataController } from './data.controller';
 import { DataService } from './data.service';
 import { ConfigController } from './config.controller';
 import { ConfigService } from './config.service';
 import { ExcelModule } from '../excel/excel.module';
+import { FunctionEntity } from '../database/entities/function.entity';
+import { DatabaseModule } from '../database/database.module';
 
 @Module({
-  imports: [ExcelModule],
+  imports: [
+    ExcelModule,
+    DatabaseModule,
+    TypeOrmModule.forFeature([FunctionEntity]),
+  ],
   controllers: [DataController, ConfigController],
   providers: [DataService, ConfigService],
 })

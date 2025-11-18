@@ -55,6 +55,19 @@
                 <el-form-item label="宽度(px)">
                   <el-input-number v-model="localConfig.panorama.width" :min="800" :max="5000" :step="100" />
                 </el-form-item>
+                <el-form-item label="对比度阈值">
+                  <el-input-number 
+                    v-model="localConfig.panorama.contrastThreshold" 
+                    :min="0" 
+                    :max="1" 
+                    :step="0.1" 
+                    :precision="2"
+                    placeholder="默认0.4"
+                  />
+                  <div style="font-size: 12px; color: #909399; margin-top: 5px;">
+                    亮度小于此值使用白色文字，否则使用黑色文字（范围：0-1，默认：0.4）
+                  </div>
+                </el-form-item>
               </el-form>
             </el-card>
           </el-col>
@@ -495,17 +508,22 @@ const handleRefresh = async () => {
 const syncFromBackend = async () => {
   try {
     const res = await dataApi.getConfig();
+    console.log('📥 [ConfigManagement] 从后端获取配置响应:', res.data);
     if (res.data.code === 200) {
       const config = res.data.data;
+      console.log('📋 [ConfigManagement] 后端配置数据:', JSON.stringify(config, null, 2));
+      console.log('🎨 [ConfigManagement] 年份颜色配置:', config.yearColors);
+      console.log('🏷️ [ConfigManagement] 标签图标配置:', config.tagIcons);
       backendConfig.value = JSON.parse(JSON.stringify(config));
       Object.assign(localConfig, config);
       // 同时更新 Pinia store
       const configStore = useConfigStore();
       (configStore as any).setConfig(config);
+      console.log('✅ [ConfigManagement] 配置同步成功');
       ElMessage.success('配置同步成功');
     }
   } catch (error) {
-    console.error('同步配置失败:', error);
+    console.error('❌ [ConfigManagement] 同步配置失败:', error);
     ElMessage.error('同步配置失败');
   }
 };

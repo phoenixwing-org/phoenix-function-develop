@@ -31,6 +31,7 @@ export interface ConfigData {
     title?: string;
     subtitle?: string;
     width?: number;
+    contrastThreshold?: number; // 黑白文字对比度阈值（0-1），默认0.4
   };
   clientGroups: string[];
   competitors: string[];
@@ -45,8 +46,8 @@ export interface ConfigData {
 export const useConfigStore = defineStore('config', {
   state: () => ({
     config: {
-      company: undefined,
-      panorama: undefined,
+      company: undefined as ConfigData['company'],
+      panorama: undefined as ConfigData['panorama'],
       clientGroups: [] as string[],
       competitors: [] as string[],
       tags: [] as string[],
@@ -55,7 +56,7 @@ export const useConfigStore = defineStore('config', {
       tagIcons: [] as TagIcon[],
       yearColors: [] as YearColor[],
       functionListColumns: undefined as ColumnConfig[] | undefined,
-    },
+    } as ConfigData,
     loaded: false,
   }),
   
@@ -97,9 +98,11 @@ export const useConfigStore = defineStore('config', {
       // 如果前端配置不存在，从后端加载
       try {
         const res = await dataApi.getConfig();
+        console.log('📥 [ConfigStore] 从后端获取配置响应:', res.data);
         if (res.data.code === 200 && res.data.data) {
           // 确保所有配置字段存在
           const data = res.data.data as ConfigData;
+          console.log('📋 [ConfigStore] 后端配置原始数据:', JSON.stringify(data, null, 2));
           const newConfig: ConfigData = {
             ...data,
             phases: data.phases || [],
@@ -111,15 +114,18 @@ export const useConfigStore = defineStore('config', {
             tags: data.tags || [],
             developGroups: data.developGroups || [],
           };
+          console.log('✅ [ConfigStore] 处理后配置数据:', JSON.stringify(newConfig, null, 2));
+          console.log('🎨 [ConfigStore] 年份颜色配置:', newConfig.yearColors);
+          console.log('🏷️ [ConfigStore] 标签图标配置:', newConfig.tagIcons);
           this.config = newConfig;
           this.loaded = true;
         } else {
-          console.warn('配置接口返回异常:', res.data);
+          console.warn('⚠️ [ConfigStore] 配置接口返回异常:', res.data);
           // 即使接口异常，也标记为已加载，避免重复请求
           this.loaded = true;
         }
       } catch (error) {
-        console.error('加载配置失败', error);
+        console.error('❌ [ConfigStore] 加载配置失败', error);
         // 即使加载失败，也标记为已加载，避免重复请求
         // getYearColor 会使用默认颜色，所以即使配置为空也能正常工作
         this.loaded = true;
@@ -148,7 +154,8 @@ export const useConfigStore = defineStore('config', {
           phases: [],
           tagIcons: [],
           yearColors: [],
-        };
+          functionListColumns: undefined,
+        } as ConfigData;
       } catch (e) {
         console.warn('清除配置缓存失败:', e);
       }

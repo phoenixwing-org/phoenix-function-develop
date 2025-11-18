@@ -1,84 +1,17 @@
 <template>
-  <PhoenixPage 
-    title="人员需求分析" 
-    :attributes-expanded="attributesExpanded"
-    :attributes-width="320"
-    config-key="function-analysis"
-    @update:attributes-expanded="attributesExpanded = $event"
-  >
+  <PhoenixPage title="人员需求分析" :attributes-expanded="attributesExpanded" :attributes-width="320"
+    config-key="function-analysis" @update:attributes-expanded="attributesExpanded = $event">
     <template #titleActions>
       <el-button type="default" size="small" @click="handleRefresh" title="刷新">
-        <el-icon><Refresh /></el-icon>
+        <el-icon>
+          <Refresh />
+        </el-icon>
         刷新
       </el-button>
     </template>
 
     <template #main>
       <div class="function-analysis">
-        <div class="analysis-content">
-        <!-- 统计摘要 -->
-        <div class="summary-section">
-          <el-row :gutter="20">
-            <el-col :span="6">
-              <el-statistic title="总人月数" :value="totalPersonMonths" :precision="1">
-                <template #suffix>
-                  <span style="font-size: 14px">人月</span>
-                </template>
-              </el-statistic>
-            </el-col>
-            <el-col :span="6">
-              <el-statistic title="有数据的功能数" :value="functionCountWithData">
-                <template #suffix>
-                  <span style="font-size: 14px">个</span>
-                </template>
-              </el-statistic>
-            </el-col>
-            <el-col :span="6">
-              <el-statistic title="覆盖年份数" :value="yearCount">
-                <template #suffix>
-                  <span style="font-size: 14px">年</span>
-                </template>
-              </el-statistic>
-            </el-col>
-            <el-col :span="6">
-              <el-statistic title="平均人月/年" :value="averagePerYear" :precision="1">
-                <template #suffix>
-                  <span style="font-size: 14px">人月</span>
-                </template>
-              </el-statistic>
-            </el-col>
-          </el-row>
-        </div>
-
-        <el-divider />
-
-        <!-- 图表区域 -->
-        <div class="charts-section">
-          <el-row :gutter="20">
-            <!-- 柱状图 -->
-            <el-col :span="12">
-              <el-card>
-                <template #header>
-                  <span>按年份统计（柱状图）</span>
-                </template>
-                <div ref="barChartRef" style="width: 100%; height: 400px;"></div>
-              </el-card>
-            </el-col>
-
-            <!-- 饼图 -->
-            <el-col :span="12">
-              <el-card>
-                <template #header>
-                  <span>按年份分布（饼图）</span>
-                </template>
-                <div ref="pieChartRef" style="width: 100%; height: 400px;"></div>
-              </el-card>
-            </el-col>
-          </el-row>
-        </div>
-
-        <el-divider />
-
         <!-- 按开发类型的人年分析 -->
         <div class="develop-group-analysis-section">
           <el-card>
@@ -141,35 +74,70 @@
 
         <el-divider />
 
-        <!-- 详细数据表格 -->
-        <div class="table-section">
-          <el-card>
-            <template #header>
-              <span>按年份详细统计</span>
-            </template>
-            <el-table :data="yearStatistics" style="width: 100%">
-              <el-table-column prop="year" label="年份" width="120" />
-              <el-table-column prop="personMonths" label="人月数" width="150" align="right">
-                <template #default="{ row }">
-                  <span style="font-weight: bold; color: #409EFF;">{{ row.personMonths.toFixed(1) }}</span>
-                </template>
-              </el-table-column>
-              <el-table-column prop="personYears" label="人年" width="120" align="right">
-                <template #default="{ row }">
-                  <span style="font-weight: bold; color: #67C23A;">{{ (row.personMonths / 12).toFixed(1) }}</span>
-                </template>
-              </el-table-column>
-              <el-table-column prop="functionCount" label="功能数量" width="120" align="right" />
-              <el-table-column prop="percentage" label="占比" width="120" align="right">
-                <template #default="{ row }">
-                  <span style="font-weight: bold; color: #606266;">
-                    {{ formatPercentage(row.percentage) }}%
-                  </span>
-                </template>
-              </el-table-column>
-            </el-table>
-          </el-card>
-        </div>
+        <div class="analysis-content">
+
+          <!-- 图表区域 -->
+          <div class="charts-section">
+            <el-row :gutter="20">
+              <!-- 柱状图 -->
+              <el-col :span="12">
+                <el-card>
+                  <template #header>
+                    <div class="chart-header">
+                      <span>按年份统计（柱状图）</span>
+                      <el-radio-group v-model="barChartUnit" size="small" @change="updateBarChart">
+                        <el-radio-button label="personMonths">人月</el-radio-button>
+                        <el-radio-button label="personYears">人年</el-radio-button>
+                      </el-radio-group>
+                    </div>
+                  </template>
+                  <div ref="barChartRef" style="width: 100%; height: 400px;"></div>
+                </el-card>
+              </el-col>
+
+              <!-- 饼图 -->
+              <el-col :span="12">
+                <el-card>
+                  <template #header>
+                    <span>按年份分布（饼图）</span>
+                  </template>
+                  <div ref="pieChartRef" style="width: 100%; height: 400px;"></div>
+                </el-card>
+              </el-col>
+            </el-row>
+          </div>
+
+          <el-divider />
+
+          <!-- 详细数据表格 -->
+          <div class="table-section">
+            <el-card>
+              <template #header>
+                <span>按年份详细统计</span>
+              </template>
+              <el-table :data="yearStatistics" style="width: 100%">
+                <el-table-column prop="year" label="年份" width="120" />
+                <el-table-column prop="personMonths" label="人月数" width="150" align="right">
+                  <template #default="{ row }">
+                    <span style="font-weight: bold; color: #409EFF;">{{ row.personMonths.toFixed(1) }}</span>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="personYears" label="人年" width="120" align="right">
+                  <template #default="{ row }">
+                    <span style="font-weight: bold; color: #67C23A;">{{ (row.personMonths / 12).toFixed(1) }}</span>
+                  </template>
+                </el-table-column>
+                <el-table-column prop="functionCount" label="功能数量" width="120" align="right" />
+                <el-table-column prop="percentage" label="占比" width="120" align="right">
+                  <template #default="{ row }">
+                    <span style="font-weight: bold; color: #606266;">
+                      {{ formatPercentage(row.percentage) }}%
+                    </span>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </el-card>
+          </div>
         </div>
       </div>
     </template>
@@ -193,9 +161,9 @@
           <span class="stat-label">平均人月/年：</span>
           <span class="stat-value">{{ averagePerYear.toFixed(1) }}</span>
         </div>
-        
+
         <el-divider />
-        
+
         <h3>开发类型分析设置</h3>
         <div class="setting-item">
           <span class="setting-label">选中年份：</span>
@@ -205,14 +173,7 @@
           <span class="setting-label">显示类型：</span>
           <el-tag size="small">{{ getDisplayTypeLabel(chartDisplayType) }}</el-tag>
         </div>
-        
-        <el-divider />
-        
-        <h3>快捷操作</h3>
-        <el-button type="primary" @click="handleRefresh" style="width: 100%;">
-          <el-icon><Refresh /></el-icon>
-          刷新数据
-        </el-button>
+
       </div>
     </template>
   </PhoenixPage>
@@ -222,6 +183,7 @@
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue';
 import { Refresh } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
+import { getYearColor } from '../config/year-color.config';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import * as echarts from 'echarts';
 
@@ -239,6 +201,9 @@ const selectedYear = ref<string>('all');
 
 // 图表显示类型：人年、功能数、或两者
 const chartDisplayType = ref<'personYears' | 'functionCount' | 'both'>('both');
+
+// 柱状图单位切换：人月/人年
+const barChartUnit = ref<'personMonths' | 'personYears'>('personYears');
 
 // 按年份统计人月数
 const yearStatistics = computed(() => {
@@ -260,6 +225,7 @@ const yearStatistics = computed(() => {
     .map(([year, data]) => ({
       year,
       personMonths: data.personMonths,
+      personYears: data.personMonths / 12, // 人年 = 人月/12
       functionCount: data.functionCount,
       percentage: total > 0 ? (data.personMonths / total) * 100 : 0,
     }))
@@ -365,16 +331,13 @@ const initBarChart = () => {
   barChart = echarts.init(barChartRef.value);
 
   const years = yearStatistics.value.map(item => item.year.toString());
-  const personMonths = yearStatistics.value.map(item => item.personMonths);
+  const data = yearStatistics.value.map(item =>
+    barChartUnit.value === 'personMonths' ? item.personMonths : item.personYears
+  );
+  const unitLabel = barChartUnit.value === 'personMonths' ? '人月' : '人年';
+  const unitName = barChartUnit.value === 'personMonths' ? '人月数' : '人年数';
 
   const option = {
-    title: {
-      text: '按年份统计人月数',
-      left: 'center',
-      textStyle: {
-        fontSize: 16,
-      },
-    },
     tooltip: {
       trigger: 'axis',
       formatter: (params: any) => {
@@ -385,7 +348,11 @@ const initBarChart = () => {
         if (!data || data.value == null) {
           return '';
         }
-        return `${data.name}年<br/>人月数: ${data.value.toFixed(1)}`;
+        const yearData = yearStatistics.value.find(item => item.year.toString() === data.name);
+        if (yearData) {
+          return `${data.name}年<br/>${unitLabel}: ${data.value.toFixed(2)}<br/>功能数: ${yearData.functionCount}`;
+        }
+        return `${data.name}年<br/>${unitLabel}: ${data.value.toFixed(2)}`;
       },
     },
     xAxis: {
@@ -398,26 +365,25 @@ const initBarChart = () => {
     },
     yAxis: {
       type: 'value',
-      name: '人月数',
+      name: unitName,
     },
     series: [
       {
-        name: '人月数',
+        name: unitName,
         type: 'bar',
-        data: personMonths,
+        data: data,
         itemStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: '#83bff6' },
-            { offset: 0.5, color: '#188df0' },
-            { offset: 1, color: '#188df0' },
-          ]),
+          color: (params: any) => {
+            const year = parseInt(params.name);
+            return getYearColor(year);
+          },
         },
         label: {
           show: true,
           position: 'top',
           formatter: (params: any) => {
             if (params?.value != null && typeof params.value === 'number') {
-              return params.value.toFixed(1);
+              return params.value.toFixed(2);
             }
             return '';
           },
@@ -428,12 +394,17 @@ const initBarChart = () => {
       left: '10%',
       right: '10%',
       bottom: '15%',
-      top: '15%',
+      top: '10%',
       containLabel: true,
     },
   };
 
   barChart.setOption(option);
+};
+
+// 更新柱状图（切换单位时调用）
+const updateBarChart = () => {
+  initBarChart();
 };
 
 // 初始化饼图
@@ -947,6 +918,11 @@ onUnmounted(() => {
   gap: 10px;
 }
 
+.attributes-panel {
+  width: 100%;
+  min-width: fit-content;
+}
+
 .attributes-panel h3 {
   margin: 0 0 15px 0;
   font-size: 14px;
@@ -1002,5 +978,15 @@ onUnmounted(() => {
 .attributes-panel .el-button span {
   flex: 1;
   text-align: left;
+}
+
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.chart-header span {
+  font-weight: 500;
 }
 </style>

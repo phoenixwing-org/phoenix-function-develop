@@ -1,25 +1,162 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, FindOptionsWhere, Like, In } from 'typeorm';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ExcelService } from '../excel/excel.service';
+import { FunctionEntity } from '../database/entities/function.entity';
 
 @Injectable()
 export class DataService {
+  private useDatabase: boolean = false;
+
   constructor(
     private readonly excelService: ExcelService,
-  ) {}
+    @InjectRepository(FunctionEntity)
+    private readonly functionRepository: Repository<FunctionEntity>,
+  ) {
+    // 检查数据库连接是否可用
+    this.checkDatabaseConnection();
+  }
+
+  /**
+   * 检查数据库连接是否可用
+   */
+  private async checkDatabaseConnection() {
+    try {
+      await this.functionRepository.query('SELECT 1');
+      this.useDatabase = true;
+      console.log('✅ 数据库连接成功，使用数据库存储');
+      return true;
+    } catch (error: any) {
+      this.useDatabase = false;
+      console.warn('⚠️ 数据库连接失败，使用 JSON 文件存储:', error.message);
+      return false;
+    }
+  }
+
+  /**
+   * 清理和转换数值类型
+   */
+  private cleanNumber(value: any, defaultValue: number | null = null): number | null {
+    if (value === null || value === undefined || value === '') {
+      return defaultValue;
+    }
+    const num = parseFloat(value.toString());
+    return isNaN(num) ? defaultValue : num;
+  }
+
+  /**
+   * 清理和转换整数类型
+   */
+  private cleanInteger(value: any, defaultValue: number | null = null): number | null {
+    if (value === null || value === undefined || value === '') {
+      return defaultValue;
+    }
+    const num = parseInt(value.toString(), 10);
+    // 如果解析结果为 0 或 NaN，且 defaultValue 为 null，返回 null
+    if ((num === 0 || isNaN(num)) && defaultValue === null) {
+      return null;
+    }
+    return isNaN(num) ? defaultValue : num;
+  }
+
+  /**
+   * 清理字符串类型（空字符串转为 null）
+   */
+  private cleanString(value: any): string | undefined {
+    if (value === null || value === undefined || value === '') {
+      return undefined;
+    }
+    const str = value.toString().trim();
+    return str === '' ? undefined : str;
+  }
+
+  /**
+   * 清理 attributes 字段（JSONB）
+   */
+  private cleanAttributes(value: any): Record<string, any> | undefined {
+    if (value === null || value === undefined || value === '') {
+      return undefined;
+    }
+    // 如果已经是对象，直接返回
+    if (typeof value === 'object' && !Array.isArray(value)) {
+      return Object.keys(value).length > 0 ? value : undefined;
+    }
+    // 如果是字符串，尝试解析
+    if (typeof value === 'string') {
+      const trimmed = value.trim();
+      if (trimmed === '' || trimmed === '{}') {
+        return undefined;
+      }
+      try {
+        const parsed = JSON.parse(trimmed);
+        return typeof parsed === 'object' && !Array.isArray(parsed) && Object.keys(parsed).length > 0 ? parsed : undefined;
+      } catch (e) {
+        console.warn('解析 attributes JSON 失败:', value, e);
+        return undefined;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * 将前端数据格式转换为 Entity（包含数据清理）
+   */
+  private convertToEntity(item: any): Partial<FunctionEntity> {
+    return {
+      id: this.cleanInteger(item.id), // id 保持 null，数据库会自动生成
+      functionName: item.function || '',
+      competitor: item.competitor || '',
+      competitorMore: this.cleanString(item.competitorMore),
+      targetYear: this.cleanInteger(item.targetYear, new Date().getFullYear()) || new Date().getFullYear(),
+      phase: this.cleanString(item.phase),
+      personMonths: this.cleanNumber(item.personMonths, 0), // 人月数：空值默认为 0
+      outsourceCost: this.cleanNumber(item.outsourceCost, 0), // 外包费用：空值默认为 0
+      clientGroup: item.clientGroup || '',
+      tag: item.tag || '',
+      developGroup: item.developGroup || '',
+      fatherFunctionId: this.cleanInteger(item.fatherFunctionId, 0), // 父功能ID：空值默认为 0（无外键约束，允许任意值）
+      fatherFunctionName: this.cleanString(item.fatherFunction),
+      attributes: this.cleanAttributes(item.attributes),
+      remark: this.cleanString(item.remark) || '',
+      requirementDetail: this.cleanString(item.requirementDetail) || '',
+    };
+  }
+
+  /**
+   * 将 Entity 转换为前端数据格式
+   */
+  private convertToFrontendFormat(entity: FunctionEntity): any {
+    return {
+      id: entity.id,
+      function: entity.functionName,
+      competitor: entity.competitor,
+      competitorMore: entity.competitorMore,
+      targetYear: entity.targetYear,
+      phase: entity.phase,
+      personMonths: entity.personMonths ? parseFloat(entity.personMonths.toString()) : null,
+      outsourceCost: entity.outsourceCost ? parseFloat(entity.outsourceCost.toString()) : null,
+      clientGroup: entity.clientGroup,
+      tag: entity.tag,
+      developGroup: entity.developGroup,
+      fatherFunctionId: entity.fatherFunctionId,
+      fatherFunction: entity.fatherFunctionName,
+      attributes: entity.attributes || {},
+      remark: entity.remark || '',
+      requirementDetail: entity.requirementDetail || '',
+      deletedAt: entity.deletedAt ? entity.deletedAt.toISOString() : null, // 添加 deletedAt 字段
+    };
+  }
 
   private getDataDir(): string {
     if (process.env.NODE_ENV === 'production') {
       return path.join(__dirname, '../../data');
     }
-    // 开发模式：检查当前工作目录
     const cwd = process.cwd();
-    // 如果当前目录已经是 backend 目录，直接使用 data
     if (path.basename(cwd) === 'backend') {
       return path.join(cwd, 'data');
     }
-    // 否则从项目根目录计算
     return path.join(cwd, 'backend/data');
   }
 
@@ -28,9 +165,27 @@ export class DataService {
   }
 
   /**
-   * 读取JSON数据
+   * 读取JSON数据（兼容模式：优先数据库，失败则使用 JSON 文件）
+   * 返回所有数据，包括已删除的（前端会过滤显示）
    */
   async getJsonData(): Promise<any[]> {
+    if (this.useDatabase) {
+      try {
+        // 返回所有数据，包括已删除的
+        const entities = await this.functionRepository.find({
+          order: { id: 'ASC' },
+        });
+        return entities.map(e => ({
+          ...this.convertToFrontendFormat(e),
+          deletedAt: e.deletedAt ? e.deletedAt.toISOString() : null, // 添加 deletedAt 字段
+        }));
+      } catch (error) {
+        console.error('从数据库读取失败，回退到 JSON 文件:', error);
+        this.useDatabase = false;
+      }
+    }
+
+    // 回退到 JSON 文件
     if (!fs.existsSync(this.jsonPath)) {
       return [];
     }
@@ -42,6 +197,16 @@ export class DataService {
    * 获取列表数据（支持分页、排序、筛选）
    */
   async getListData(params: any): Promise<any> {
+    if (this.useDatabase) {
+      try {
+        return await this.getListDataFromDatabase(params);
+      } catch (error) {
+        console.error('从数据库查询失败，回退到 JSON 文件:', error);
+        this.useDatabase = false;
+      }
+    }
+
+    // 回退到 JSON 文件
     let data = await this.getJsonData();
     
     // 筛选
@@ -96,6 +261,84 @@ export class DataService {
   }
 
   /**
+   * 从数据库获取列表数据
+   */
+  private async getListDataFromDatabase(params: any): Promise<any> {
+    const where: FindOptionsWhere<FunctionEntity> = { deletedAt: null };
+    
+    // 构建查询条件
+    if (params.clientGroup) {
+      where.clientGroup = params.clientGroup;
+    }
+    if (params.competitor) {
+      where.competitor = params.competitor;
+    }
+    if (params.targetYear) {
+      where.targetYear = parseInt(params.targetYear);
+    }
+    if (params.tag) {
+      where.tag = params.tag;
+    }
+    if (params.developGroup) {
+      where.developGroup = params.developGroup;
+    }
+    
+    // 分页
+    const page = parseInt(params.page) || 1;
+    const pageSize = parseInt(params.pageSize) || 20;
+    const skip = (page - 1) * pageSize;
+
+    // 构建查询
+    const queryBuilder = this.functionRepository.createQueryBuilder('function')
+      .where('function.deletedAt IS NULL');
+
+    // 添加筛选条件
+    if (params.clientGroup) {
+      queryBuilder.andWhere('function.clientGroup = :clientGroup', { clientGroup: params.clientGroup });
+    }
+    if (params.competitor) {
+      queryBuilder.andWhere('function.competitor = :competitor', { competitor: params.competitor });
+    }
+    if (params.targetYear) {
+      queryBuilder.andWhere('function.targetYear = :targetYear', { targetYear: parseInt(params.targetYear) });
+    }
+    if (params.tag) {
+      queryBuilder.andWhere('function.tag = :tag', { tag: params.tag });
+    }
+    if (params.developGroup) {
+      queryBuilder.andWhere('function.developGroup = :developGroup', { developGroup: params.developGroup });
+    }
+    if (params.keyword) {
+      queryBuilder.andWhere('function.functionName ILIKE :keyword', { keyword: `%${params.keyword}%` });
+    }
+
+    // 排序
+    if (params.sortBy) {
+      const sortOrder = params.sortOrder === 'desc' ? 'DESC' : 'ASC';
+      const sortField = params.sortBy === 'function' ? 'functionName' : params.sortBy;
+      queryBuilder.orderBy(`function.${sortField}`, sortOrder);
+    } else {
+      queryBuilder.orderBy('function.id', 'ASC');
+    }
+
+    // 获取总数和列表
+    const total = await queryBuilder.getCount();
+    const entities = await queryBuilder
+      .skip(skip)
+      .take(pageSize)
+      .getMany();
+
+    const list = entities.map(e => this.convertToFrontendFormat(e));
+
+    return {
+      list,
+      total,
+      page,
+      pageSize,
+    };
+  }
+
+  /**
    * 获取分组表格数据
    */
   async getTableData(): Promise<any> {
@@ -125,12 +368,20 @@ export class DataService {
   }
 
   /**
-   * 保存数据
+   * 保存数据（兼容模式：优先数据库，失败则保存 JSON 文件）
    */
   async saveData(data: any[], format: string): Promise<any> {
+    if (this.useDatabase) {
+      try {
+        return await this.saveDataToDatabase(data);
+      } catch (error) {
+        console.error('保存到数据库失败，回退到 JSON 文件:', error);
+        this.useDatabase = false;
+      }
+    }
+
+    // 回退到 JSON 文件保存
     const dataDir = this.getDataDir();
-    
-    // 确保目录存在
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true });
     }
@@ -148,10 +399,8 @@ export class DataService {
     };
     
     try {
-      // 只保存 JSON，使用压缩格式（不格式化）
       if (format === 'json' || format === 'both' || format === 'excel') {
         const jsonPath = path.join(dataDir, `functions_${dateStr}.json`);
-        // 使用压缩格式，不格式化（null 表示不格式化）
         fs.writeFileSync(jsonPath, JSON.stringify(data), 'utf-8');
         result.jsonFile = `functions_${dateStr}.json`;
       }
@@ -160,6 +409,164 @@ export class DataService {
     }
     
     return result;
+  }
+
+  /**
+   * 保存数据到数据库（批量 upsert，更新/插入模式）
+   */
+  private async saveDataToDatabase(data: any[]): Promise<any> {
+    // 重新检查数据库连接状态
+    await this.checkDatabaseConnection();
+    
+    if (!this.useDatabase) {
+      throw new Error('数据库未连接，无法保存。请检查数据库配置和连接状态。');
+    }
+
+    console.log(`💾 开始保存 ${data.length} 条数据到数据库（更新/插入模式）...`);
+
+    const results = {
+      total: data.length,
+      inserted: 0,
+      updated: 0,
+      errors: [] as string[],
+    };
+
+    // 批量处理（每批 100 条）
+    const batchSize = 100;
+    for (let i = 0; i < data.length; i += batchSize) {
+      const batch = data.slice(i, i + batchSize);
+      
+      for (const item of batch) {
+        try {
+          const entityData = this.convertToEntity(item);
+          
+          if (entityData.id) {
+            // 检查是否存在
+            const existing = await this.functionRepository.findOne({
+              where: { id: entityData.id },
+            });
+
+            if (existing) {
+              // 更新
+              await this.functionRepository.update(entityData.id, {
+                ...entityData,
+                id: undefined, // 更新时不需要 id
+              });
+              results.updated++;
+            } else {
+              // 插入（保留原 id）
+              await this.functionRepository.save(entityData);
+              results.inserted++;
+            }
+          } else {
+            // 没有 id，直接插入
+            const { id, ...insertData } = entityData;
+            await this.functionRepository.save(insertData);
+            results.inserted++;
+          }
+        } catch (error: any) {
+          const errorMsg = `ID ${item.id || 'N/A'}: ${error.message}`;
+          results.errors.push(errorMsg);
+          console.error(`保存失败 ${errorMsg}`, error);
+        }
+      }
+    }
+
+    console.log(`✅ 保存完成: 总计 ${results.total} 条，新增 ${results.inserted} 条，更新 ${results.updated} 条，错误 ${results.errors.length} 条`);
+
+    return {
+      count: results.inserted + results.updated,
+      inserted: results.inserted,
+      updated: results.updated,
+      errors: results.errors,
+    };
+  }
+
+  /**
+   * 从 JSON 文件或数据数组导入数据到数据库（以 id 为基准 upsert，更新/插入模式）
+   * @param filename 可选，JSON 文件名
+   * @param data 可选，直接传入的数据数组
+   */
+  async importFromJson(filename?: string, data?: any[]): Promise<any> {
+    // 重新检查数据库连接状态
+    await this.checkDatabaseConnection();
+    
+    if (!this.useDatabase) {
+      throw new Error('数据库未连接，无法导入。请检查数据库配置和连接状态。');
+    }
+
+    // 获取数据：优先使用直接传入的数据，否则从文件读取
+    let jsonData: any[];
+    if (data && Array.isArray(data)) {
+      jsonData = data;
+    } else if (filename) {
+      jsonData = await this.loadSavedFile(filename);
+    } else {
+      // 使用默认的 functions.json
+      if (!fs.existsSync(this.jsonPath)) {
+        throw new Error(`JSON 文件不存在: ${this.jsonPath}`);
+      }
+      const fileData = fs.readFileSync(this.jsonPath, 'utf-8');
+      jsonData = JSON.parse(fileData);
+    }
+
+    if (!Array.isArray(jsonData)) {
+      throw new Error('JSON 数据格式错误，需要数组格式');
+    }
+
+    console.log(`📥 开始导入 ${jsonData.length} 条数据到数据库（更新/插入模式）...`);
+
+    const results = {
+      total: jsonData.length,
+      inserted: 0,
+      updated: 0,
+      errors: [] as string[],
+    };
+
+    // 批量处理（每批 100 条）
+    const batchSize = 100;
+    for (let i = 0; i < jsonData.length; i += batchSize) {
+      const batch = jsonData.slice(i, i + batchSize);
+      
+      for (const item of batch) {
+        try {
+          const entityData = this.convertToEntity(item);
+          
+          if (entityData.id) {
+            // 检查是否存在
+            const existing = await this.functionRepository.findOne({
+              where: { id: entityData.id },
+            });
+
+            if (existing) {
+              // 更新
+              await this.functionRepository.update(entityData.id, {
+                ...entityData,
+                id: undefined, // 更新时不需要 id
+              });
+              results.updated++;
+            } else {
+              // 插入（保留原 id）
+              await this.functionRepository.save(entityData);
+              results.inserted++;
+            }
+          } else {
+            // 没有 id，直接插入
+            const { id, ...insertData } = entityData;
+            await this.functionRepository.save(insertData);
+            results.inserted++;
+          }
+        } catch (error: any) {
+          const errorMsg = `ID ${item.id || 'N/A'}: ${error.message}`;
+          results.errors.push(errorMsg);
+          console.error(`导入失败 ${errorMsg}`, error);
+        }
+      }
+    }
+
+    console.log(`✅ 导入完成: 总计 ${results.total} 条，新增 ${results.inserted} 条，更新 ${results.updated} 条，错误 ${results.errors.length} 条`);
+
+    return results;
   }
 
   /**
@@ -184,7 +591,6 @@ export class DataService {
         const filePath = path.join(dataDir, file);
         const stats = fs.statSync(filePath);
         const type = file.endsWith('.json') ? 'json' : 'xlsx';
-        // 从文件名提取日期：functions_20251113110323.json -> 20251113110323
         const dateMatch = file.match(/functions_(\d+)\./);
         const date = dateMatch ? dateMatch[1] : '';
         
@@ -197,7 +603,6 @@ export class DataService {
       }
     });
     
-    // 按日期倒序排列（最新的在前）
     return savedFiles.sort((a, b) => b.date.localeCompare(a.date));
   }
 
@@ -227,5 +632,120 @@ export class DataService {
     
     throw new Error('不支持的文件格式');
   }
-}
 
+  /**
+   * 标记删除（软删除）
+   */
+  async deleteFunction(id: number): Promise<void> {
+    await this.checkDatabaseConnection();
+    
+    if (!this.useDatabase) {
+      throw new Error('数据库未连接，无法删除。请检查数据库配置和连接状态。');
+    }
+
+    const result = await this.functionRepository.update(id, {
+      deletedAt: new Date(),
+    });
+
+    if (result.affected === 0) {
+      throw new Error(`未找到 ID 为 ${id} 的记录`);
+    }
+
+    console.log(`✅ 已标记删除 ID ${id} 的记录`);
+  }
+
+  /**
+   * 批量标记删除（软删除）
+   */
+  async deleteFunctions(ids: number[]): Promise<void> {
+    await this.checkDatabaseConnection();
+    
+    if (!this.useDatabase) {
+      throw new Error('数据库未连接，无法删除。请检查数据库配置和连接状态。');
+    }
+
+    if (!ids || ids.length === 0) {
+      throw new Error('请提供要删除的记录 ID 列表');
+    }
+
+    const result = await this.functionRepository.update(
+      { id: In(ids) },
+      { deletedAt: new Date() }
+    );
+
+    console.log(`✅ 已标记删除 ${result.affected} 条记录`);
+  }
+
+  /**
+   * 创建单个功能数据
+   */
+  async createFunction(data: any): Promise<any> {
+    await this.checkDatabaseConnection();
+    
+    if (!this.useDatabase) {
+      throw new Error('数据库未连接，无法创建。请检查数据库配置和连接状态。');
+    }
+
+    // 转换为 Entity 格式（不包含 id，让数据库自动生成）
+    const entityData = this.convertToEntity(data);
+    
+    // 移除 id，让数据库自动生成（新建时不应该有 id）
+    const { id, ...insertData } = entityData;
+    
+    // 确保没有 id 字段
+    delete (insertData as any).id;
+    
+    // 保存新记录
+    const saved = await this.functionRepository.save(insertData);
+
+    console.log(`✅ 已创建新记录，ID: ${saved.id}`);
+    
+    // 返回前端格式的数据（包含 deletedAt 字段）
+    const frontendData = this.convertToFrontendFormat(saved);
+    console.log('创建后返回的前端数据:', frontendData);
+    
+    return frontendData;
+  }
+
+  /**
+   * 更新单个功能数据
+   */
+  async updateFunction(id: number, data: any): Promise<any> {
+    await this.checkDatabaseConnection();
+    
+    if (!this.useDatabase) {
+      throw new Error('数据库未连接，无法更新。请检查数据库配置和连接状态。');
+    }
+
+    // 检查记录是否存在
+    const existing = await this.functionRepository.findOne({
+      where: { id },
+    });
+
+    if (!existing) {
+      throw new Error(`未找到 ID 为 ${id} 的记录`);
+    }
+
+    // 转换为 Entity 格式
+    const entityData = this.convertToEntity(data);
+    
+    // 更新数据（排除 id 字段）
+    const { id: _, ...updateData } = entityData;
+    
+    await this.functionRepository.update(id, updateData);
+    
+    // 重新查询更新后的数据
+    const updated = await this.functionRepository.findOne({
+      where: { id },
+    });
+
+    if (!updated) {
+      throw new Error('更新后无法获取数据');
+    }
+
+    console.log(`✅ 已更新 ID ${id} 的记录`);
+    
+    // 返回前端格式的数据
+    return this.convertToFrontendFormat(updated);
+  }
+}

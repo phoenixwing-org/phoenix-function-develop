@@ -446,9 +446,8 @@ const handleSave = async () => {
   
   try {
     await formRef.value.validate();
+    // 只发送 save 事件，由父组件处理成功消息
     emit('save', formData.value);
-    emit('update:editMode', false);
-    ElMessage.success(props.isNew ? '添加成功' : '更新成功');
   } catch (error) {
     ElMessage.warning('请填写必填项');
   }

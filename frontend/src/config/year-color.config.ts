@@ -5,10 +5,12 @@ import { useConfigStore } from '../stores/configStore';
  */
 export interface PanoramaConfig {
   width: number; // 全景图宽度（像素）
+  contrastThreshold?: number; // 黑白文字对比度阈值（0-1），默认0.4
 }
 
 export const panoramaConfig: PanoramaConfig = {
   width: 1400, // 推荐值，可根据实际数据量调整
+  contrastThreshold: 0.4, // 默认阈值，亮度小于此值使用白色文字
 };
 
 /**

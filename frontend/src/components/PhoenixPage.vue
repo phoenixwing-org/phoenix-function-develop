@@ -228,16 +228,23 @@ onMounted(() => {
   flex-shrink: 0 !important; /* 防止被压缩 */
   flex-grow: 0 !important; /* 防止被拉伸 */
   height: 100%;
+  max-height: 100%;
   --el-aside-width: v-bind('asideWidth');
   width: v-bind('asideWidth') !important; /* 直接设置宽度，确保优先级 */
+  display: flex;
+  flex-direction: column;
 }
 
 .attributes-content {
   padding: 20px;
-  padding-left: 40px; /* 为左侧收缩按钮留出空间 */
-  height: 100%;
-  overflow-y: auto;
-  overflow-x: hidden;
+  padding-left: 20px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto !important;
+  overflow-x: auto !important;
+  width: 100%;
+  box-sizing: border-box;
+  position: relative;
 }
 
 .attributes-content h2 {

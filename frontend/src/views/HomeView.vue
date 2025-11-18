@@ -68,7 +68,7 @@
           
           <div class="statistics">
             <h3>数据统计</h3>
-            <p>总记录数: {{ functionStore.functionList.length }}</p>
+            <p>总记录数: {{ functionStore.activeFunctionList.length }}</p>
           </div>
           
           <el-divider />
@@ -204,6 +204,9 @@ const handleTabChange = (tabName: string) => {
 
 // 刷新当前标签页（重新渲染视图）
 const handleRefresh = async (tabName: string) => {
+  // 先重新从后端加载数据
+  await loadDataFromBackend();
+  
   if (tabName === 'list' && listRef.value) {
     // 触发功能列表重新渲染
     if (listRef.value.refresh) {
@@ -238,21 +241,25 @@ const handleRefresh = async (tabName: string) => {
 };
 
 
-// TODO: 后续功能 - 从后端加载数据
-// 加载数据（从后端）
-// const loadData = async () => {
-//   try {
-//     const res = await dataApi.getJsonData();
-//     if (res.data.code === 200 && res.data.data && res.data.data.length > 0) {
-//       (functionStore as any).setFunctionList(res.data.data);
-//     }
-//   } catch (error) {
-//     console.error('加载数据失败', error);
-//   }
-// };
+// 从后端加载数据并缓存
+const loadDataFromBackend = async () => {
+  try {
+    await (functionStore as any).loadFromBackend();
+    // 不显示成功消息，避免每次刷新都弹窗
+    // ElMessage.success('数据加载成功');
+  } catch (error: any) {
+    console.error('加载数据失败', error);
+    const errorMessage = error.message || error.response?.data?.message || '加载数据失败';
+    ElMessage.error(errorMessage);
+    // 如果后端服务不可用，使用缓存的数据
+    if (functionStore.functionList.length > 0) {
+      console.warn('使用缓存的数据');
+    }
+  }
+};
 
 // 首次加载时拉取配置和数据
-onMounted(() => {
+onMounted(async () => {
   // 整页刷新时，强制更新配置（清除旧缓存）
   // 每次页面加载时都强制更新一次配置，确保配置是最新的
   (configStore as any).forceReloadConfig();
@@ -260,12 +267,8 @@ onMounted(() => {
   // 恢复上次的标签页
   activeTab.value = tabStore.activeTab;
   
-  // TODO: 后续功能 - 从后端加载数据
-  // 如果 store 中没有数据（localStorage 也为空），才从后端加载
-  // 否则使用 localStorage 中缓存的数据
-  // if (functionStore.functionList.length === 0) {
-  //   loadData();
-  // }
+  // 从后端加载数据并缓存（每次刷新主页时都重新加载）
+  await loadDataFromBackend();
 });
 
 

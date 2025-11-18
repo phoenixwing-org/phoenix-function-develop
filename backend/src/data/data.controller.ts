@@ -1,9 +1,13 @@
 import { Controller, Get, Post, Query, Body } from '@nestjs/common';
 import { DataService } from './data.service';
+import { DatabaseService } from '../database/database.service';
 
 @Controller('api/data')
 export class DataController {
-  constructor(private readonly dataService: DataService) {}
+  constructor(
+    private readonly dataService: DataService,
+    private readonly databaseService: DatabaseService,
+  ) {}
 
   @Get('json')
   async getJson() {
@@ -91,6 +95,195 @@ export class DataController {
       return {
         code: 500,
         message: error.message || '加载失败',
+        data: null,
+      };
+    }
+  }
+
+  @Post('import')
+  async importFromJson(@Body() body: { filename?: string; data?: any[] }) {
+    try {
+      const { filename, data } = body;
+      
+      // 如果传入了数据数组，优先使用；否则使用文件名
+      if (data && Array.isArray(data)) {
+        const result = await this.dataService.importFromJson(undefined, data);
+        return {
+          code: 200,
+          message: `导入成功: 总计 ${result.total} 条，新增 ${result.inserted} 条，更新 ${result.updated} 条`,
+          data: result,
+        };
+      } else if (filename) {
+        const result = await this.dataService.importFromJson(filename);
+        return {
+          code: 200,
+          message: `导入成功: 总计 ${result.total} 条，新增 ${result.inserted} 条，更新 ${result.updated} 条`,
+          data: result,
+        };
+      } else {
+        // 默认导入 functions.json
+        const result = await this.dataService.importFromJson();
+        return {
+          code: 200,
+          message: `导入成功: 总计 ${result.total} 条，新增 ${result.inserted} 条，更新 ${result.updated} 条`,
+          data: result,
+        };
+      }
+    } catch (error: any) {
+      return {
+        code: 500,
+        message: error.message || '导入失败',
+        data: null,
+      };
+    }
+  }
+
+  @Get('db-status')
+  async getDbStatus() {
+    try {
+      const stats = await this.databaseService.getStats();
+      return {
+        code: 200,
+        message: 'success',
+        data: stats,
+      };
+    } catch (error: any) {
+      return {
+        code: 500,
+        message: error.message || '获取数据库状态失败',
+        data: {
+          connected: false,
+          tableExists: false,
+          error: error.message,
+        },
+      };
+    }
+  }
+
+  @Post('db-init')
+  async initializeDatabase() {
+    try {
+      const result = await this.databaseService.initializeDatabase();
+      return {
+        code: result.success ? 200 : 400,
+        message: result.message,
+        data: result.details || null,
+      };
+    } catch (error: any) {
+      return {
+        code: 500,
+        message: error.message || '数据库初始化失败',
+        data: null,
+      };
+    }
+  }
+
+  @Post('delete')
+  async deleteFunction(@Body() body: { id: number }) {
+    try {
+      const { id } = body;
+      if (!id) {
+        return {
+          code: 400,
+          message: 'ID 不能为空',
+          data: null,
+        };
+      }
+      await this.dataService.deleteFunction(id);
+      return {
+        code: 200,
+        message: '删除成功',
+        data: null,
+      };
+    } catch (error: any) {
+      return {
+        code: 500,
+        message: error.message || '删除失败',
+        data: null,
+      };
+    }
+  }
+
+  @Post('batch-delete')
+  async batchDeleteFunctions(@Body() body: { ids: number[] }) {
+    try {
+      const { ids } = body;
+      if (!ids || ids.length === 0) {
+        return {
+          code: 400,
+          message: 'ID 列表不能为空',
+          data: null,
+        };
+      }
+      await this.dataService.deleteFunctions(ids);
+      return {
+        code: 200,
+        message: '批量删除成功',
+        data: null,
+      };
+    } catch (error: any) {
+      return {
+        code: 500,
+        message: error.message || '批量删除失败',
+        data: null,
+      };
+    }
+  }
+
+  @Post('create')
+  async createFunction(@Body() body: { data: any }) {
+    try {
+      const { data } = body;
+      if (!data) {
+        return {
+          code: 400,
+          message: '数据不能为空',
+          data: null,
+        };
+      }
+      const created = await this.dataService.createFunction(data);
+      return {
+        code: 200,
+        message: '创建成功',
+        data: created,
+      };
+    } catch (error: any) {
+      return {
+        code: 500,
+        message: error.message || '创建失败',
+        data: null,
+      };
+    }
+  }
+
+  @Post('update')
+  async updateFunction(@Body() body: { id: number; data: any }) {
+    try {
+      const { id, data } = body;
+      if (!id) {
+        return {
+          code: 400,
+          message: 'ID 不能为空',
+          data: null,
+        };
+      }
+      if (!data) {
+        return {
+          code: 400,
+          message: '数据不能为空',
+          data: null,
+        };
+      }
+      const updated = await this.dataService.updateFunction(id, data);
+      return {
+        code: 200,
+        message: '更新成功',
+        data: updated,
+      };
+    } catch (error: any) {
+      return {
+        code: 500,
+        message: error.message || '更新失败',
         data: null,
       };
     }

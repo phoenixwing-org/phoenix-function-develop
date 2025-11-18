@@ -1,257 +1,172 @@
 <template>
-  <PhoenixPage 
-    title="功能列表" 
-    :attributes-expanded="attributesExpanded"
-    :attributes-width="320"
-    config-key="function-list"
-    @update:attributes-expanded="attributesExpanded = $event"
-  >
+  <PhoenixPage title="功能列表" :attributes-expanded="attributesExpanded" :attributes-width="320" config-key="function-list"
+    @update:attributes-expanded="attributesExpanded = $event">
     <template #titleActions>
       <el-button type="default" size="small" @click="handleRefresh" title="刷新">
-        <el-icon><Refresh /></el-icon>
+        <el-icon>
+          <Refresh />
+        </el-icon>
         刷新
       </el-button>
-          <el-button type="primary" @click="handleAdd">
-            <el-icon><Plus /></el-icon>
-            添加
-          </el-button>
-      </template>
-      
+      <el-button type="primary" @click="handleAdd">
+        <el-icon>
+          <Plus />
+        </el-icon>
+        添加
+      </el-button>
+    </template>
+
     <template #main>
       <div class="function-list">
         <!-- 搜索和筛选 -->
         <div class="toolbar">
-          <el-input
-            v-model="searchKeyword"
-            placeholder="搜索功能名称"
-            style="width: 300px; margin-right: 10px;"
-            clearable
-            @input="loadData"
-          />
-          <el-select v-model="filters.clientGroup" placeholder="自定义分组" clearable style="width: 150px; margin-right: 10px;" @change="loadData">
-            <el-option
-              v-for="item in clientGroupOptions"
-              :key="item"
-              :label="item"
-              :value="item"
-            />
+          <el-input v-model="searchKeyword" placeholder="搜索功能名称" style="width: 300px; margin-right: 10px;" clearable
+            @input="loadData" />
+          <el-select v-model="filters.clientGroup" placeholder="自定义分组" clearable
+            style="width: 150px; margin-right: 10px;" @change="loadData">
+            <el-option v-for="item in clientGroupOptions" :key="item" :label="item" :value="item" />
           </el-select>
-          <el-select v-model="filters.competitor" placeholder="对标软件" clearable style="width: 150px; margin-right: 10px;" @change="loadData">
-            <el-option
-              v-for="item in competitorOptions"
-              :key="item"
-              :label="item"
-              :value="item"
-            />
+          <el-select v-model="filters.competitor" placeholder="对标软件" clearable style="width: 150px; margin-right: 10px;"
+            @change="loadData">
+            <el-option v-for="item in competitorOptions" :key="item" :label="item" :value="item" />
           </el-select>
-          <el-button type="danger" :disabled="selectedIds.length === 0" @click="handleBatchDelete">
-            批量删除
-          </el-button>
         </div>
-        
+
         <!-- 表格容器 -->
         <div class="table-container">
-          <el-table
-            :data="tableData"
-            style="width: 100%;"
-            @selection-change="handleSelectionChange"
-            v-loading="loading"
-          >
-        <el-table-column type="selection" width="55" />
-        <el-table-column
-          v-for="(col, colIndex) in columnConfigs.filter(c => c.visible !== false)"
-          :key="col.prop"
-          :prop="col.prop"
-          :width="col.width"
-          :fixed="col.fixed"
-          :align="col.prop === 'outsourceCost' ? 'right' : undefined"
-        >
-          <template #header>
-            <div 
-              class="column-header-draggable"
-              :class="{ 
-                'dragging': isColumnDragging(colIndex),
-                'drag-over': dragOverColumnIndex === colIndex,
-                'fixed-column': col.prop === 'function' 
-              }"
-              :draggable="col.prop !== 'function'"
-              @dragstart="handleColumnDragStart(colIndex, $event)"
-              @dragover="handleColumnDragOver($event, colIndex)"
-              @drop="handleColumnDrop($event, colIndex)"
-              @dragend="handleColumnDragEnd"
-              @dragleave="handleColumnDragLeave"
-            >
-              <el-icon class="drag-handle-icon" v-if="col.prop !== 'function'">
-                <Rank />
-              </el-icon>
-              <span class="column-header-label">{{ col.label }}</span>
-            </div>
-          </template>
-          <template #default="{ row }" v-if="col.prop === 'function'">
-            <el-button link type="primary" @click="handleViewDetail(row)" style="padding: 0;">
-              {{ row.function }}
-            </el-button>
-          </template>
-          <template #default="{ row }" v-else-if="col.prop === 'personMonths'">
-            {{ row.personMonths ?? '-' }}
-          </template>
-          <template #default="{ row }" v-else-if="col.prop === 'outsourceCost'">
-            <span style="text-align: right; display: block;">{{ formatOutsourceCost(row.outsourceCost) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="handleViewDetail(row)">详情</el-button>
-            <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
-            <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
-          </template>
-        </el-table-column>
+          <el-table :data="tableData" style="width: 100%;" @selection-change="handleSelectionChange"
+            v-loading="loading">
+            <el-table-column type="selection" width="55" />
+            <el-table-column v-for="(col, colIndex) in columnConfigs.filter(c => c.visible !== false)" :key="col.prop"
+              :prop="col.prop" :width="col.width" :fixed="col.fixed"
+              :align="col.prop === 'outsourceCost' ? 'right' : undefined">
+              <template #header>
+                <div class="column-header-draggable" :class="{
+                  'dragging': isColumnDragging(colIndex),
+                  'drag-over': dragOverColumnIndex === colIndex,
+                  'fixed-column': col.prop === 'function'
+                }" :draggable="col.prop !== 'function'" @dragstart="handleColumnDragStart(colIndex, $event)"
+                  @dragover="handleColumnDragOver($event, colIndex)" @drop="handleColumnDrop($event, colIndex)"
+                  @dragend="handleColumnDragEnd" @dragleave="handleColumnDragLeave">
+                  <el-icon class="drag-handle-icon" v-if="col.prop !== 'function'">
+                    <Rank />
+                  </el-icon>
+                  <span class="column-header-label">{{ col.label }}</span>
+                </div>
+              </template>
+              <template #default="{ row }" v-if="col.prop === 'function'">
+                <el-button link type="primary" @click="handleViewDetail(row)" style="padding: 0;">
+                  {{ row.function }}
+                </el-button>
+              </template>
+              <template #default="{ row }" v-else-if="col.prop === 'personMonths'">
+                {{ row.personMonths ?? '-' }}
+              </template>
+              <template #default="{ row }" v-else-if="col.prop === 'outsourceCost'">
+                <span style="text-align: right; display: block;">{{ formatOutsourceCost(row.outsourceCost) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="200" fixed="right">
+              <template #default="{ row }">
+                <el-button link type="primary" @click="handleViewDetail(row)">详情</el-button>
+                <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+              </template>
+            </el-table-column>
           </el-table>
         </div>
-        
+
         <!-- 分页栏 -->
         <div class="pagination-container">
-          <el-pagination
-            v-model:current-page="pagination.page"
-            v-model:page-size="pagination.pageSize"
-            :total="pagination.total"
-            :page-sizes="[10, 20, 50, 100]"
-            layout="total, sizes, prev, pager, next, jumper"
-            @size-change="loadData"
-            @current-change="loadData"
-          />
+          <el-pagination v-model:current-page="pagination.page" v-model:page-size="pagination.pageSize"
+            :total="pagination.total" :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next, jumper"
+            @size-change="loadData" @current-change="loadData" />
         </div>
       </div>
     </template>
 
     <template #attributes="{ toggleSection, isSectionExpanded }">
       <div class="attributes-panel">
-        <div class="attributes-content">
-          <!-- 数据统计 -->
-          <div class="attributes-section collapsible-section">
-            <div class="section-header" @click="toggleSection('stats')">
-              <h3>数据统计</h3>
-              <el-icon class="collapse-icon" :class="{ 'expanded': isSectionExpanded('stats', true) }">
-                <ArrowDown />
-              </el-icon>
+        <!-- 数据统计 -->
+        <div class="attributes-section collapsible-section">
+          <div class="section-header" @click="toggleSection('stats')">
+            <h3>数据统计</h3>
+            <el-icon class="collapse-icon" :class="{ 'expanded': isSectionExpanded('stats', true) }">
+              <ArrowDown />
+            </el-icon>
+          </div>
+          <div class="section-content" v-show="isSectionExpanded('stats', true)">
+            <div class="stat-item">
+              <span class="stat-label">总记录数：</span>
+              <span class="stat-value">{{ functionStore.functionList.length }}</span>
             </div>
-            <div class="section-content" v-show="isSectionExpanded('stats', true)">
-              <div class="stat-item">
-                <span class="stat-label">总记录数：</span>
-                <span class="stat-value">{{ functionStore.functionList.length }}</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">当前显示：</span>
-                <span class="stat-value">{{ tableData.length }}</span>
-              </div>
-              <div class="stat-item">
-                <span class="stat-label">已选中：</span>
-                <span class="stat-value">{{ selectedIds.length }}</span>
-              </div>
+            <div class="stat-item">
+              <span class="stat-label">当前显示：</span>
+              <span class="stat-value">{{ tableData.length }}</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">已选中：</span>
+              <span class="stat-value">{{ selectedIds.length }}</span>
             </div>
           </div>
-          
-          <el-divider />
-          
-          <!-- 筛选条件 -->
-          <div class="attributes-section collapsible-section">
-            <div class="section-header" @click="toggleSection('filters')">
-              <h3>筛选条件</h3>
-              <el-icon class="collapse-icon" :class="{ 'expanded': isSectionExpanded('filters', true) }">
-                <ArrowDown />
-              </el-icon>
-            </div>
-            <div class="section-content" v-show="isSectionExpanded('filters', true)">
-            
+        </div>
+
+        <el-divider />
+
+        <!-- 筛选条件 -->
+        <div class="attributes-section collapsible-section">
+          <div class="section-header" @click="toggleSection('filters')">
+            <h3>筛选条件</h3>
+            <el-icon class="collapse-icon" :class="{ 'expanded': isSectionExpanded('filters', true) }">
+              <ArrowDown />
+            </el-icon>
+          </div>
+          <div class="section-content" v-show="isSectionExpanded('filters', true)">
+
             <!-- 有外包筛选 -->
-            <div class="filter-control-group">
+            <div class="filter-control-group filter-control-group-inline">
               <div class="filter-control-label">有外包：</div>
               <el-checkbox-group v-model="filters.hasOutsource" @change="handleFilterChange">
                 <el-checkbox :value="true">有外包费用</el-checkbox>
                 <el-checkbox :value="false">无外包费用</el-checkbox>
               </el-checkbox-group>
             </div>
-            
+
             <!-- 年份筛选 -->
-            <div class="filter-control-group">
+            <div class="filter-control-group filter-control-group-inline">
               <div class="filter-control-label">年份：</div>
-              <el-select 
-                v-model="filters.targetYears" 
-                multiple 
-                placeholder="选择年份" 
-                clearable
-                @change="handleFilterChange"
-                style="width: 100%;"
-              >
-                <el-option
-                  v-for="year in yearOptions"
-                  :key="year"
-                  :label="year"
-                  :value="year"
-                />
+              <el-select v-model="filters.targetYears" multiple placeholder="选择年份" clearable
+                @change="handleFilterChange" class="filter-select">
+                <el-option v-for="year in yearOptions" :key="year" :label="year" :value="year" />
               </el-select>
             </div>
-            
+
             <!-- 类型筛选 -->
-            <div class="filter-control-group">
+            <div class="filter-control-group filter-control-group-inline">
               <div class="filter-control-label">类型：</div>
-              <el-select 
-                v-model="filters.tags" 
-                multiple 
-                placeholder="选择类型" 
-                clearable
-                @change="handleFilterChange"
-                style="width: 100%;"
-              >
-                <el-option
-                  v-for="tag in tagOptions"
-                  :key="tag"
-                  :label="tag"
-                  :value="tag"
-                />
+              <el-select v-model="filters.tags" multiple placeholder="选择类型" clearable @change="handleFilterChange"
+                class="filter-select">
+                <el-option v-for="tag in tagOptions" :key="tag" :label="tag" :value="tag" />
               </el-select>
             </div>
-            
+
             <!-- 阶段筛选 -->
-            <div class="filter-control-group">
+            <div class="filter-control-group filter-control-group-inline">
               <div class="filter-control-label">阶段：</div>
-              <el-select 
-                v-model="filters.phases" 
-                multiple 
-                placeholder="选择阶段" 
-                clearable
-                @change="handleFilterChange"
-                style="width: 100%;"
-              >
-                <el-option
-                  v-for="phase in phaseOptions"
-                  :key="phase"
-                  :label="phase"
-                  :value="phase"
-                />
+              <el-select v-model="filters.phases" multiple placeholder="选择阶段" clearable @change="handleFilterChange"
+                class="filter-select">
+                <el-option v-for="phase in phaseOptions" :key="phase" :label="phase" :value="phase" />
               </el-select>
             </div>
-            
+
             <!-- 开发分组筛选 -->
-            <div class="filter-control-group">
+            <div class="filter-control-group filter-control-group-inline">
               <div class="filter-control-label">开发分组：</div>
-              <el-select 
-                v-model="filters.developGroups" 
-                multiple 
-                placeholder="选择开发分组" 
-                clearable
-                @change="handleFilterChange"
-                style="width: 100%;"
-              >
-                <el-option
-                  v-for="group in developGroupOptions"
-                  :key="group"
-                  :label="group"
-                  :value="group"
-                />
+              <el-select v-model="filters.developGroups" multiple placeholder="选择开发分组" clearable
+                @change="handleFilterChange" class="filter-select">
+                <el-option v-for="group in developGroupOptions" :key="group" :label="group" :value="group" />
               </el-select>
             </div>
-            
+
             <!-- 当前激活的筛选条件显示 -->
             <el-divider style="margin: 15px 0;" />
             <div class="filter-info">
@@ -269,66 +184,38 @@
               </div>
               <div class="filter-item" v-if="filters.hasOutsource.length > 0">
                 <span class="filter-label">有外包：</span>
-                <el-tag 
-                  v-for="(val, idx) in filters.hasOutsource" 
-                  :key="idx"
-                  size="small" 
-                  closable 
+                <el-tag v-for="(val, idx) in filters.hasOutsource" :key="idx" size="small" closable
                   @close="filters.hasOutsource = filters.hasOutsource.filter(v => v !== val)"
-                  style="margin-right: 5px;"
-                >
+                  style="margin-right: 5px;">
                   {{ val ? '有外包费用' : '无外包费用' }}
                 </el-tag>
               </div>
               <div class="filter-item" v-if="filters.targetYears.length > 0">
                 <span class="filter-label">年份：</span>
-                <el-tag 
-                  v-for="year in filters.targetYears" 
-                  :key="year"
-                  size="small" 
-                  closable 
-                  @close="filters.targetYears = filters.targetYears.filter(y => y !== year)"
-                  style="margin-right: 5px;"
-                >
+                <el-tag v-for="year in filters.targetYears" :key="year" size="small" closable
+                  @close="filters.targetYears = filters.targetYears.filter(y => y !== year)" style="margin-right: 5px;">
                   {{ year }}
                 </el-tag>
               </div>
               <div class="filter-item" v-if="filters.tags.length > 0">
                 <span class="filter-label">类型：</span>
-                <el-tag 
-                  v-for="tag in filters.tags" 
-                  :key="tag"
-                  size="small" 
-                  closable 
-                  @close="filters.tags = filters.tags.filter(t => t !== tag)"
-                  style="margin-right: 5px;"
-                >
+                <el-tag v-for="tag in filters.tags" :key="tag" size="small" closable
+                  @close="filters.tags = filters.tags.filter(t => t !== tag)" style="margin-right: 5px;">
                   {{ tag }}
                 </el-tag>
               </div>
               <div class="filter-item" v-if="filters.phases.length > 0">
                 <span class="filter-label">阶段：</span>
-                <el-tag 
-                  v-for="phase in filters.phases" 
-                  :key="phase"
-                  size="small" 
-                  closable 
-                  @close="filters.phases = filters.phases.filter(p => p !== phase)"
-                  style="margin-right: 5px;"
-                >
+                <el-tag v-for="phase in filters.phases" :key="phase" size="small" closable
+                  @close="filters.phases = filters.phases.filter(p => p !== phase)" style="margin-right: 5px;">
                   {{ phase }}
                 </el-tag>
               </div>
               <div class="filter-item" v-if="filters.developGroups.length > 0">
                 <span class="filter-label">开发分组：</span>
-                <el-tag 
-                  v-for="group in filters.developGroups" 
-                  :key="group"
-                  size="small" 
-                  closable 
+                <el-tag v-for="group in filters.developGroups" :key="group" size="small" closable
                   @close="filters.developGroups = filters.developGroups.filter(g => g !== group)"
-                  style="margin-right: 5px;"
-                >
+                  style="margin-right: 5px;">
                   {{ group }}
                 </el-tag>
               </div>
@@ -336,150 +223,101 @@
                 <span style="color: #909399; font-size: 12px;">暂无筛选条件</span>
               </div>
             </div>
-            </div>
           </div>
-          
-          <el-divider />
-          
-          <!-- 列显示配置 -->
-          <div class="attributes-section column-config-section collapsible-section">
-            <div class="section-header" @click="toggleSection('columns')">
-              <h3>列显示配置</h3>
-              <el-icon class="collapse-icon" :class="{ 'expanded': isSectionExpanded('columns', true) }">
-                <ArrowDown />
-              </el-icon>
-            </div>
-            <div class="section-content" v-show="isSectionExpanded('columns', true)">
+        </div>
+
+        <el-divider />
+
+        <!-- 列显示配置 -->
+        <div class="attributes-section column-config-section collapsible-section">
+          <div class="section-header" @click="toggleSection('columns')">
+            <h3>列显示配置</h3>
+            <el-icon class="collapse-icon" :class="{ 'expanded': isSectionExpanded('columns', true) }">
+              <ArrowDown />
+            </el-icon>
+          </div>
+          <div class="section-content" v-show="isSectionExpanded('columns', true)">
             <div class="column-config-list">
-              <div
-                v-for="col in columnConfigs"
-                :key="col.prop"
-                class="column-config-item"
-                :class="{ 'fixed-first': col.prop === 'function' }"
-              >
-                <el-checkbox
-                  v-model="col.visible"
-                  @change="saveColumnConfigs"
-                  :disabled="col.prop === 'function'"
-                >
+              <div v-for="col in columnConfigs" :key="col.prop" class="column-config-item"
+                :class="{ 'fixed-first': col.prop === 'function' }">
+                <el-checkbox v-model="col.visible" @change="saveColumnConfigs" :disabled="col.prop === 'function'">
                   {{ col.label }}
                 </el-checkbox>
                 <span class="fixed-badge" v-if="col.prop === 'function'">固定</span>
                 <span class="hint-text" v-if="col.prop !== 'function'">（可在列标题拖拽排序）</span>
               </div>
             </div>
-            </div>
           </div>
         </div>
       </div>
     </template>
   </PhoenixPage>
-    
-    <!-- 功能详情抽屉 -->
-    <el-drawer
-      v-model="drawerVisible"
-      :size="drawerSize"
-      :with-header="false"
-      :close-on-click-modal="true"
-      :close-on-press-escape="true"
-      direction="rtl"
-      :before-close="handleDrawerBeforeClose"
-    >
-      <FunctionDetailView
-        :function="currentFunction"
-        :edit-mode="drawerEditMode"
-        :is-new="drawerIsNew"
-        @save="handleDetailSave"
-        @cancel="handleDetailCancel"
-        @close="handleDetailClose"
-        @update:edit-mode="drawerEditMode = $event"
-      />
-    </el-drawer>
 
-    <!-- 添加/编辑对话框（保留兼容性） -->
-    <el-dialog
-      v-model="dialogVisible"
-      :title="dialogTitle"
-      width="600px"
-    >
-      <el-form :model="formData" label-width="100px">
-        <el-form-item label="功能名称">
-          <el-input v-model="formData.function" />
-        </el-form-item>
-        <el-form-item label="对标软件">
-          <el-select v-model="formData.competitor" filterable allow-create placeholder="请选择或输入">
-            <el-option
-              v-for="item in configOptions.competitors"
-              :key="item"
-              :label="item"
-              :value="item"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="多个竞争方">
-          <el-input v-model="formData.competitorMore" placeholder="多个竞争方，用逗号分隔" />
-        </el-form-item>
-        <el-form-item label="目标年份">
-          <el-input-number v-model="formData.targetYear" :min="2000" :max="2100" />
-        </el-form-item>
-        <el-form-item label="人月数">
-          <el-input-number v-model="formData.personMonths" :min="0" :precision="1" placeholder="人月数" style="width: 100%;" />
-        </el-form-item>
-        <el-form-item label="外包费用（万元）">
-          <el-input-number v-model="formDataOutsourceCostWan" :min="0" :precision="1" placeholder="外包费用（万元）" style="width: 100%;" />
-        </el-form-item>
-        <el-form-item label="自定义分组">
-          <el-select v-model="formData.clientGroup" filterable allow-create placeholder="请选择或输入">
-            <el-option
-              v-for="item in configOptions.clientGroups"
-              :key="item"
-              :label="item"
-              :value="item"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="标签">
-          <el-select v-model="formData.tag" filterable allow-create placeholder="请选择或输入">
-            <el-option
-              v-for="item in configOptions.tags"
-              :key="item"
-              :label="item"
-              :value="item"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="开发分组">
-          <el-select v-model="formData.developGroup" filterable allow-create placeholder="请选择或输入">
-            <el-option
-              v-for="item in configOptions.developGroups"
-              :key="item"
-              :label="item"
-              :value="item"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="阶段">
-          <el-select v-model="formData.phase" filterable allow-create placeholder="请选择或输入">
-            <el-option
-              v-for="item in configOptions.phases"
-              :key="item"
-              :label="item"
-              :value="item"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="父功能ID">
-          <el-input-number v-model="formData.fatherFunctionId" :min="0" placeholder="父功能ID" />
-        </el-form-item>
-        <el-form-item label="父功能名称">
-          <el-input v-model="formData.fatherFunction" placeholder="父功能名称" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="dialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="handleSubmit">确定</el-button>
-      </template>
-    </el-dialog>
+  <!-- 功能详情抽屉 -->
+  <el-drawer v-model="drawerVisible" :size="drawerSize" :with-header="false" :close-on-click-modal="true"
+    :close-on-press-escape="true" direction="rtl" :before-close="handleDrawerBeforeClose">
+    <FunctionDetailView :function="currentFunction" :edit-mode="drawerEditMode" :is-new="drawerIsNew"
+      @save="handleDetailSave" @cancel="handleDetailCancel" @close="handleDetailClose"
+      @update:edit-mode="drawerEditMode = $event" />
+  </el-drawer>
+
+  <!-- 添加/编辑对话框（保留兼容性） -->
+  <el-dialog v-model="dialogVisible" :title="dialogTitle" width="600px">
+    <el-form :model="formData" label-width="100px">
+      <el-form-item label="功能名称">
+        <el-input v-model="formData.function" />
+      </el-form-item>
+      <el-form-item label="对标软件">
+        <el-select v-model="formData.competitor" filterable allow-create placeholder="请选择或输入">
+          <el-option v-for="item in configOptions.competitors" :key="item" :label="item" :value="item" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="多个竞争方">
+        <el-input v-model="formData.competitorMore" placeholder="多个竞争方，用逗号分隔" />
+      </el-form-item>
+      <el-form-item label="目标年份">
+        <el-input-number v-model="formData.targetYear" :min="2000" :max="2100" />
+      </el-form-item>
+      <el-form-item label="人月数">
+        <el-input-number v-model="formData.personMonths" :min="0" :precision="1" placeholder="人月数"
+          style="width: 100%;" />
+      </el-form-item>
+      <el-form-item label="外包费用（万元）">
+        <el-input-number v-model="formDataOutsourceCostWan" :min="0" :precision="1" placeholder="外包费用（万元）"
+          style="width: 100%;" />
+      </el-form-item>
+      <el-form-item label="自定义分组">
+        <el-select v-model="formData.clientGroup" filterable allow-create placeholder="请选择或输入">
+          <el-option v-for="item in configOptions.clientGroups" :key="item" :label="item" :value="item" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="标签">
+        <el-select v-model="formData.tag" filterable allow-create placeholder="请选择或输入">
+          <el-option v-for="item in configOptions.tags" :key="item" :label="item" :value="item" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="开发分组">
+        <el-select v-model="formData.developGroup" filterable allow-create placeholder="请选择或输入">
+          <el-option v-for="item in configOptions.developGroups" :key="item" :label="item" :value="item" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="阶段">
+        <el-select v-model="formData.phase" filterable allow-create placeholder="请选择或输入">
+          <el-option v-for="item in configOptions.phases" :key="item" :label="item" :value="item" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="父功能ID">
+        <el-input-number v-model="formData.fatherFunctionId" :min="0" placeholder="父功能ID" />
+      </el-form-item>
+      <el-form-item label="父功能名称">
+        <el-input v-model="formData.fatherFunction" placeholder="父功能名称" />
+      </el-form-item>
+    </el-form>
+    <template #footer>
+      <el-button @click="dialogVisible = false">取消</el-button>
+      <el-button type="primary" @click="handleSubmit">确定</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
@@ -490,11 +328,10 @@ import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore, type ColumnConfig } from '../stores/configStore';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import FunctionDetailView from '../components/FunctionDetailView.vue';
+import { dataApi } from '../api/data';
+import type { FunctionItem } from '../api/data';
 
 const attributesExpanded = ref(true);
-// TODO: 后续功能 - 从后端加载数据
-// import { dataApi } from '../api/data';
-import type { FunctionItem } from '../api/data';
 
 const functionStore = useFunctionStore();
 const configStore = useConfigStore();
@@ -503,7 +340,6 @@ const searchKeyword = ref('');
 const selectedIds = ref<number[]>([]);
 const dialogVisible = ref(false);
 const dialogTitle = ref('添加功能');
-const editingId = ref<number | null>(null);
 
 // 抽屉相关状态
 const drawerVisible = ref(false);
@@ -539,7 +375,7 @@ const columnConfigs = ref<ColumnConfig[]>([]);
 const initColumnConfigs = () => {
   const saved = configStore.config?.functionListColumns;
   let configs: ColumnConfig[] = [];
-  
+
   if (saved && saved.length > 0) {
     // 确保功能名称在第一列
     const functionCol = saved.find(col => col && col.prop === 'function');
@@ -548,15 +384,15 @@ const initColumnConfigs = () => {
   } else {
     configs = [...defaultColumns];
   }
-  
+
   // 检查数据中是否有配置中缺失的字段，自动添加
   const existingProps = new Set(configs.map(col => col.prop));
   const allPossibleProps = [
-    'function', 'id', 'competitor', 'competitorMore', 'targetYear', 
-    'personMonths', 'outsourceCost', 'clientGroup', 'tag', 
+    'function', 'id', 'competitor', 'competitorMore', 'targetYear',
+    'personMonths', 'outsourceCost', 'clientGroup', 'tag',
     'developGroup', 'phase', 'fatherFunction', 'fatherFunctionId'
   ];
-  
+
   // 添加缺失的字段（使用默认配置）
   allPossibleProps.forEach(prop => {
     if (!existingProps.has(prop)) {
@@ -576,18 +412,18 @@ const initColumnConfigs = () => {
       }
     }
   });
-  
+
   columnConfigs.value = configs;
 };
 
 // 保存列配置到config
 const saveColumnConfigs = () => {
   if (!configStore.config) return;
-  
+
   const newConfig = { ...configStore.config };
   newConfig.functionListColumns = columnConfigs.value;
   configStore.setConfig(newConfig);
-  
+
   // 同时保存到localStorage的config-management
   try {
     const frontendConfig = localStorage.getItem('config-management');
@@ -626,19 +462,19 @@ const handleColumnDragStart = (visibleIndex: number, event: DragEvent) => {
     event.preventDefault();
     return;
   }
-  
+
   const col = columnConfigs.value[actualIndex];
   if (!col) {
     event.preventDefault();
     return;
   }
-  
+
   // 不允许拖拽功能名称列
   if (col.prop === 'function') {
     event.preventDefault();
     return;
   }
-  
+
   draggedColumnIndex.value = actualIndex;
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = 'move';
@@ -650,21 +486,21 @@ const handleColumnDragStart = (visibleIndex: number, event: DragEvent) => {
 const handleColumnDragOver = (event: DragEvent, visibleIndex: number) => {
   event.preventDefault();
   if (draggedColumnIndex.value === null) return;
-  
+
   const actualIndex = getVisibleColumnIndex(visibleIndex);
   if (actualIndex === null) return;
-  
+
   const targetCol = columnConfigs.value[actualIndex];
   if (!targetCol) return;
-  
+
   // 不允许移动到功能名称列
   if (targetCol.prop === 'function') {
     dragOverColumnIndex.value = null;
     return;
   }
-  
+
   dragOverColumnIndex.value = visibleIndex;
-  
+
   if (event.dataTransfer) {
     event.dataTransfer.dropEffect = 'move';
   }
@@ -674,52 +510,52 @@ const handleColumnDragOver = (event: DragEvent, visibleIndex: number) => {
 const handleColumnDrop = (event: DragEvent, visibleIndex: number) => {
   event.preventDefault();
   event.stopPropagation();
-  
+
   if (draggedColumnIndex.value === null) {
     dragOverColumnIndex.value = null;
     return;
   }
-  
+
   const draggedActualIndex = draggedColumnIndex.value;
   const targetActualIndex = getVisibleColumnIndex(visibleIndex);
-  
+
   if (targetActualIndex === null) {
     draggedColumnIndex.value = null;
     dragOverColumnIndex.value = null;
     return;
   }
-  
+
   // 如果拖拽到同一位置，不处理
   if (draggedActualIndex === targetActualIndex) {
     draggedColumnIndex.value = null;
     dragOverColumnIndex.value = null;
     return;
   }
-  
+
   const dragged = columnConfigs.value[draggedActualIndex];
   const target = columnConfigs.value[targetActualIndex];
-  
+
   if (!dragged || !target) {
     draggedColumnIndex.value = null;
     dragOverColumnIndex.value = null;
     return;
   }
-  
+
   // 不允许移动功能名称列
   if (dragged.prop === 'function' || target.prop === 'function') {
     draggedColumnIndex.value = null;
     dragOverColumnIndex.value = null;
     return;
   }
-  
+
   // 交换位置
   const newConfigs = [...columnConfigs.value];
   newConfigs.splice(draggedActualIndex, 1);
   newConfigs.splice(targetActualIndex, 0, dragged);
   columnConfigs.value = newConfigs;
-  
+
   saveColumnConfigs();
-  
+
   draggedColumnIndex.value = null;
   dragOverColumnIndex.value = null;
 };
@@ -796,14 +632,15 @@ const formDataOutsourceCostWan = computed({
 });
 
 const tableData = computed(() => {
-  let data = functionStore.functionList;
-  
+  // 使用未删除的数据列表（默认显示）
+  let data = functionStore.activeFunctionList;
+
   // 搜索
   if (searchKeyword.value) {
     const keyword = searchKeyword.value.toLowerCase();
     data = data.filter(item => item.function?.toLowerCase().includes(keyword));
   }
-  
+
   // 筛选
   if (filters.value.clientGroup) {
     data = data.filter(item => item.clientGroup === filters.value.clientGroup);
@@ -811,7 +648,7 @@ const tableData = computed(() => {
   if (filters.value.competitor) {
     data = data.filter(item => item.competitor === filters.value.competitor);
   }
-  
+
   // 有外包筛选
   if (filters.value.hasOutsource.length > 0) {
     data = data.filter(item => {
@@ -819,27 +656,27 @@ const tableData = computed(() => {
       return filters.value.hasOutsource.includes(hasOutsource);
     });
   }
-  
+
   // 年份筛选
   if (filters.value.targetYears.length > 0) {
     data = data.filter(item => filters.value.targetYears.includes(item.targetYear));
   }
-  
+
   // 类型筛选
   if (filters.value.tags.length > 0) {
     data = data.filter(item => item.tag && filters.value.tags.includes(item.tag));
   }
-  
+
   // 阶段筛选
   if (filters.value.phases.length > 0) {
     data = data.filter(item => item.phase && filters.value.phases.includes(item.phase));
   }
-  
+
   // 开发分组筛选
   if (filters.value.developGroups.length > 0) {
     data = data.filter(item => item.developGroup && filters.value.developGroups.includes(item.developGroup));
   }
-  
+
   // 分页
   pagination.value.total = data.length;
   const start = (pagination.value.page - 1) * pagination.value.pageSize;
@@ -848,28 +685,28 @@ const tableData = computed(() => {
 });
 
 const clientGroupOptions = computed(() => {
-  return [...new Set(functionStore.functionList.map(item => item.clientGroup).filter(Boolean))];
+  return [...new Set(functionStore.activeFunctionList.map(item => item.clientGroup).filter(Boolean))];
 });
 
 const competitorOptions = computed(() => {
-  return [...new Set(functionStore.functionList.map(item => item.competitor).filter(Boolean))];
+  return [...new Set(functionStore.activeFunctionList.map(item => item.competitor).filter(Boolean))];
 });
 
 // 筛选选项
 const yearOptions = computed(() => {
-  return [...new Set(functionStore.functionList.map(item => item.targetYear).filter(Boolean))].sort((a, b) => a - b);
+  return [...new Set(functionStore.activeFunctionList.map(item => item.targetYear).filter(Boolean))].sort((a, b) => a - b);
 });
 
 const tagOptions = computed(() => {
-  return [...new Set(functionStore.functionList.map(item => item.tag).filter(Boolean))];
+  return [...new Set(functionStore.activeFunctionList.map(item => item.tag).filter(Boolean))];
 });
 
 const phaseOptions = computed(() => {
-  return [...new Set(functionStore.functionList.map(item => item.phase).filter(Boolean))];
+  return [...new Set(functionStore.activeFunctionList.map(item => item.phase).filter(Boolean))];
 });
 
 const developGroupOptions = computed(() => {
-  return [...new Set(functionStore.functionList.map(item => item.developGroup).filter(Boolean))];
+  return [...new Set(functionStore.activeFunctionList.map(item => item.developGroup).filter(Boolean))];
 });
 
 // 判断是否有激活的筛选条件
@@ -891,28 +728,22 @@ const handleFilterChange = () => {
   pagination.value.page = 1;
 };
 
-// TODO: 后续功能 - 从后端加载数据
+// 加载数据（从后端）
 const loadData = async () => {
-  // 数据从store中获取，这里主要是触发计算属性更新
-  // 如果需要从后端重新加载，可以在这里调用API
-  // loading.value = true;
-  // try {
-  //   const res = await dataApi.getJsonData();
-  //   if (res.data.code === 200 && res.data.data && res.data.data.length > 0) {
-  //     (functionStore as any).setFunctionList(res.data.data);
-  //   }
-  // } catch (error) {
-  //   console.error('加载数据失败', error);
-  // } finally {
-  //   loading.value = false;
-  // }
+  loading.value = true;
+  try {
+    await (functionStore as any).loadFromBackend();
+  } catch (error) {
+    console.error('加载数据失败', error);
+  } finally {
+    loading.value = false;
+  }
 };
 
 // 刷新视图（重新渲染）
-const refresh = () => {
-  // 触发计算属性重新计算，强制视图更新
-  // 由于使用了 computed，数据变化应该自动更新，这里主要是确保更新
-  searchKeyword.value = searchKeyword.value; // 触发响应式更新
+const refresh = async () => {
+  // 重新从后端加载数据
+  await loadData();
 };
 
 // 处理刷新按钮点击
@@ -951,16 +782,57 @@ const handleDrawerBeforeClose = (done: () => void) => {
   }
 };
 
-// 详情保存
-const handleDetailSave = (data: Partial<FunctionItem>) => {
-  if (drawerIsNew.value) {
-    (functionStore as any).addFunction(data as FunctionItem);
-    drawerVisible.value = false;
-    drawerIsNew.value = false;
-  } else if (currentFunction.value?.id) {
-    (functionStore as any).updateFunction(currentFunction.value.id, data);
-    currentFunction.value = { ...currentFunction.value, ...data };
-    drawerEditMode.value = false;
+// 详情保存（调用后端API创建或更新）
+const handleDetailSave = async (data: Partial<FunctionItem>) => {
+  try {
+    let res;
+    if (drawerIsNew.value) {
+      // 新建功能
+      res = await dataApi.createFunction(data);
+      if (res.data.code === 200 && res.data.data) {
+        const newItem = res.data.data;
+        console.log('新建功能返回的数据:', newItem);
+        // 添加到前端缓存
+        (functionStore as any).updateFunctionInCache(newItem);
+        // 更新当前功能引用
+        currentFunction.value = newItem;
+        ElMessage.success(`创建成功，ID: ${newItem.id}`);
+        drawerVisible.value = false;
+        drawerEditMode.value = false;
+        drawerIsNew.value = false;
+        // 触发视图刷新
+        refresh();
+      } else {
+        ElMessage.error(res.data.message || '创建失败');
+      }
+    } else {
+      // 更新功能
+      if (!currentFunction.value?.id) {
+        ElMessage.error('无法获取功能ID');
+        return;
+      }
+      res = await dataApi.updateFunction(currentFunction.value.id, data);
+      if (res.data.code === 200 && res.data.data) {
+        const updatedItem = res.data.data;
+        console.log('更新功能返回的数据:', updatedItem);
+        // 更新前端缓存
+        (functionStore as any).updateFunctionInCache(updatedItem);
+        // 更新当前功能引用
+        currentFunction.value = updatedItem;
+        ElMessage.success('更新成功');
+        drawerVisible.value = false;
+        drawerEditMode.value = false;
+        drawerIsNew.value = false;
+        // 触发视图刷新
+        refresh();
+      } else {
+        ElMessage.error(res.data.message || '更新失败');
+      }
+    }
+  } catch (error: any) {
+    const errorMessage = error.response?.data?.message || error.message || (drawerIsNew.value ? '创建失败' : '更新失败');
+    ElMessage.error(errorMessage);
+    console.error(`${drawerIsNew.value ? '创建' : '更新'}功能失败:`, error);
   }
 };
 
@@ -983,25 +855,6 @@ const handleAdd = () => {
   drawerEditMode.value = true;
   drawerIsNew.value = true;
   drawerVisible.value = true;
-  
-  // 保留对话框模式作为备选
-  // dialogTitle.value = '添加功能';
-  // editingId.value = null;
-  // formData.value = {
-  //   function: '',
-  //   competitor: '',
-  //   competitorMore: '',
-  //   targetYear: new Date().getFullYear(),
-  //   clientGroup: '',
-  //   tag: '',
-  //   developGroup: '',
-  //   phase: '',
-  //   fatherFunctionId: undefined,
-  //   fatherFunction: '',
-  //   personMonths: undefined,
-  //   outsourceCost: 0,
-  // };
-  // dialogVisible.value = true;
 };
 
 const handleEdit = (row: FunctionItem) => {
@@ -1010,39 +863,72 @@ const handleEdit = (row: FunctionItem) => {
   drawerEditMode.value = true;
   drawerIsNew.value = false;
   drawerVisible.value = true;
-  
-  // 保留对话框模式作为备选
-  // dialogTitle.value = '编辑功能';
-  // editingId.value = row.id || null;
-  // formData.value = { 
-  //   ...row,
-  //   outsourceCost: row.outsourceCost ?? 0,
-  // };
-  // dialogVisible.value = true;
 };
 
-const handleDelete = async (row: FunctionItem) => {
+// 对话框表单提交（保留兼容性）
+const handleSubmit = async () => {
   try {
-    await ElMessageBox.confirm('确定要删除这条记录吗？', '提示', {
-      type: 'warning',
-    });
-    (functionStore as any).deleteFunction(row.id!);
-    ElMessage.success('删除成功');
-  } catch {
-    // 用户取消
-  }
-};
+    // 验证必填字段
+    if (!formData.value.function) {
+      ElMessage.warning('请输入功能名称');
+      return;
+    }
 
-const handleBatchDelete = async () => {
-  try {
-    await ElMessageBox.confirm(`确定要删除选中的 ${selectedIds.value.length} 条记录吗？`, '提示', {
-      type: 'warning',
-    });
-    (functionStore as any).deleteFunctions(selectedIds.value);
-    selectedIds.value = [];
-    ElMessage.success('删除成功');
-  } catch {
-    // 用户取消
+    let res;
+    const isNew = !formData.value.id;
+
+    if (isNew) {
+      // 新建功能
+      res = await dataApi.createFunction(formData.value);
+      if (res.data.code === 200 && res.data.data) {
+        const newItem = res.data.data;
+        // 添加到前端缓存
+        (functionStore as any).updateFunctionInCache(newItem);
+        ElMessage.success(`创建成功，ID: ${newItem.id}`);
+        dialogVisible.value = false;
+        // 重置表单
+        formData.value = {
+          function: '',
+          competitor: '',
+          competitorMore: '',
+          targetYear: new Date().getFullYear(),
+          clientGroup: '',
+          tag: '',
+          developGroup: '',
+          phase: '',
+          fatherFunctionId: undefined,
+          fatherFunction: '',
+          personMonths: undefined,
+          outsourceCost: 0,
+        };
+        // 触发视图刷新
+        refresh();
+      } else {
+        ElMessage.error(res.data.message || '创建失败');
+      }
+    } else {
+      // 更新功能
+      if (!formData.value.id) {
+        ElMessage.error('无法获取功能ID');
+        return;
+      }
+      res = await dataApi.updateFunction(formData.value.id, formData.value);
+      if (res.data.code === 200 && res.data.data) {
+        const updatedItem = res.data.data;
+        // 更新前端缓存
+        (functionStore as any).updateFunctionInCache(updatedItem);
+        ElMessage.success('更新成功');
+        dialogVisible.value = false;
+        // 触发视图刷新
+        refresh();
+      } else {
+        ElMessage.error(res.data.message || '更新失败');
+      }
+    }
+  } catch (error: any) {
+    const errorMessage = error.response?.data?.message || error.message || '操作失败';
+    ElMessage.error(errorMessage);
+    console.error('提交功能失败:', error);
   }
 };
 
@@ -1050,34 +936,15 @@ const handleSelectionChange = (selection: FunctionItem[]) => {
   selectedIds.value = selection.map(item => item.id!).filter(Boolean);
 };
 
-const handleSubmit = () => {
-  if (!formData.value.function) {
-    ElMessage.warning('请输入功能名称');
-    return;
-  }
-  
-  if (editingId.value) {
-    (functionStore as any).updateFunction(editingId.value, formData.value);
-    ElMessage.success('更新成功');
-  } else {
-    (functionStore as any).addFunction(formData.value as FunctionItem);
-    ElMessage.success('添加成功');
-  }
-  
-  dialogVisible.value = false;
-};
-
-onMounted(() => {
+onMounted(async () => {
   // 配置已从HomeView的onMounted中加载到Pinia，这里直接使用
-  // TODO: 后续功能 - 从后端加载数据
-  // 如果 store 中没有数据，才从后端加载
-  // 否则使用 localStorage 中缓存的数据
-  // if (functionStore.functionList.length === 0) {
-  //   loadData();
-  // }
-  
   // 初始化列配置
   initColumnConfigs();
+
+  // 如果 store 中没有数据，从后端加载
+  if (functionStore.functionList.length === 0) {
+    await loadData();
+  }
 });
 
 // 监听config变化，更新列配置
@@ -1136,16 +1003,8 @@ watch(() => configStore.config?.functionListColumns, () => {
 }
 
 .attributes-panel {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.attributes-content {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  overflow: hidden;
+  width: 100%;
+  min-width: fit-content;
 }
 
 .attributes-section {
@@ -1258,11 +1117,22 @@ watch(() => configStore.config?.functionListColumns, () => {
   margin-bottom: 15px;
 }
 
+.filter-control-group-inline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .filter-control-label {
   font-size: 13px;
   color: #606266;
   margin-bottom: 8px;
   font-weight: 500;
+  flex-shrink: 0;
+}
+
+.filter-control-group-inline .filter-control-label {
+  margin-bottom: 0;
 }
 
 .filter-control-group :deep(.el-checkbox-group) {
@@ -1271,8 +1141,27 @@ watch(() => configStore.config?.functionListColumns, () => {
   gap: 8px;
 }
 
+.filter-control-group-inline :deep(.el-checkbox-group) {
+  flex-direction: row;
+  gap: 12px;
+}
+
 .filter-control-group :deep(.el-checkbox) {
   margin-right: 0;
+}
+
+.filter-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.filter-control-group-inline .filter-select {
+  width: auto;
+}
+
+.filter-control-group-inline :deep(.el-select) {
+  flex: 1;
+  min-width: 0;
 }
 
 .attributes-panel .el-button {
@@ -1393,4 +1282,3 @@ watch(() => configStore.config?.functionListColumns, () => {
   border-radius: 2px;
 }
 </style>
-

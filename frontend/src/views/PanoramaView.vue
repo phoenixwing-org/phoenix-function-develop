@@ -43,7 +43,27 @@
           <!-- 表格容器 -->
           <div class="table-wrapper" v-loading="loading">
             <div v-if="rows.length === 0 || columns.length === 0" class="empty-tip">
-              <el-empty description="暂无数据，请先导入Excel文件" />
+              <el-empty>
+                <template #description>
+                  <div>
+                    <p v-if="functionStore.activeFunctionList.length === 0" style="margin-bottom: 8px;">
+                      <strong>暂无数据</strong>
+                    </p>
+                    <p v-else style="margin-bottom: 8px;">
+                      <strong>筛选后无数据</strong>
+                    </p>
+                    <p v-if="functionStore.activeFunctionList.length === 0" style="color: #909399; font-size: 12px;">
+                      请先导入Excel文件或从数据库加载数据
+                    </p>
+                    <p v-else style="color: #909399; font-size: 12px;">
+                      当前筛选条件下没有匹配的数据，请尝试：
+                      <br />• 调整年份可见性设置
+                      <br />• 取消"只显示有外包的条目"选项
+                      <br />• 更换行/列分类方式
+                    </p>
+                  </div>
+                </template>
+              </el-empty>
             </div>
             <table v-else class="group-table" :style="{ tableLayout: 'fixed' }">
               <colgroup>
@@ -82,13 +102,16 @@
                     @dragover.prevent="handleDragOver(row, col)" @dragleave="handleDragLeave"
                     @drop="handleDrop(row, col)">
                     <div class="cell-content">
-                      <div v-for="(item, index) in getCellData(row, col)" :key="`${row}-${col}-${index}-${item.id ?? item.function ?? 'item'}`" class="function-tag" :style="{
-                        backgroundColor: getYearColor(item.targetYear),
-                        color: '#fff'
-                      }" draggable="true" @dragstart="handleDragStart(item, $event)" @dblclick="handleTagClick(item)">
+                      <div v-for="(item, index) in getCellData(row, col)"
+                        :key="`${row}-${col}-${index}-${item.id ?? item.function ?? 'item'}`" class="function-tag"
+                        :style="{
+                          backgroundColor: getYearColor(item.targetYear),
+                          color: getContrastColor(getYearColor(item.targetYear))
+                        }" draggable="false" @dblclick="handleTagClick(item)">
                         <span v-if="getTagIcon(item.tag)" class="tag-icon">{{ getTagIcon(item.tag) }}</span>
                         <span class="tag-text">{{ item.function }}</span>
-                        <span v-if="!showOnlyOutsource && hasOutsourceCost(item)" class="outsource-icon" title="有外包费用">¥</span>
+                        <span v-if="!showOnlyOutsource && hasOutsourceCost(item)" class="outsource-icon"
+                          title="有外包费用">¥</span>
                         <span v-if="showOnlyOutsource && hasOutsourceCost(item)" class="outsource-cost">
                           ¥{{ formatOutsourceCost(item.outsourceCost) }}万
                         </span>
@@ -111,12 +134,13 @@
             <div class="legend-section">
               <span class="legend-title">年份颜色对应关系：</span>
               <div class="legend-items">
-                <div v-for="(config, index) in yearColorConfig" :key="`year-${config.year}-${index}`" class="legend-item">
+                <div v-for="(config, index) in yearColorConfig" :key="`year-${config.year}-${index}`"
+                  class="legend-item">
                   <el-checkbox v-model="visibleYears[getYearKey(config.year)]" @change="handleYearVisibilityChange"
                     style="margin-right: 8px;" />
                   <el-tag :style="{
                     backgroundColor: config.color,
-                    color: '#fff',
+                    color: getContrastColor(config.color),
                     border: 'none'
                   }">
                     {{ config.label }}
@@ -141,7 +165,8 @@
               <span class="legend-title">其他标识说明：</span>
               <div class="legend-items">
                 <div class="legend-item">
-                  <span class="outsource-icon" style="color: #fff; background-color: #409eff; padding: 2px 4px; border-radius: 2px;">¥</span>
+                  <span class="outsource-icon"
+                    style="color: #fff; background-color: #409eff; padding: 2px 4px; border-radius: 2px;">¥</span>
                   <span>有外包费用</span>
                 </div>
               </div>
@@ -181,18 +206,13 @@
             显示图例
           </el-checkbox>
         </div>
-        <div class="setting-item">
-          <span class="setting-label">全景图宽度：</span>
-          <el-input-number v-model="panoramaWidth" :min="800" :max="5000" :step="100" size="small"
-            style="width: 100%;" />
-        </div>
 
         <el-divider />
 
         <h3>数据统计</h3>
         <div class="stat-item">
           <span class="stat-label">总记录数：</span>
-          <span class="stat-value">{{ functionStore.functionList.length }}</span>
+          <span class="stat-value">{{ functionStore.activeFunctionList.length }}</span>
         </div>
         <div class="stat-item">
           <span class="stat-label">行数：</span>
@@ -206,22 +226,39 @@
     </template>
   </PhoenixPage>
 
-  <!-- 编辑对话框 -->
-  <el-dialog v-model="dialogVisible" :title="dialogTitle" width="600px">
-    <el-form :model="formData" label-width="100px">
-      <el-form-item label="功能名称">
-        <el-input v-model="formData.function" />
+  <!-- 编辑对话框 - 简单便捷界面 -->
+  <el-dialog v-model="dialogVisible" :title="dialogTitle" width="600px" :close-on-click-modal="false">
+    <el-form :model="formData" label-width="100px" label-position="left">
+      <el-form-item label="功能名称" required>
+        <el-input v-model="formData.function" placeholder="请输入功能名称" />
       </el-form-item>
       <el-form-item label="对标软件">
-        <el-select v-model="formData.competitor" filterable allow-create placeholder="请选择或输入">
+        <el-select v-model="formData.competitor" filterable allow-create placeholder="请选择或输入" style="width: 100%;">
           <el-option v-for="item in configOptions.competitors" :key="item" :label="item" :value="item" />
         </el-select>
       </el-form-item>
-      <el-form-item label="多个竞争方">
-        <el-input v-model="formData.competitorMore" placeholder="多个竞争方，用逗号分隔" />
-      </el-form-item>
       <el-form-item label="目标年份">
-        <el-input-number v-model="formData.targetYear" :min="2000" :max="2100" />
+        <el-input-number v-model="formData.targetYear" :min="2000" :max="2100" style="width: 100%;" />
+      </el-form-item>
+      <el-form-item label="自定义分组">
+        <el-select v-model="formData.clientGroup" filterable allow-create placeholder="请选择或输入" style="width: 100%;">
+          <el-option v-for="item in configOptions.clientGroups" :key="item" :label="item" :value="item" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="标签">
+        <el-select v-model="formData.tag" filterable allow-create placeholder="请选择或输入" style="width: 100%;">
+          <el-option v-for="item in configOptions.tags" :key="item" :label="item" :value="item" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="开发分组">
+        <el-select v-model="formData.developGroup" filterable allow-create placeholder="请选择或输入" style="width: 100%;">
+          <el-option v-for="item in configOptions.developGroups" :key="item" :label="item" :value="item" />
+        </el-select>
+      </el-form-item>
+      <el-form-item label="阶段">
+        <el-select v-model="formData.phase" filterable allow-create placeholder="请选择或输入" style="width: 100%;">
+          <el-option v-for="item in configOptions.phases" :key="item" :label="item" :value="item" />
+        </el-select>
       </el-form-item>
       <el-form-item label="人月数">
         <el-input-number v-model="formData.personMonths" :min="0" :precision="1" placeholder="人月数"
@@ -230,32 +267,6 @@
       <el-form-item label="外包费用（万元）">
         <el-input-number v-model="formDataOutsourceCostWan" :min="0" :precision="1" placeholder="外包费用（万元）"
           style="width: 100%;" />
-      </el-form-item>
-      <el-form-item label="自定义分组">
-        <el-select v-model="formData.clientGroup" filterable allow-create placeholder="请选择或输入">
-          <el-option v-for="item in configOptions.clientGroups" :key="item" :label="item" :value="item" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="标签">
-        <el-select v-model="formData.tag" filterable allow-create placeholder="请选择或输入">
-          <el-option v-for="item in configOptions.tags" :key="item" :label="item" :value="item" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="开发分组">
-        <el-select v-model="formData.developGroup" filterable allow-create placeholder="请选择或输入">
-          <el-option v-for="item in configOptions.developGroups" :key="item" :label="item" :value="item" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="阶段">
-        <el-select v-model="formData.phase" filterable allow-create placeholder="请选择或输入">
-          <el-option v-for="item in configOptions.phases" :key="item" :label="item" :value="item" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="父功能ID">
-        <el-input-number v-model="formData.fatherFunctionId" :min="0" placeholder="父功能ID" />
-      </el-form-item>
-      <el-form-item label="父功能名称">
-        <el-input v-model="formData.fatherFunction" placeholder="父功能名称" />
       </el-form-item>
     </el-form>
     <template #footer>
@@ -274,9 +285,9 @@ import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore, type ConfigData } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { getYearColor, panoramaConfig } from '../config/year-color.config';
+import { getContrastColor } from '../utils/color';
 import PhoenixPage from '../components/PhoenixPage.vue';
-// TODO: 后续功能 - 从后端刷新数据
-// import { dataApi } from '../api/data';
+import { dataApi } from '../api/data';
 import type { FunctionItem } from '../api/data';
 
 const functionStore = useFunctionStore();
@@ -394,6 +405,7 @@ const formData = ref<Partial<FunctionItem>>({
   fatherFunctionId: undefined,
   fatherFunction: '',
   personMonths: undefined,
+  outsourceCost: 0,
 });
 
 // 从Pinia store获取配置选项
@@ -459,31 +471,31 @@ const getGroupValues = (groupBy: GroupByType): (string | number)[] => {
   };
 
   if (groupBy === 'targetYear') {
-    const years = [...new Set(functionStore.functionList
+    const years = [...new Set(functionStore.activeFunctionList
       .filter(item => item.targetYear && baseFilter(item))
       .map(item => item.targetYear)
       .filter(Boolean))];
     return years.sort((a, b) => (a || 0) - (b || 0));
   } else if (groupBy === 'clientGroup') {
-    const groups = [...new Set(functionStore.functionList
+    const groups = [...new Set(functionStore.activeFunctionList
       .filter(baseFilter)
       .map(item => item.clientGroup)
       .filter(Boolean))];
     return groups.sort();
   } else if (groupBy === 'competitor') {
-    const competitors = [...new Set(functionStore.functionList
+    const competitors = [...new Set(functionStore.activeFunctionList
       .filter(baseFilter)
       .map(item => item.competitor)
       .filter(Boolean))];
     return competitors.sort();
   } else if (groupBy === 'tag') {
-    const tags = [...new Set(functionStore.functionList
+    const tags = [...new Set(functionStore.activeFunctionList
       .filter(baseFilter)
       .map(item => item.tag)
       .filter(Boolean))];
     return tags.sort();
   } else if (groupBy === 'developGroup') {
-    const groups = [...new Set(functionStore.functionList
+    const groups = [...new Set(functionStore.activeFunctionList
       .filter(baseFilter)
       .map(item => item.developGroup)
       .filter(Boolean))];
@@ -502,7 +514,7 @@ const cellDataMap = computed(() => {
   showOnlyOutsource.value; // 依赖只显示有外包的选项来触发重新计算
 
   const map = new Map<string, FunctionItem[]>();
-  functionStore.functionList.forEach(item => {
+  functionStore.activeFunctionList.forEach(item => {
     // 过滤掉未勾选年份的数据
     if (item.targetYear && !isYearVisible(item.targetYear)) {
       return;
@@ -772,15 +784,6 @@ defineExpose({
   refresh: handleRefresh,
 });
 
-// 拖拽开始
-const handleDragStart = (item: FunctionItem, event: DragEvent) => {
-  draggedItem.value = item;
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', String(item.id));
-  }
-};
-
 // 拖拽悬停
 const handleDragOver = (row: string | number, col: string | number) => {
   dragOverCell.value = `${row}-${col}`;
@@ -842,45 +845,57 @@ const handleDrop = (targetRow: string | number, targetCol: string | number) => {
     updateData.developGroup = String(targetColValue);
   }
 
-  // 更新数据
-  (functionStore as any).updateFunction(item.id!, updateData);
-
-  ElMessage.success(`已将"${item.function}"移动到 ${targetRowValue} / ${targetColValue}`);
-
-  // 刷新视图
-  handleRefresh();
+  // 数据只能通过后端管理，前端不支持拖拽编辑
+  ElMessage.warning('数据只能通过后端管理，前端不支持拖拽编辑');
 
   draggedItem.value = null;
 };
 
-// 标签点击事件（双击）
+// 标签点击事件（双击）- 打开编辑对话框
 const handleTagClick = (item: FunctionItem) => {
   dialogTitle.value = '编辑功能';
   editingId.value = item.id || null;
-  formData.value = { ...item };
+  formData.value = {
+    ...item,
+    outsourceCost: item.outsourceCost ?? 0,
+  };
   dialogVisible.value = true;
 };
 
-// 提交编辑
-const handleSubmit = () => {
+// 提交编辑 - 调用后端API更新
+const handleSubmit = async () => {
   if (!formData.value.function) {
     ElMessage.warning('功能名称不能为空');
     return;
   }
 
-  if (editingId.value) {
-    (functionStore as any).updateFunction(editingId.value, formData.value);
-    ElMessage.success('更新成功');
-    // 刷新视图
-    handleRefresh();
+  if (!editingId.value) {
+    ElMessage.error('无法获取功能ID');
+    return;
   }
 
-  dialogVisible.value = false;
+  try {
+    const res = await dataApi.updateFunction(editingId.value, formData.value);
+    if (res.data.code === 200 && res.data.data) {
+      // 更新前端缓存
+      (functionStore as any).updateFunctionInCache(res.data.data);
+      ElMessage.success('更新成功');
+      dialogVisible.value = false;
+      // 刷新视图
+      handleRefresh();
+    } else {
+      ElMessage.error(res.data.message || '更新失败');
+    }
+  } catch (error: any) {
+    const errorMessage = error.response?.data?.message || error.message || '更新失败';
+    ElMessage.error(errorMessage);
+    console.error('更新功能失败:', error);
+  }
 };
 
 // 监听 store 数据变化，自动刷新视图
 watch(
-  () => functionStore.functionList,
+  () => functionStore.activeFunctionList,
   () => {
     refreshKey.value++; // 数据变化时触发重新渲染
   },
@@ -889,7 +904,7 @@ watch(
 
 // 监听数据长度变化（新增/删除时）
 watch(
-  () => functionStore.functionList.length,
+  () => functionStore.activeFunctionList.length,
   () => {
     refreshKey.value++; // 数据长度变化时触发重新渲染
   }

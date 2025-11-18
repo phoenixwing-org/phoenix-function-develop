@@ -32,6 +32,7 @@ export class ConfigService {
       title?: string;
       subtitle?: string;
       width?: number;
+      contrastThreshold?: number; // 黑白文字对比度阈值（0-1），默认0.4
     };
     clientGroups: string[];
     competitors: string[];
@@ -77,6 +78,7 @@ export class ConfigService {
         title: '软件开发评估',
         subtitle: '没有银弹 - 《人月神话》',
         width: 1400,
+        contrastThreshold: 0.4,
       },
       clientGroups: [],
       competitors: [],

@@ -60,48 +60,50 @@ export interface FunctionItem {
 
 ### 3.2 表结构设计
 
-#### 3.2.1 functions 表
+#### 3.2.1 functions 表（使用小驼峰命名）
 ```sql
 CREATE TABLE functions (
   id SERIAL PRIMARY KEY,                    -- 主键，自增
-  function_name VARCHAR(500) NOT NULL,      -- 功能名称（避免使用 function 关键字）
+  "functionName" VARCHAR(500) NOT NULL,     -- 功能名称（避免使用 function 关键字）
   competitor VARCHAR(200) NOT NULL,         -- 单个竞争方
-  competitor_more TEXT,                      -- 多个竞争方（逗号分隔）
-  target_year INTEGER NOT NULL,             -- 目标年份
+  "competitorMore" TEXT,                     -- 多个竞争方（逗号分隔）
+  "targetYear" INTEGER NOT NULL,            -- 目标年份
   phase VARCHAR(100),                       -- 阶段
-  person_months NUMERIC(10, 2),             -- 人月数（支持小数）
-  outsource_cost NUMERIC(15, 2),             -- 外包费用（单位：元，支持大金额）
-  client_group VARCHAR(200) NOT NULL,        -- 自定义分组
+  "personMonths" NUMERIC(10, 2),           -- 人月数（支持小数）
+  "outsourceCost" NUMERIC(15, 2),          -- 外包费用（单位：元，支持大金额）
+  "clientGroup" VARCHAR(200) NOT NULL,      -- 自定义分组
   tag VARCHAR(200) NOT NULL,                -- 标签
-  develop_group VARCHAR(200) NOT NULL,       -- 开发分组
-  father_function_id INTEGER,                -- 父功能ID（外键，自引用）
-  father_function VARCHAR(500),              -- 父功能名称（冗余字段，便于查询）
-  attributes JSONB,                          -- 扩展属性（JSON格式，灵活存储）
-  remark TEXT,                               -- 备注
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,  -- 创建时间
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,  -- 更新时间
-  deleted_at TIMESTAMP,                      -- 软删除时间（可选）
+  "developGroup" VARCHAR(200) NOT NULL,     -- 开发分组
+  "fatherFunctionId" INTEGER,               -- 父功能ID（无外键约束，允许非严格数据）
+  "fatherFunctionName" VARCHAR(500),        -- 父功能名称（冗余字段，便于查询）
+  attributes JSONB,                         -- 扩展属性（JSON格式，灵活存储）
+  remark TEXT,                              -- 备注
+  "requirementDetail" TEXT,                 -- 需求详情（Markdown格式）
+  "createdAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,  -- 创建时间
+  "updatedAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,  -- 更新时间
+  "deletedAt" TIMESTAMP                     -- 软删除时间（可选）
   
-  -- 索引
-  CONSTRAINT fk_father_function FOREIGN KEY (father_function_id) 
-    REFERENCES functions(id) ON DELETE SET NULL
+  -- 注意：不创建外键约束，允许非严格数据
+  -- 如果需要外键约束，可以取消下面的注释：
+  -- CONSTRAINT fk_father_function FOREIGN KEY ("fatherFunctionId") 
+  --   REFERENCES functions(id) ON DELETE SET NULL
 );
 
--- 创建索引
+-- 创建索引（使用小驼峰字段名）
 CREATE INDEX idx_functions_competitor ON functions(competitor);
-CREATE INDEX idx_functions_target_year ON functions(target_year);
-CREATE INDEX idx_functions_client_group ON functions(client_group);
+CREATE INDEX idx_functions_targetYear ON functions("targetYear");
+CREATE INDEX idx_functions_clientGroup ON functions("clientGroup");
 CREATE INDEX idx_functions_tag ON functions(tag);
-CREATE INDEX idx_functions_develop_group ON functions(develop_group);
-CREATE INDEX idx_functions_father_function_id ON functions(father_function_id);
-CREATE INDEX idx_functions_created_at ON functions(created_at);
+CREATE INDEX idx_functions_developGroup ON functions("developGroup");
+CREATE INDEX idx_functions_fatherFunctionId ON functions("fatherFunctionId");
+CREATE INDEX idx_functions_createdAt ON functions("createdAt");
 CREATE INDEX idx_functions_attributes ON functions USING GIN(attributes);  -- JSONB GIN索引
 
--- 更新时间自动更新触发器
+-- 更新时间自动更新触发器（使用小驼峰字段名）
 CREATE OR REPLACE FUNCTION update_updated_at_column()
 RETURNS TRIGGER AS $$
 BEGIN
-  NEW.updated_at = CURRENT_TIMESTAMP;
+  NEW."updatedAt" = CURRENT_TIMESTAMP;
   RETURN NEW;
 END;
 $$ language 'plpgsql';
@@ -112,28 +114,31 @@ CREATE TRIGGER update_functions_updated_at
   EXECUTE FUNCTION update_updated_at_column();
 ```
 
-#### 3.2.2 字段说明
+#### 3.2.2 字段说明（使用小驼峰命名）
 
-| 字段名 | 类型 | 说明 | 必填 |
-|--------|------|------|------|
-| id | SERIAL | 主键，自增 | ✅ |
-| function_name | VARCHAR(500) | 功能名称 | ✅ |
-| competitor | VARCHAR(200) | 单个竞争方 | ✅ |
-| competitor_more | TEXT | 多个竞争方（逗号分隔） | ❌ |
-| target_year | INTEGER | 目标年份 | ✅ |
-| phase | VARCHAR(100) | 阶段 | ❌ |
-| person_months | NUMERIC(10, 2) | 人月数 | ❌ |
-| outsource_cost | NUMERIC(15, 2) | 外包费用（元） | ❌ |
-| client_group | VARCHAR(200) | 自定义分组 | ✅ |
-| tag | VARCHAR(200) | 标签 | ✅ |
-| develop_group | VARCHAR(200) | 开发分组 | ✅ |
-| father_function_id | INTEGER | 父功能ID | ❌ |
-| father_function | VARCHAR(500) | 父功能名称 | ❌ |
-| attributes | JSONB | 扩展属性 | ❌ |
-| remark | TEXT | 备注 | ❌ |
-| created_at | TIMESTAMP | 创建时间 | ✅ |
-| updated_at | TIMESTAMP | 更新时间 | ✅ |
-| deleted_at | TIMESTAMP | 软删除时间 | ❌ |
+| 数据库字段名 | TypeScript 字段名 | 类型 | 说明 | 必填 |
+|------------|------------------|------|------|------|
+| id | id | SERIAL | 主键，自增 | ✅ |
+| functionName | functionName | VARCHAR(500) | 功能名称 | ✅ |
+| competitor | competitor | VARCHAR(200) | 单个竞争方 | ✅ |
+| competitorMore | competitorMore | TEXT | 多个竞争方（逗号分隔） | ❌ |
+| targetYear | targetYear | INTEGER | 目标年份 | ✅ |
+| phase | phase | VARCHAR(100) | 阶段 | ❌ |
+| personMonths | personMonths | NUMERIC(10, 2) | 人月数 | ❌ |
+| outsourceCost | outsourceCost | NUMERIC(15, 2) | 外包费用（元） | ❌ |
+| clientGroup | clientGroup | VARCHAR(200) | 自定义分组 | ✅ |
+| tag | tag | VARCHAR(200) | 标签 | ✅ |
+| developGroup | developGroup | VARCHAR(200) | 开发分组 | ✅ |
+| fatherFunctionId | fatherFunctionId | INTEGER | 父功能ID | ❌ |
+| fatherFunctionName | fatherFunctionName | VARCHAR(500) | 父功能名称 | ❌ |
+| attributes | attributes | JSONB | 扩展属性 | ❌ |
+| remark | remark | TEXT | 备注 | ❌ |
+| requirementDetail | requirementDetail | TEXT | 需求详情（Markdown格式） | ❌ |
+| createdAt | createdAt | TIMESTAMP | 创建时间 | ✅ |
+| updatedAt | updatedAt | TIMESTAMP | 更新时间 | ✅ |
+| deletedAt | deletedAt | TIMESTAMP | 软删除时间 | ❌ |
+
+**注意：** 数据库字段名和 TypeScript 类字段名完全一致，都使用小驼峰命名（camelCase）。
 
 #### 3.2.3 attributes 字段设计示例
 ```json
@@ -170,11 +175,12 @@ GRANT USAGE, SELECT ON SEQUENCE functions_id_seq TO "phoenix-function-develop";
 ### 4.1 技术栈选择
 
 #### 4.1.1 ORM 选择
-推荐使用 **TypeORM** 或 **Prisma**：
-- **TypeORM**: NestJS 官方推荐，与 NestJS 集成良好
-- **Prisma**: 类型安全，开发体验好，但需要额外配置
-
-**推荐**: TypeORM（与 NestJS 生态更匹配）
+**已确定使用 TypeORM**：
+- ✅ NestJS 官方推荐，与 NestJS 集成良好
+- ✅ 支持装饰器语法，代码简洁
+- ✅ 支持 TypeScript，类型安全
+- ✅ 支持迁移、事务等高级功能
+- ✅ 与 NestJS 依赖注入完美集成
 
 #### 4.1.2 依赖安装
 ```bash
@@ -203,54 +209,60 @@ backend/src/
 └── ...
 ```
 
-#### 4.2.2 Entity 定义示例（TypeORM）
+#### 4.2.2 Entity 定义示例（TypeORM，使用小驼峰命名）
 ```typescript
 // backend/src/database/entities/function.entity.ts
-import { Entity, Column, PrimaryGeneratedColumn, ManyToOne, JoinColumn, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+import { Entity, Column, PrimaryGeneratedColumn, ManyToOne, JoinColumn, CreateDateColumn, UpdateDateColumn, Index } from 'typeorm';
 
 @Entity('functions')
 export class FunctionEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({ name: 'function_name', length: 500 })
+  @Column({ length: 500 })
   functionName: string;
 
   @Column({ length: 200 })
+  @Index()
   competitor: string;
 
-  @Column({ name: 'competitor_more', type: 'text', nullable: true })
+  @Column({ type: 'text', nullable: true })
   competitorMore?: string;
 
-  @Column({ name: 'target_year', type: 'int' })
+  @Column({ type: 'int' })
+  @Index()
   targetYear: number;
 
   @Column({ length: 100, nullable: true })
   phase?: string;
 
-  @Column({ name: 'person_months', type: 'decimal', precision: 10, scale: 2, nullable: true })
+  @Column({ type: 'decimal', precision: 10, scale: 2, nullable: true })
   personMonths?: number;
 
-  @Column({ name: 'outsource_cost', type: 'decimal', precision: 15, scale: 2, nullable: true })
+  @Column({ type: 'decimal', precision: 15, scale: 2, nullable: true })
   outsourceCost?: number;
 
-  @Column({ name: 'client_group', length: 200 })
+  @Column({ length: 200 })
+  @Index()
   clientGroup: string;
 
   @Column({ length: 200 })
+  @Index()
   tag: string;
 
-  @Column({ name: 'develop_group', length: 200 })
+  @Column({ length: 200 })
+  @Index()
   developGroup: string;
 
-  @Column({ name: 'father_function_id', nullable: true })
+  @Column({ nullable: true })
+  @Index()
   fatherFunctionId?: number;
 
   @ManyToOne(() => FunctionEntity, { nullable: true })
-  @JoinColumn({ name: 'father_function_id' })
+  @JoinColumn({ name: 'fatherFunctionId' })
   fatherFunction?: FunctionEntity;
 
-  @Column({ name: 'father_function', length: 500, nullable: true })
+  @Column({ length: 500, nullable: true })
   fatherFunctionName?: string;
 
   @Column({ type: 'jsonb', nullable: true })
@@ -259,16 +271,22 @@ export class FunctionEntity {
   @Column({ type: 'text', nullable: true })
   remark?: string;
 
-  @CreateDateColumn({ name: 'created_at' })
+  @Column({ type: 'text', nullable: true })
+  requirementDetail?: string;
+
+  @CreateDateColumn()
+  @Index()
   createdAt: Date;
 
-  @UpdateDateColumn({ name: 'updated_at' })
+  @UpdateDateColumn()
   updatedAt: Date;
 
-  @Column({ name: 'deleted_at', type: 'timestamp', nullable: true })
+  @Column({ type: 'timestamp', nullable: true })
   deletedAt?: Date;
 }
 ```
+
+**注意：** Entity 字段名和数据库字段名完全一致，都使用小驼峰命名（camelCase），无需 `name` 映射。
 
 #### 4.2.3 DataService 改造示例
 ```typescript
@@ -444,7 +462,53 @@ DB_NAME=phoenix-function-develop
 3. 服务切换
 4. 监控和回滚准备
 
-### 5.2 数据迁移脚本示例
+### 5.2 数据迁移方式
+
+#### 方式一：通过 API 接口导入（推荐）
+使用后端提供的 `/api/data/import` 接口，支持从 JSON 文件导入数据到数据库：
+
+**请求示例：**
+```bash
+# 导入默认的 functions.json
+POST /api/data/import
+Content-Type: application/json
+
+{
+  "filename": null  // 不指定文件名则使用默认的 functions.json
+}
+
+# 导入指定的备份文件
+POST /api/data/import
+Content-Type: application/json
+
+{
+  "filename": "functions_20250113110323.json"
+}
+```
+
+**响应示例：**
+```json
+{
+  "code": 200,
+  "message": "导入成功: 总计 100 条，新增 50 条，更新 50 条",
+  "data": {
+    "total": 100,
+    "inserted": 50,
+    "updated": 50,
+    "errors": []
+  }
+}
+```
+
+**特点：**
+- ✅ 以 `id` 为基准进行 upsert（存在则更新，不存在则插入）
+- ✅ 支持批量导入，自动分批处理
+- ✅ 详细的导入结果统计
+- ✅ 错误处理和日志记录
+
+#### 方式二：使用迁移脚本（可选）
+如果需要自定义迁移逻辑，可以使用 TypeORM 迁移脚本：
+
 ```typescript
 // scripts/migrate-json-to-db.ts
 import { DataSource } from 'typeorm';
@@ -469,30 +533,31 @@ async function migrate() {
   const jsonPath = path.join(__dirname, '../backend/data/functions.json');
   const jsonData = JSON.parse(fs.readFileSync(jsonPath, 'utf-8'));
 
-  // 转换为 Entity
+  // 转换为 Entity 并批量保存
+  const repository = dataSource.getRepository(FunctionEntity);
   const entities = jsonData.map((item: any) => {
-    const entity = new FunctionEntity();
-    entity.functionName = item.function;
-    entity.competitor = item.competitor;
-    entity.competitorMore = item.competitorMore;
-    entity.targetYear = item.targetYear;
-    entity.phase = item.phase;
-    entity.personMonths = item.personMonths;
-    entity.outsourceCost = item.outsourceCost;
-    entity.clientGroup = item.clientGroup;
-    entity.tag = item.tag;
-    entity.developGroup = item.developGroup;
-    entity.fatherFunctionId = item.fatherFunctionId;
-    entity.fatherFunctionName = item.fatherFunction;
-    entity.attributes = {}; // 初始化为空对象
-    entity.remark = ''; // 初始化为空
+    const entity = repository.create({
+      id: item.id,
+      functionName: item.function,
+      competitor: item.competitor,
+      competitorMore: item.competitorMore,
+      targetYear: item.targetYear,
+      phase: item.phase,
+      personMonths: item.personMonths,
+      outsourceCost: item.outsourceCost,
+      clientGroup: item.clientGroup,
+      tag: item.tag,
+      developGroup: item.developGroup,
+      fatherFunctionId: item.fatherFunctionId,
+      fatherFunctionName: item.fatherFunction,
+      attributes: item.attributes || {},
+      remark: item.remark || '',
+      requirementDetail: item.requirementDetail || '',
+    });
     return entity;
   });
 
-  // 批量插入
-  const repository = dataSource.getRepository(FunctionEntity);
   await repository.save(entities);
-
   console.log(`成功迁移 ${entities.length} 条数据`);
   await dataSource.destroy();
 }
@@ -672,7 +737,8 @@ export interface FunctionItem {
 
 ---
 
-**文档版本**: v1.0  
+**文档版本**: v1.1  
 **创建日期**: 2025-01-XX  
-**最后更新**: 2025-01-XX
+**最后更新**: 2025-01-XX  
+**状态**: ✅ 已实施 - 使用 TypeORM，支持 JSON 导入功能
 
