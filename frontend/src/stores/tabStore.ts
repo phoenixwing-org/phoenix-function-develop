@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 
-type GroupByType = 'clientGroup' | 'targetYear' | 'competitor' | 'tag' | 'developGroup';
+type GroupByType = 'clientGroup' | 'targetYear' | 'competitor' | 'tag' | 'developGroup' | 'personMonths';
 
 export const useTabStore = defineStore('tab', {
   state: () => ({
@@ -15,6 +15,13 @@ export const useTabStore = defineStore('tab', {
     showOnlyOutsource: false,
     // 全景图宽度
     panoramaWidth: 0, // 0表示未设置，将从config读取默认值
+    // 功能列表排序状态
+    functionListSort: {
+      prop: null as string | null,
+      order: null as 'ascending' | 'descending' | null,
+    },
+    // 人月分类：是否显示全部人月（包括没有记录的人月）
+    showAllPersonMonths: false,
   }),
   
   actions: {
@@ -38,6 +45,13 @@ export const useTabStore = defineStore('tab', {
     },
     setPanoramaWidth(width: number) {
       this.panoramaWidth = width;
+    },
+    setFunctionListSort(prop: string | null, order: 'ascending' | 'descending' | null) {
+      this.functionListSort.prop = prop;
+      this.functionListSort.order = order;
+    },
+    setShowAllPersonMonths(show: boolean) {
+      this.showAllPersonMonths = show;
     },
   },
   

@@ -9,6 +9,7 @@
         <el-option label="行-按对标软件" value="competitor" :disabled="colGroupBy === 'competitor'" />
         <el-option label="行-按标签" value="tag" :disabled="colGroupBy === 'tag'" />
         <el-option label="行-按开发分组" value="developGroup" :disabled="colGroupBy === 'developGroup'" />
+        <el-option label="行-按人月" value="personMonths" :disabled="colGroupBy === 'personMonths'" />
       </el-select>
       <el-select v-model="colGroupBy" placeholder="列分类方式" size="small" style="width: 150px; margin-right: 10px;"
         @change="handleColGroupChange">
@@ -17,6 +18,7 @@
         <el-option label="列-按自定义分组" value="clientGroup" :disabled="rowGroupBy === 'clientGroup'" />
         <el-option label="列-按标签" value="tag" :disabled="rowGroupBy === 'tag'" />
         <el-option label="列-按开发分组" value="developGroup" :disabled="rowGroupBy === 'developGroup'" />
+        <el-option label="列-按人月" value="personMonths" :disabled="rowGroupBy === 'personMonths'" />
       </el-select>
       <span class="config-label">全景图宽度(px)</span>
       <el-input-number v-model="panoramaWidth" :min="800" :max="5000" :step="100" size="small"
@@ -107,7 +109,7 @@
                         :style="{
                           backgroundColor: getYearColor(item.targetYear),
                           color: getContrastColor(getYearColor(item.targetYear))
-                        }" draggable="false" @dblclick="handleTagClick(item)">
+                        }" draggable="true" @dragstart="handleDragStart(item, $event)" @dragend="handleDragEnd" @dblclick="handleTagClick(item)">
                         <span v-if="getTagIcon(item.tag)" class="tag-icon">{{ getTagIcon(item.tag) }}</span>
                         <span class="tag-text">{{ item.function }}</span>
                         <span v-if="!showOnlyOutsource && hasOutsourceCost(item)" class="outsource-icon"
@@ -178,6 +180,41 @@
 
     <template #attributes>
       <div class="attributes-panel">
+        <!-- 修改状态（放在最前面） -->
+        <h3>修改状态</h3>
+        <div v-if="(modificationStore as any).hasUnsavedChanges" class="modification-status">
+          <el-alert type="warning" :closable="false" show-icon>
+            <template #title>
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                <span>有 {{ (modificationStore as any).modificationCount }} 条未保存的修改</span>
+                <div style="display: flex; gap: 8px;">
+                  <el-button type="primary" size="small" @click="handleSaveAllChanges" style="flex: 1;">
+                    保存所有修改
+                  </el-button>
+                  <el-button type="danger" size="small" @click="handleRevertAllChanges" style="flex: 1;">
+                    撤销修改
+                  </el-button>
+                </div>
+              </div>
+            </template>
+          </el-alert>
+          <div class="modified-items-list" style="margin-top: 10px;">
+            <div v-for="[id, updateData] in (modificationStore as any).modifiedItemsArray" :key="id" class="modified-item">
+              <el-tag size="small" type="warning" style="margin-right: 8px;">ID: {{ id }}</el-tag>
+              <span class="modified-fields">
+                <span v-for="(value, key) in updateData" :key="key" class="field-change">
+                  {{ key }}: {{ value }}
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+        <div v-else class="no-modifications">
+          <span style="color: #909399; font-size: 12px;">暂无修改</span>
+        </div>
+
+        <el-divider />
+
         <h3>分组设置</h3>
         <div class="setting-item">
           <span class="setting-label">行分类：</span>
@@ -200,6 +237,14 @@
           <el-checkbox v-model="showOnlyOutsource">
             只显示有外包的条目
           </el-checkbox>
+        </div>
+        <div class="setting-item" v-if="rowGroupBy === 'personMonths' || colGroupBy === 'personMonths'">
+          <el-checkbox v-model="showAllPersonMonths">
+            显示全部人月
+          </el-checkbox>
+          <div style="font-size: 12px; color: #909399; margin-top: 4px;">
+            {{ showAllPersonMonths ? '显示1-12人月和多于12人月（包括无记录）' : '只显示存在的人月分类' }}
+          </div>
         </div>
         <div class="setting-item">
           <el-checkbox v-model="showLegend">
@@ -279,11 +324,12 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue';
 import { Refresh, Camera } from '@element-plus/icons-vue';
-import { ElMessage } from 'element-plus';
+import { ElMessage, ElMessageBox } from 'element-plus';
 import html2canvas from 'html2canvas';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore, type ConfigData } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
+import { useModificationStore } from '../stores/modificationStore';
 import { getYearColor, panoramaConfig } from '../config/year-color.config';
 import { getContrastColor } from '../utils/color';
 import PhoenixPage from '../components/PhoenixPage.vue';
@@ -293,6 +339,7 @@ import type { FunctionItem } from '../api/data';
 const functionStore = useFunctionStore();
 const configStore = useConfigStore();
 const tabStore = useTabStore();
+const modificationStore = useModificationStore();
 const attributesExpanded = ref(true);
 const loading = ref(false);
 const showLegend = ref(true);
@@ -306,6 +353,13 @@ const showOnlyOutsource = computed({
   get: () => tabStore.showOnlyOutsource,
   set: (value: boolean) => {
     (tabStore as any).setShowOnlyOutsource(value);
+    refreshKey.value++; // 触发重新渲染
+  }
+});
+const showAllPersonMonths = computed({
+  get: () => tabStore.showAllPersonMonths,
+  set: (value: boolean) => {
+    (tabStore as any).setShowAllPersonMonths(value);
     refreshKey.value++; // 触发重新渲染
   }
 });
@@ -379,7 +433,7 @@ const handleYearVisibilityChange = () => {
   refreshKey.value++; // 触发重新渲染
 };
 const tableCardRef = ref<any>();
-type GroupByType = 'clientGroup' | 'targetYear' | 'competitor' | 'tag' | 'developGroup';
+type GroupByType = 'clientGroup' | 'targetYear' | 'competitor' | 'tag' | 'developGroup' | 'personMonths';
 
 // 从 tabStore 恢复行列分组设置
 const rowGroupBy = ref<GroupByType>(tabStore.rowGroupBy);
@@ -440,6 +494,7 @@ const rows = computed(() => {
   refreshKey.value; // 依赖 refreshKey 来触发重新计算
   rowGroupBy.value; // 依赖 rowGroupBy 来触发重新计算
   showOnlyOutsource.value; // 依赖只显示有外包的选项来触发重新计算
+  showAllPersonMonths.value; // 依赖显示全部人月选项来触发重新计算
 
   return getGroupValues(rowGroupBy.value);
 });
@@ -449,6 +504,7 @@ const columns = computed(() => {
   refreshKey.value; // 依赖 refreshKey 来触发重新计算
   colGroupBy.value; // 依赖 colGroupBy 来触发重新计算
   showOnlyOutsource.value; // 依赖只显示有外包的选项来触发重新计算
+  showAllPersonMonths.value; // 依赖显示全部人月选项来触发重新计算
 
   const values = getGroupValues(colGroupBy.value);
 
@@ -500,6 +556,43 @@ const getGroupValues = (groupBy: GroupByType): (string | number)[] => {
       .map(item => item.developGroup)
       .filter(Boolean))];
     return groups.sort();
+  } else if (groupBy === 'personMonths') {
+    if (showAllPersonMonths.value) {
+      // 显示全部人月：1-12人月 + 多于12人月（包括没有记录的人月）
+      const allCategories: string[] = [];
+      for (let i = 1; i <= 12; i++) {
+        allCategories.push(`${i}人月`);
+      }
+      allCategories.push('多于12人月');
+      return allCategories;
+    } else {
+      // 只显示存在的人月分类
+      const personMonthCategories = new Set<string>();
+      functionStore.activeFunctionList
+        .filter(baseFilter)
+        .forEach(item => {
+          const pm = item.personMonths;
+          if (pm != null && pm !== undefined) {
+            const num = typeof pm === 'string' ? parseFloat(pm) : pm;
+            if (!isNaN(num) && num > 0) {
+              if (num <= 12) {
+                personMonthCategories.add(`${Math.ceil(num)}人月`);
+              } else {
+                personMonthCategories.add('多于12人月');
+              }
+            }
+          }
+        });
+      // 排序：1人月到12人月，然后是多于12人月
+      const sorted = Array.from(personMonthCategories).sort((a, b) => {
+        if (a === '多于12人月') return 1;
+        if (b === '多于12人月') return -1;
+        const aNum = parseInt(a);
+        const bNum = parseInt(b);
+        return aNum - bNum;
+      });
+      return sorted;
+    }
   }
   return [];
 };
@@ -512,6 +605,7 @@ const cellDataMap = computed(() => {
   colGroupBy.value; // 依赖 colGroupBy 来触发重新计算
   visibleYears.value; // 依赖年份可见性来触发重新计算
   showOnlyOutsource.value; // 依赖只显示有外包的选项来触发重新计算
+  showAllPersonMonths.value; // 依赖显示全部人月选项来触发重新计算
 
   const map = new Map<string, FunctionItem[]>();
   functionStore.activeFunctionList.forEach(item => {
@@ -536,6 +630,18 @@ const cellDataMap = computed(() => {
   return map;
 });
 
+// 将人月值转换为分类字符串
+const convertPersonMonthsToCategory = (personMonths: number | string | null | undefined): string => {
+  if (personMonths == null || personMonths === undefined) return '';
+  const num = typeof personMonths === 'string' ? parseFloat(personMonths) : personMonths;
+  if (isNaN(num) || num <= 0) return '';
+  if (num <= 12) {
+    return `${Math.ceil(num)}人月`;
+  } else {
+    return '多于12人月';
+  }
+};
+
 // 获取数据项中指定字段的值
 const getItemValue = (item: FunctionItem, groupBy: GroupByType): string | number => {
   if (groupBy === 'targetYear') return item.targetYear || '';
@@ -543,6 +649,7 @@ const getItemValue = (item: FunctionItem, groupBy: GroupByType): string | number
   if (groupBy === 'competitor') return item.competitor || '';
   if (groupBy === 'tag') return item.tag || '';
   if (groupBy === 'developGroup') return item.developGroup || '';
+  if (groupBy === 'personMonths') return convertPersonMonthsToCategory(item.personMonths);
   return '';
 };
 
@@ -578,6 +685,7 @@ const getGroupLabel = (groupBy: GroupByType): string => {
     'competitor': '对标软件',
     'tag': '标签',
     'developGroup': '开发分组',
+    'personMonths': '人月',
   };
   return labelMap[groupBy] || String(groupBy);
 };
@@ -660,9 +768,38 @@ const formDataOutsourceCostWan = computed({
 });
 
 // 刷新视图（重新渲染）
-const handleRefresh = () => {
-  refreshKey.value++; // 触发重新渲染
-  ElMessage.success('视图已刷新');
+const handleRefresh = async () => {
+  // 如果有未保存的修改，提示用户
+  if ((modificationStore as any).hasUnsavedChanges) {
+    try {
+      await ElMessageBox.confirm(
+        `您有 ${(modificationStore as any).modificationCount} 条未保存的修改，刷新后这些修改将丢失。是否先保存修改？`,
+        '提示',
+        {
+          type: 'warning',
+          confirmButtonText: '先保存',
+          cancelButtonText: '直接刷新',
+          distinguishCancelAndClose: true,
+        }
+      );
+      // 用户选择先保存
+      await handleSaveAllChanges();
+      refreshKey.value++; // 触发重新渲染
+      ElMessage.success('视图已刷新');
+    } catch (error: any) {
+      // 用户选择直接刷新或取消
+      if (error === 'cancel') {
+        // 用户选择直接刷新，清除未保存的修改
+        (modificationStore as any).clearAllModifications();
+        refreshKey.value++; // 触发重新渲染
+        ElMessage.success('视图已刷新');
+      }
+      // 如果是关闭对话框，不做任何操作
+    }
+  } else {
+    refreshKey.value++; // 触发重新渲染
+    ElMessage.success('视图已刷新');
+  }
 };
 
 // 截图功能
@@ -784,6 +921,15 @@ defineExpose({
   refresh: handleRefresh,
 });
 
+// 拖拽开始
+const handleDragStart = (item: FunctionItem, event: DragEvent) => {
+  draggedItem.value = item;
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', String(item.id || ''));
+  }
+};
+
 // 拖拽悬停
 const handleDragOver = (row: string | number, col: string | number) => {
   dragOverCell.value = `${row}-${col}`;
@@ -792,6 +938,14 @@ const handleDragOver = (row: string | number, col: string | number) => {
 // 拖拽离开
 const handleDragLeave = () => {
   dragOverCell.value = null;
+};
+
+// 拖拽结束
+const handleDragEnd = () => {
+  // 如果拖拽没有成功放下，清理状态
+  if (dragOverCell.value === null) {
+    draggedItem.value = null;
+  }
 };
 
 // 拖拽放下
@@ -819,6 +973,20 @@ const handleDrop = (targetRow: string | number, targetCol: string | number) => {
   // 构建更新对象
   const updateData: Partial<FunctionItem> = {};
 
+  // 将人月分类字符串转换为数字值
+  const convertPersonMonthsCategoryToValue = (category: string | number): number | undefined => {
+    if (typeof category === 'number') return category;
+    const str = String(category);
+    if (str === '多于12人月') {
+      return 13; // 设置为13，表示多于12
+    }
+    const match = str.match(/^(\d+)人月$/);
+    if (match && match[1]) {
+      return parseInt(match[1]);
+    }
+    return undefined;
+  };
+
   // 更新行对应的字段
   if (rowGroupBy.value === 'targetYear') {
     updateData.targetYear = targetRowValue as number;
@@ -830,6 +998,11 @@ const handleDrop = (targetRow: string | number, targetCol: string | number) => {
     updateData.tag = String(targetRowValue);
   } else if (rowGroupBy.value === 'developGroup') {
     updateData.developGroup = String(targetRowValue);
+  } else if (rowGroupBy.value === 'personMonths') {
+    const pmValue = convertPersonMonthsCategoryToValue(targetRowValue);
+    if (pmValue !== undefined) {
+      updateData.personMonths = pmValue;
+    }
   }
 
   // 更新列对应的字段
@@ -843,10 +1016,27 @@ const handleDrop = (targetRow: string | number, targetCol: string | number) => {
     updateData.tag = String(targetColValue);
   } else if (colGroupBy.value === 'developGroup') {
     updateData.developGroup = String(targetColValue);
+  } else if (colGroupBy.value === 'personMonths') {
+    const pmValue = convertPersonMonthsCategoryToValue(targetColValue);
+    if (pmValue !== undefined) {
+      updateData.personMonths = pmValue;
+    }
   }
 
-  // 数据只能通过后端管理，前端不支持拖拽编辑
-  ElMessage.warning('数据只能通过后端管理，前端不支持拖拽编辑');
+  // 前端修改数据：更新前端缓存并记录修改
+  if (item.id) {
+    // 使用 modificationStore 记录修改
+    (modificationStore as any).addModification(item.id, updateData);
+    
+    // 更新前端缓存
+    const updatedItem = { ...item, ...updateData };
+    (functionStore as any).updateFunctionInCache(updatedItem);
+    
+    // 立即触发刷新（因为 updateFunctionInCache 直接修改数组元素，不会触发响应式）
+    refreshKey.value++;
+    
+    ElMessage.success('已移动，请记得保存');
+  }
 
   draggedItem.value = null;
 };
@@ -893,21 +1083,136 @@ const handleSubmit = async () => {
   }
 };
 
-// 监听 store 数据变化，自动刷新视图
-watch(
-  () => functionStore.activeFunctionList,
-  () => {
-    refreshKey.value++; // 数据变化时触发重新渲染
-  },
-  { deep: true, immediate: false }
-);
+// 保存所有拖拽修改
+const handleSaveAllChanges = async () => {
+  if (!(modificationStore as any).hasUnsavedChanges) {
+    ElMessage.info('没有需要保存的修改');
+    return;
+  }
+
+  try {
+    const savePromises: Promise<any>[] = [];
+    const errors: string[] = [];
+
+    // 批量保存所有修改
+    for (const [id, updateData] of (modificationStore as any).modifiedItemsArray) {
+      const promise = dataApi.updateFunction(id, updateData)
+        .then(res => {
+          if (res.data.code === 200 && res.data.data) {
+            // 更新前端缓存
+            (functionStore as any).updateFunctionInCache(res.data.data);
+            return { success: true, id };
+          } else {
+            errors.push(`ID ${id}: ${res.data.message || '更新失败'}`);
+            return { success: false, id, error: res.data.message };
+          }
+        })
+        .catch(error => {
+          const errorMessage = error.response?.data?.message || error.message || '更新失败';
+          errors.push(`ID ${id}: ${errorMessage}`);
+          return { success: false, id, error: errorMessage };
+        });
+      
+      savePromises.push(promise);
+    }
+
+    const results = await Promise.all(savePromises);
+    const successCount = results.filter((r: any) => r.success).length;
+    const failCount = results.filter((r: any) => !r.success).length;
+
+    if (failCount === 0) {
+      // 全部成功
+      (modificationStore as any).clearAllModifications();
+      ElMessage.success(`成功保存 ${successCount} 条修改`);
+      handleRefresh();
+    } else {
+      // 部分失败
+      ElMessage.warning(`保存完成：成功 ${successCount} 条，失败 ${failCount} 条`);
+      if (successCount > 0) {
+        // 清除成功的记录
+        results.forEach((r: any) => {
+          if (r.success) {
+            (modificationStore as any).clearModification(r.id);
+          }
+        });
+        handleRefresh();
+      }
+      console.error('保存失败的项目:', errors);
+    }
+  } catch (error: any) {
+    ElMessage.error('保存失败：' + (error.message || '未知错误'));
+    console.error('保存所有修改失败:', error);
+  }
+};
+
+// 撤销所有修改
+const handleRevertAllChanges = async () => {
+  if (!(modificationStore as any).hasUnsavedChanges) {
+    ElMessage.info('没有需要撤销的修改');
+    return;
+  }
+
+  try {
+    await ElMessageBox.confirm(
+      `确定要撤销所有 ${(modificationStore as any).modificationCount} 条未保存的修改吗？撤销后将恢复为原始数据。`,
+      '确认撤销',
+      {
+        confirmButtonText: '确定撤销',
+        cancelButtonText: '取消',
+        type: 'warning',
+      }
+    );
+
+    // 重新从后端加载数据，恢复原始数据
+    await functionStore.loadFromBackend();
+    
+    // 清除所有修改记录
+    (modificationStore as any).clearAllModifications();
+    
+    // 刷新视图
+    handleRefresh();
+    
+    ElMessage.success('已撤销所有修改，数据已恢复为原始状态');
+  } catch (error: any) {
+    // 用户取消操作
+    if (error === 'cancel') {
+      return;
+    }
+    // 其他错误
+    ElMessage.error('撤销失败：' + (error.message || '未知错误'));
+    console.error('撤销所有修改失败:', error);
+  }
+};
+
+// 监听 store 数据变化，自动刷新视图（使用防抖避免频繁刷新）
+let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+const triggerRefresh = () => {
+  // 清除之前的定时器
+  if (refreshTimer) {
+    clearTimeout(refreshTimer);
+  }
+  // 延迟刷新，避免频繁更新
+  refreshTimer = setTimeout(() => {
+    refreshKey.value++;
+    refreshTimer = null;
+  }, 50); // 50ms 防抖，减少延迟感
+};
 
 // 监听数据长度变化（新增/删除时）
 watch(
   () => functionStore.activeFunctionList.length,
   () => {
-    refreshKey.value++; // 数据长度变化时触发重新渲染
+    triggerRefresh();
   }
+);
+
+// 监听数据引用变化（当数据被替换时，比如从后端重新加载）
+watch(
+  () => functionStore.functionList,
+  () => {
+    triggerRefresh();
+  },
+  { immediate: false }
 );
 
 // 监听全景图宽度变化，保存到 tabStore
@@ -1388,5 +1693,49 @@ onMounted(() => {
 .attributes-panel .el-button span {
   flex: 1;
   text-align: left;
+}
+
+.modification-status {
+  margin-bottom: 15px;
+}
+
+.modified-items-list {
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 8px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+}
+
+.modified-item {
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  background-color: #fff;
+  border-radius: 4px;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.modified-item:last-child {
+  margin-bottom: 0;
+}
+
+.modified-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.field-change {
+  color: #606266;
+  font-size: 11px;
+}
+
+.no-modifications {
+  padding: 8px 0;
+  text-align: center;
 }
 </style>

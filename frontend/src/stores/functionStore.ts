@@ -82,7 +82,7 @@ export const useFunctionStore = defineStore('function', {
       if (index !== -1) {
         // 更新现有数据
         this.functionList[index] = updatedItem;
-        console.log(`✅ 已更新缓存中的功能 ID ${updatedItem.id}`);
+        // console.log(`✅ 已更新缓存中的功能 ID ${updatedItem.id}`);
       } else {
         // 如果不存在，添加到列表（按 ID 排序）
         this.functionList.push(updatedItem);

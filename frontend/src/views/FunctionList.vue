@@ -37,35 +37,41 @@
           <el-table :data="tableData" style="width: 100%;" @selection-change="handleSelectionChange"
             v-loading="loading">
             <el-table-column type="selection" width="55" />
-            <el-table-column v-for="(col, colIndex) in columnConfigs.filter(c => c.visible !== false)" :key="col.prop"
-              :prop="col.prop" :width="col.width" :fixed="col.fixed"
-              :align="col.prop === 'outsourceCost' ? 'right' : undefined">
-              <template #header>
-                <div class="column-header-draggable" :class="{
-                  'dragging': isColumnDragging(colIndex),
-                  'drag-over': dragOverColumnIndex === colIndex,
-                  'fixed-column': col.prop === 'function'
-                }" :draggable="col.prop !== 'function'" @dragstart="handleColumnDragStart(colIndex, $event)"
-                  @dragover="handleColumnDragOver($event, colIndex)" @drop="handleColumnDrop($event, colIndex)"
-                  @dragend="handleColumnDragEnd" @dragleave="handleColumnDragLeave">
-                  <el-icon class="drag-handle-icon" v-if="col.prop !== 'function'">
-                    <Rank />
-                  </el-icon>
-                  <span class="column-header-label">{{ col.label }}</span>
-                </div>
-              </template>
-              <template #default="{ row }" v-if="col.prop === 'function'">
-                <el-button link type="primary" @click="handleViewDetail(row)" style="padding: 0;">
-                  {{ row.function }}
-                </el-button>
-              </template>
-              <template #default="{ row }" v-else-if="col.prop === 'personMonths'">
-                {{ row.personMonths ?? '-' }}
-              </template>
-              <template #default="{ row }" v-else-if="col.prop === 'outsourceCost'">
-                <span style="text-align: right; display: block;">{{ formatOutsourceCost(row.outsourceCost) }}</span>
-              </template>
-            </el-table-column>
+            <template v-for="(col, colIndex) in visibleColumnConfigs" :key="col?.prop || colIndex">
+              <el-table-column
+                v-if="col && col.prop"
+                :prop="col?.prop" :width="col?.width" :fixed="col?.fixed"
+                :align="col?.prop === 'outsourceCost' ? 'right' : undefined">
+                <template #header v-if="col && col.prop">
+                  <SortableTableHeader
+                    :label="col?.label || ''"
+                    :sortable="col?.sortable !== false"
+                    :sort-order="(col?.prop && sortConfig.value?.prop === col.prop) ? sortConfig.value?.order : null"
+                    :draggable="col?.prop !== 'function'"
+                    :dragging="isColumnDragging(colIndex)"
+                    :drag-over="dragOverColumnIndex === colIndex"
+                    :fixed="col?.prop === 'function'"
+                    @sort="(order: 'ascending' | 'descending') => col?.prop && handleColumnSort(col.prop, order)"
+                    @dragstart="(e: DragEvent) => col?.prop && handleColumnDragStart(colIndex, e)"
+                    @dragover="(e: DragEvent) => col?.prop && handleColumnDragOver(e, colIndex)"
+                    @drop="(e: DragEvent) => col?.prop && handleColumnDrop(e, colIndex)"
+                    @dragend="handleColumnDragEnd"
+                    @dragleave="handleColumnDragLeave"
+                  />
+                </template>
+                <template #default="{ row }" v-if="col && col.prop === 'function'">
+                  <el-button link type="primary" @click="handleViewDetail(row)" style="padding: 0;">
+                    {{ row.function }}
+                  </el-button>
+                </template>
+                <template #default="{ row }" v-else-if="col && col.prop === 'personMonths'">
+                  {{ row.personMonths ?? '-' }}
+                </template>
+                <template #default="{ row }" v-else-if="col && col.prop === 'outsourceCost'">
+                  <span style="text-align: right; display: block;">{{ formatOutsourceCost(row.outsourceCost) }}</span>
+                </template>
+              </el-table-column>
+            </template>
             <el-table-column label="操作" width="200" fixed="right">
               <template #default="{ row }">
                 <el-button link type="primary" @click="handleViewDetail(row)">详情</el-button>
@@ -185,7 +191,7 @@
               <div class="filter-item" v-if="filters.hasOutsource.length > 0">
                 <span class="filter-label">有外包：</span>
                 <el-tag v-for="(val, idx) in filters.hasOutsource" :key="idx" size="small" closable
-                  @close="filters.hasOutsource = filters.hasOutsource.filter(v => v !== val)"
+                  @close="filters.hasOutsource = filters.hasOutsource.filter((v: boolean) => v !== val)"
                   style="margin-right: 5px;">
                   {{ val ? '有外包费用' : '无外包费用' }}
                 </el-tag>
@@ -193,28 +199,28 @@
               <div class="filter-item" v-if="filters.targetYears.length > 0">
                 <span class="filter-label">年份：</span>
                 <el-tag v-for="year in filters.targetYears" :key="year" size="small" closable
-                  @close="filters.targetYears = filters.targetYears.filter(y => y !== year)" style="margin-right: 5px;">
+                  @close="filters.targetYears = filters.targetYears.filter((y: number) => y !== year)" style="margin-right: 5px;">
                   {{ year }}
                 </el-tag>
               </div>
               <div class="filter-item" v-if="filters.tags.length > 0">
                 <span class="filter-label">类型：</span>
                 <el-tag v-for="tag in filters.tags" :key="tag" size="small" closable
-                  @close="filters.tags = filters.tags.filter(t => t !== tag)" style="margin-right: 5px;">
+                  @close="filters.tags = filters.tags.filter((t: string) => t !== tag)" style="margin-right: 5px;">
                   {{ tag }}
                 </el-tag>
               </div>
               <div class="filter-item" v-if="filters.phases.length > 0">
                 <span class="filter-label">阶段：</span>
                 <el-tag v-for="phase in filters.phases" :key="phase" size="small" closable
-                  @close="filters.phases = filters.phases.filter(p => p !== phase)" style="margin-right: 5px;">
+                  @close="filters.phases = filters.phases.filter((p: string) => p !== phase)" style="margin-right: 5px;">
                   {{ phase }}
                 </el-tag>
               </div>
               <div class="filter-item" v-if="filters.developGroups.length > 0">
                 <span class="filter-label">开发分组：</span>
                 <el-tag v-for="group in filters.developGroups" :key="group" size="small" closable
-                  @close="filters.developGroups = filters.developGroups.filter(g => g !== group)"
+                  @close="filters.developGroups = filters.developGroups.filter((g: string) => g !== group)"
                   style="margin-right: 5px;">
                   {{ group }}
                 </el-tag>
@@ -323,11 +329,13 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Refresh, Rank, ArrowDown } from '@element-plus/icons-vue';
+import { Plus, Refresh, ArrowDown } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore, type ColumnConfig } from '../stores/configStore';
+import { useTabStore } from '../stores/tabStore';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import FunctionDetailView from '../components/FunctionDetailView.vue';
+import SortableTableHeader from '../components/SortableTableHeader.vue';
 import { dataApi } from '../api/data';
 import type { FunctionItem } from '../api/data';
 
@@ -335,6 +343,7 @@ const attributesExpanded = ref(true);
 
 const functionStore = useFunctionStore();
 const configStore = useConfigStore();
+const tabStore = useTabStore();
 const loading = ref(false);
 const searchKeyword = ref('');
 const selectedIds = ref<number[]>([]);
@@ -350,26 +359,31 @@ const drawerSize = computed(() => {
   return window.innerWidth * 0.85 + 'px';
 });
 
+// 排序状态（从 tabStore 恢复）
+const sortConfig = computed({
+  get: () => tabStore.functionListSort,
+  set: (value: { prop: string | null; order: 'ascending' | 'descending' | null }) => {
+    (tabStore as any).setFunctionListSort(value.prop, value.order);
+  }
+});
+
 // 默认列配置（功能名称固定第一列，其他可排序）
 // 注意：outsourceCost 默认显示在 personMonths 后面
 const defaultColumns: ColumnConfig[] = [
-  { prop: 'function', label: '功能名称', width: 200, fixed: 'left', visible: true },
-  { prop: 'id', label: 'ID', width: 80, visible: true },
-  { prop: 'competitor', label: '对标软件', width: 150, visible: true },
-  { prop: 'competitorMore', label: '多个竞争方', width: 180, visible: true },
-  { prop: 'targetYear', label: '目标年份', width: 100, visible: true },
-  { prop: 'personMonths', label: '人月', width: 100, visible: true },
-  { prop: 'outsourceCost', label: '外包费用', width: 120, visible: true },
-  { prop: 'clientGroup', label: '自定义分组', width: 120, visible: true },
-  { prop: 'tag', label: '标签', width: 100, visible: true },
-  { prop: 'developGroup', label: '开发分组', width: 120, visible: true },
-  { prop: 'phase', label: '阶段', width: 100, visible: true },
-  { prop: 'fatherFunction', label: '父功能', width: 150, visible: true },
-  { prop: 'fatherFunctionId', label: '父功能ID', width: 100, visible: true },
+  { prop: 'function', label: '功能名称', width: 200, fixed: 'left', visible: true, sortable: true },
+  { prop: 'id', label: 'ID', width: 80, visible: true, sortable: true },
+  { prop: 'competitor', label: '对标软件', width: 150, visible: true, sortable: true },
+  { prop: 'competitorMore', label: '多个竞争方', width: 180, visible: true, sortable: true },
+  { prop: 'targetYear', label: '目标年份', width: 100, visible: true, sortable: true },
+  { prop: 'personMonths', label: '人月', width: 100, visible: true, sortable: true },
+  { prop: 'outsourceCost', label: '外包费用', width: 120, visible: true, sortable: true },
+  { prop: 'clientGroup', label: '自定义分组', width: 120, visible: true, sortable: true },
+  { prop: 'tag', label: '标签', width: 100, visible: true, sortable: true },
+  { prop: 'developGroup', label: '开发分组', width: 120, visible: true, sortable: true },
+  { prop: 'phase', label: '阶段', width: 100, visible: true, sortable: true },
+  { prop: 'fatherFunction', label: '父功能', width: 150, visible: true, sortable: true },
+  { prop: 'fatherFunctionId', label: '父功能ID', width: 100, visible: true, sortable: true },
 ];
-
-// 列配置（从config加载或使用默认值）
-const columnConfigs = ref<ColumnConfig[]>([]);
 
 // 初始化列配置
 const initColumnConfigs = () => {
@@ -377,16 +391,22 @@ const initColumnConfigs = () => {
   let configs: ColumnConfig[] = [];
 
   if (saved && saved.length > 0) {
-    // 确保功能名称在第一列
-    const functionCol = saved.find(col => col && col.prop === 'function');
-    const otherCols = saved.filter(col => col && col.prop !== 'function');
-    configs = functionCol ? [functionCol, ...otherCols] : [...defaultColumns];
+    // 过滤掉无效的列配置（null、undefined 或缺少 prop）
+    const validSaved = saved.filter((col: ColumnConfig | null | undefined) => col && col.prop);
+    if (validSaved.length > 0) {
+      // 确保功能名称在第一列
+      const functionCol = validSaved.find((col: ColumnConfig) => col.prop === 'function');
+      const otherCols = validSaved.filter((col: ColumnConfig) => col.prop !== 'function');
+      configs = functionCol ? [functionCol, ...otherCols] : [...defaultColumns];
+    } else {
+      configs = [...defaultColumns];
+    }
   } else {
     configs = [...defaultColumns];
   }
 
   // 检查数据中是否有配置中缺失的字段，自动添加
-  const existingProps = new Set(configs.map(col => col.prop));
+  const existingProps = new Set<string>(configs.map((col: ColumnConfig) => col.prop));
   const allPossibleProps = [
     'function', 'id', 'competitor', 'competitorMore', 'targetYear',
     'personMonths', 'outsourceCost', 'clientGroup', 'tag',
@@ -394,13 +414,13 @@ const initColumnConfigs = () => {
   ];
 
   // 添加缺失的字段（使用默认配置）
-  allPossibleProps.forEach(prop => {
+  allPossibleProps.forEach((prop: string) => {
     if (!existingProps.has(prop)) {
-      const defaultCol = defaultColumns.find(col => col.prop === prop);
+      const defaultCol = defaultColumns.find((col: ColumnConfig) => col.prop === prop);
       if (defaultCol) {
         // 插入到合适的位置（outsourceCost 在人月后面）
         if (prop === 'outsourceCost') {
-          const personMonthsIndex = configs.findIndex(col => col.prop === 'personMonths');
+          const personMonthsIndex = configs.findIndex((col: ColumnConfig) => col.prop === 'personMonths');
           if (personMonthsIndex >= 0) {
             configs.splice(personMonthsIndex + 1, 0, defaultCol);
           } else {
@@ -413,8 +433,29 @@ const initColumnConfigs = () => {
     }
   });
 
+  // 确保所有列都有 sortable 属性（如果没有，默认为 true），并过滤掉无效的列
+  configs = configs.filter((col: ColumnConfig | null | undefined) => col && col.prop).map((col: ColumnConfig) => {
+    if (col.sortable === undefined) {
+      col.sortable = true;
+    }
+    return col;
+  });
+
   columnConfigs.value = configs;
 };
+
+// 列配置（从config加载或使用默认值）
+const columnConfigs = ref<ColumnConfig[]>([]);
+
+// 立即初始化列配置
+initColumnConfigs();
+
+// 安全获取可见列配置（计算属性，确保始终返回有效数据）
+const visibleColumnConfigs = computed(() => {
+  return columnConfigs.value.filter((c): c is ColumnConfig => 
+    !!c && !!c.prop && c.visible !== false
+  );
+});
 
 // 保存列配置到config
 const saveColumnConfigs = () => {
@@ -441,10 +482,10 @@ const dragOverColumnIndex = ref<number | null>(null);
 
 // 获取可见列的索引（在 columnConfigs 中的实际索引）
 const getVisibleColumnIndex = (visibleIndex: number): number | null => {
-  const visibleColumns = columnConfigs.value.filter(c => c.visible !== false);
+  const visibleColumns = columnConfigs.value.filter((c: ColumnConfig | null | undefined) => c && c.prop && c.visible !== false);
   const visibleCol = visibleColumns[visibleIndex];
-  if (!visibleCol) return null;
-  const index = columnConfigs.value.findIndex(c => c.prop === visibleCol.prop);
+  if (!visibleCol || !visibleCol.prop) return null;
+  const index = columnConfigs.value.findIndex((c: ColumnConfig | null | undefined) => c && c.prop === visibleCol.prop);
   return index >= 0 ? index : null;
 };
 
@@ -638,20 +679,20 @@ const tableData = computed(() => {
   // 搜索
   if (searchKeyword.value) {
     const keyword = searchKeyword.value.toLowerCase();
-    data = data.filter(item => item.function?.toLowerCase().includes(keyword));
+    data = data.filter((item: FunctionItem) => item.function?.toLowerCase().includes(keyword));
   }
 
   // 筛选
   if (filters.value.clientGroup) {
-    data = data.filter(item => item.clientGroup === filters.value.clientGroup);
+    data = data.filter((item: FunctionItem) => item.clientGroup === filters.value.clientGroup);
   }
   if (filters.value.competitor) {
-    data = data.filter(item => item.competitor === filters.value.competitor);
+    data = data.filter((item: FunctionItem) => item.competitor === filters.value.competitor);
   }
 
   // 有外包筛选
   if (filters.value.hasOutsource.length > 0) {
-    data = data.filter(item => {
+    data = data.filter((item: FunctionItem) => {
       const hasOutsource = (item.outsourceCost ?? 0) > 0;
       return filters.value.hasOutsource.includes(hasOutsource);
     });
@@ -659,22 +700,52 @@ const tableData = computed(() => {
 
   // 年份筛选
   if (filters.value.targetYears.length > 0) {
-    data = data.filter(item => filters.value.targetYears.includes(item.targetYear));
+    data = data.filter((item: FunctionItem) => filters.value.targetYears.includes(item.targetYear));
   }
 
   // 类型筛选
   if (filters.value.tags.length > 0) {
-    data = data.filter(item => item.tag && filters.value.tags.includes(item.tag));
+    data = data.filter((item: FunctionItem) => item.tag && filters.value.tags.includes(item.tag));
   }
 
   // 阶段筛选
   if (filters.value.phases.length > 0) {
-    data = data.filter(item => item.phase && filters.value.phases.includes(item.phase));
+    data = data.filter((item: FunctionItem) => item.phase && filters.value.phases.includes(item.phase));
   }
 
   // 开发分组筛选
   if (filters.value.developGroups.length > 0) {
-    data = data.filter(item => item.developGroup && filters.value.developGroups.includes(item.developGroup));
+    data = data.filter((item: FunctionItem) => item.developGroup && filters.value.developGroups.includes(item.developGroup));
+  }
+
+  // 排序
+  if (sortConfig.value.prop && sortConfig.value.order) {
+    const prop = sortConfig.value.prop;
+    const order = sortConfig.value.order;
+    
+    data = [...data].sort((a, b) => {
+      let aVal: any = (a as any)[prop];
+      let bVal: any = (b as any)[prop];
+      
+      // 处理 null/undefined
+      if (aVal == null) aVal = '';
+      if (bVal == null) bVal = '';
+      
+      // 处理数字类型
+      if (typeof aVal === 'number' && typeof bVal === 'number') {
+        return order === 'ascending' ? aVal - bVal : bVal - aVal;
+      }
+      
+      // 处理字符串类型
+      const aStr = String(aVal);
+      const bStr = String(bVal);
+      
+      if (order === 'ascending') {
+        return aStr.localeCompare(bStr, 'zh-CN', { numeric: true });
+      } else {
+        return bStr.localeCompare(aStr, 'zh-CN', { numeric: true });
+      }
+    });
   }
 
   // 分页
@@ -684,29 +755,37 @@ const tableData = computed(() => {
   return data.slice(start, end);
 });
 
+// 列排序处理
+const handleColumnSort = (prop: string, order: 'ascending' | 'descending' | null) => {
+  // 使用 tabStore 保存排序状态
+  (tabStore as any).setFunctionListSort(order === null ? null : prop, order);
+  // 排序后重置到第一页
+  pagination.value.page = 1;
+};
+
 const clientGroupOptions = computed(() => {
-  return [...new Set(functionStore.activeFunctionList.map(item => item.clientGroup).filter(Boolean))];
+  return [...new Set<string>(functionStore.activeFunctionList.map((item: FunctionItem) => item.clientGroup).filter((x): x is string => Boolean(x)))];
 });
 
 const competitorOptions = computed(() => {
-  return [...new Set(functionStore.activeFunctionList.map(item => item.competitor).filter(Boolean))];
+  return [...new Set<string>(functionStore.activeFunctionList.map((item: FunctionItem) => item.competitor).filter((x): x is string => Boolean(x)))];
 });
 
 // 筛选选项
 const yearOptions = computed(() => {
-  return [...new Set(functionStore.activeFunctionList.map(item => item.targetYear).filter(Boolean))].sort((a, b) => a - b);
+  return [...new Set<number>(functionStore.activeFunctionList.map((item: FunctionItem) => item.targetYear).filter((x): x is number => Boolean(x)))].sort((a: number, b: number) => a - b);
 });
 
 const tagOptions = computed(() => {
-  return [...new Set(functionStore.activeFunctionList.map(item => item.tag).filter(Boolean))];
+  return [...new Set<string>(functionStore.activeFunctionList.map((item: FunctionItem) => item.tag).filter((x): x is string => Boolean(x)))];
 });
 
 const phaseOptions = computed(() => {
-  return [...new Set(functionStore.activeFunctionList.map(item => item.phase).filter(Boolean))];
+  return [...new Set<string>(functionStore.activeFunctionList.map((item: FunctionItem) => item.phase).filter((x): x is string => Boolean(x)))];
 });
 
 const developGroupOptions = computed(() => {
-  return [...new Set(functionStore.activeFunctionList.map(item => item.developGroup).filter(Boolean))];
+  return [...new Set<string>(functionStore.activeFunctionList.map((item: FunctionItem) => item.developGroup).filter((x): x is string => Boolean(x)))];
 });
 
 // 判断是否有激活的筛选条件
@@ -838,7 +917,15 @@ const handleDetailSave = async (data: Partial<FunctionItem>) => {
 
 // 详情取消
 const handleDetailCancel = () => {
+  // 先切换到查看模式
   drawerEditMode.value = false;
+  // 延迟关闭抽屉，让用户看到切换到查看模式的效果
+  setTimeout(() => {
+    drawerVisible.value = false;
+    drawerEditMode.value = false;
+    drawerIsNew.value = false;
+    currentFunction.value = null;
+  }, 300); // 300ms 延迟，让切换动画完成
 };
 
 // 详情关闭
@@ -937,8 +1024,7 @@ const handleSelectionChange = (selection: FunctionItem[]) => {
 };
 
 onMounted(async () => {
-  // 配置已从HomeView的onMounted中加载到Pinia，这里直接使用
-  // 初始化列配置
+  // 配置已从HomeView的onMounted中加载到Pinia，这里重新初始化列配置以确保使用最新配置
   initColumnConfigs();
 
   // 如果 store 中没有数据，从后端加载

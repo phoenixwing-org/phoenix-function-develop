@@ -486,7 +486,7 @@ const loadDbStatus = async () => {
         error: res.data.data.error,
         message: res.data.data.message,
       };
-      console.log('数据库状态:', dbStatus.value);
+      // console.log('数据库状态:', dbStatus.value);
     } else {
       dbStatus.value = {
         connected: false,

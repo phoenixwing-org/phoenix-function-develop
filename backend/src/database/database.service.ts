@@ -34,23 +34,23 @@ export class DatabaseService implements OnModuleInit {
     try {
       if (this.connection.isConnected) {
         const pgOptions = this.getPostgresOptions();
-        console.log('✅ 数据库连接成功');
-        console.log(`📊 数据库: ${pgOptions.database}`);
-        console.log(`🏠 主机: ${pgOptions.host}:${pgOptions.port}`);
+        // console.log('✅ 数据库连接成功');
+        // console.log(`📊 数据库: ${pgOptions.database}`);
+        // console.log(`🏠 主机: ${pgOptions.host}:${pgOptions.port}`);
         
         // 检查表是否存在
         const tableExists = await this.tableExists('functions');
         
         if (tableExists) {
-          console.log('✅ functions 表已存在');
+          // console.log('✅ functions 表已存在');
           
           // 检查表记录数
           try {
             const countResult = await this.connection.query('SELECT COUNT(*) as count FROM functions');
             const count = parseInt(countResult[0].count);
-            console.log(`📈 当前数据记录数: ${count}`);
+            // console.log(`📈 当前数据记录数: ${count}`);
           } catch (countError: any) {
-            console.warn('⚠️ 无法获取表记录数:', countError.message);
+            // console.warn('⚠️ 无法获取表记录数:', countError.message);
           }
         } else {
           console.warn('⚠️ functions 表不存在，请执行初始化脚本');
@@ -237,7 +237,7 @@ export class DatabaseService implements OnModuleInit {
         `, [tableName]);
         
         const exists = result && result[0] && (result[0].exists === true || result[0].exists === 't' || result[0].exists === true);
-        console.log(`检查表 ${tableName} 是否存在（通过 information_schema）: ${exists}`);
+        // console.log(`检查表 ${tableName} 是否存在（通过 information_schema）: ${exists}`);
         
         if (exists) {
           return true;
@@ -253,14 +253,14 @@ export class DatabaseService implements OnModuleInit {
       // 方法2: 直接查询表（如果表不存在会抛出错误）
       try {
         await this.connection.query(`SELECT 1 FROM "${tableName}" LIMIT 1`);
-        console.log(`✅ 表 ${tableName} 存在（通过直接查询验证）`);
+        // console.log(`✅ 表 ${tableName} 存在（通过直接查询验证）`);
         return true;
       } catch (directError: any) {
         // 如果表不存在，会抛出 "relation does not exist" 错误
         const errorMsg = directError.message || '';
         if (errorMsg.includes('does not exist') || 
             (errorMsg.includes('relation') && errorMsg.includes('does not exist'))) {
-          console.log(`❌ 表 ${tableName} 不存在（直接查询失败）`);
+          // console.log(`❌ 表 ${tableName} 不存在（直接查询失败）`);
           return false;
         }
         // 其他错误（如权限问题），抛出异常让调用者处理
@@ -335,7 +335,7 @@ export class DatabaseService implements OnModuleInit {
         .map(s => s.trim())
         .filter(s => s.length > 0);
 
-      console.log(`📝 开始执行数据库初始化，共 ${statements.length} 条SQL语句...`);
+      // console.log(`📝 开始执行数据库初始化，共 ${statements.length} 条SQL语句...`);
 
       const results = {
         executed: 0,
@@ -357,15 +357,15 @@ export class DatabaseService implements OnModuleInit {
           if (error.message.includes('already exists') || 
               error.message.includes('duplicate') ||
               (error.message.includes('relation') && error.message.includes('already exists'))) {
-            console.log(`⚠️ 跳过已存在的对象: ${error.message.substring(0, 100)}`);
+            // console.log(`⚠️ 跳过已存在的对象: ${error.message.substring(0, 100)}`);
             results.skipped++;
             continue;
           }
           
           const errorMsg = `执行SQL失败: ${error.message}`;
           results.errors.push(errorMsg);
-          console.error(errorMsg);
-          console.error('SQL语句:', statement.substring(0, 200));
+          // console.error(errorMsg);
+          // console.error('SQL语句:', statement.substring(0, 200));
         }
       }
 
@@ -374,7 +374,7 @@ export class DatabaseService implements OnModuleInit {
       
       if (tableCreated) {
         const message = `数据库初始化成功，执行了 ${results.executed} 条SQL语句${results.skipped > 0 ? `，跳过 ${results.skipped} 条已存在的对象` : ''}`;
-        console.log(`✅ ${message}`);
+        // console.log(`✅ ${message}`);
         return {
           success: true,
           message,

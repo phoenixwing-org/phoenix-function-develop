@@ -18,6 +18,7 @@ export interface ColumnConfig {
   width?: number;
   fixed?: 'left' | 'right' | boolean;
   visible?: boolean;
+  sortable?: boolean; // 是否可排序
 }
 
 export interface ConfigData {
@@ -98,11 +99,11 @@ export const useConfigStore = defineStore('config', {
       // 如果前端配置不存在，从后端加载
       try {
         const res = await dataApi.getConfig();
-        console.log('📥 [ConfigStore] 从后端获取配置响应:', res.data);
+        // console.log('📥 [ConfigStore] 从后端获取配置响应:', res.data);
         if (res.data.code === 200 && res.data.data) {
           // 确保所有配置字段存在
           const data = res.data.data as ConfigData;
-          console.log('📋 [ConfigStore] 后端配置原始数据:', JSON.stringify(data, null, 2));
+          // console.log('📋 [ConfigStore] 后端配置原始数据:', JSON.stringify(data, null, 2));
           const newConfig: ConfigData = {
             ...data,
             phases: data.phases || [],
@@ -114,13 +115,13 @@ export const useConfigStore = defineStore('config', {
             tags: data.tags || [],
             developGroups: data.developGroups || [],
           };
-          console.log('✅ [ConfigStore] 处理后配置数据:', JSON.stringify(newConfig, null, 2));
-          console.log('🎨 [ConfigStore] 年份颜色配置:', newConfig.yearColors);
-          console.log('🏷️ [ConfigStore] 标签图标配置:', newConfig.tagIcons);
+          // console.log('✅ [ConfigStore] 处理后配置数据:', JSON.stringify(newConfig, null, 2));
+          // console.log('🎨 [ConfigStore] 年份颜色配置:', newConfig.yearColors);
+          // console.log('🏷️ [ConfigStore] 标签图标配置:', newConfig.tagIcons);
           this.config = newConfig;
           this.loaded = true;
         } else {
-          console.warn('⚠️ [ConfigStore] 配置接口返回异常:', res.data);
+          // console.warn('⚠️ [ConfigStore] 配置接口返回异常:', res.data);
           // 即使接口异常，也标记为已加载，避免重复请求
           this.loaded = true;
         }

@@ -508,18 +508,18 @@ const handleRefresh = async () => {
 const syncFromBackend = async () => {
   try {
     const res = await dataApi.getConfig();
-    console.log('📥 [ConfigManagement] 从后端获取配置响应:', res.data);
+    // console.log('📥 [ConfigManagement] 从后端获取配置响应:', res.data);
     if (res.data.code === 200) {
       const config = res.data.data;
-      console.log('📋 [ConfigManagement] 后端配置数据:', JSON.stringify(config, null, 2));
-      console.log('🎨 [ConfigManagement] 年份颜色配置:', config.yearColors);
-      console.log('🏷️ [ConfigManagement] 标签图标配置:', config.tagIcons);
+      // console.log('📋 [ConfigManagement] 后端配置数据:', JSON.stringify(config, null, 2));
+      // console.log('🎨 [ConfigManagement] 年份颜色配置:', config.yearColors);
+      // console.log('🏷️ [ConfigManagement] 标签图标配置:', config.tagIcons);
       backendConfig.value = JSON.parse(JSON.stringify(config));
       Object.assign(localConfig, config);
       // 同时更新 Pinia store
       const configStore = useConfigStore();
       (configStore as any).setConfig(config);
-      console.log('✅ [ConfigManagement] 配置同步成功');
+      // console.log('✅ [ConfigManagement] 配置同步成功');
       ElMessage.success('配置同步成功');
     }
   } catch (error) {

@@ -86,8 +86,8 @@
                     <div class="chart-header">
                       <span>按年份统计（柱状图）</span>
                       <el-radio-group v-model="barChartUnit" size="small" @change="updateBarChart">
-                        <el-radio-button label="personMonths">人月</el-radio-button>
-                        <el-radio-button label="personYears">人年</el-radio-button>
+                        <el-radio-button value="personMonths">人月</el-radio-button>
+                        <el-radio-button value="personYears">人年</el-radio-button>
                       </el-radio-group>
                     </div>
                   </template>

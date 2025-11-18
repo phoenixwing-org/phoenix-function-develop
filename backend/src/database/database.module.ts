@@ -17,7 +17,7 @@ import { DatabaseService } from './database.service';
         database: configService.get('DB_NAME', 'phoenix-function-develop'),
         entities: [FunctionEntity],
         synchronize: false, // 关闭自动同步，避免创建外键约束（已手动管理表结构）
-        logging: configService.get('NODE_ENV') === 'development',
+        logging: false, // 关闭 SQL 查询日志
         // 连接池配置
         extra: {
           max: 10, // 最大连接数

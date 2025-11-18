@@ -26,7 +26,7 @@ export class DataService {
     try {
       await this.functionRepository.query('SELECT 1');
       this.useDatabase = true;
-      console.log('✅ 数据库连接成功，使用数据库存储');
+      // console.log('✅ 数据库连接成功，使用数据库存储');
       return true;
     } catch (error: any) {
       this.useDatabase = false;
@@ -708,7 +708,63 @@ export class DataService {
   }
 
   /**
-   * 更新单个功能数据
+   * 将前端数据部分字段转换为 Entity 格式（只转换传入的字段）
+   */
+  private convertPartialToEntity(data: any): Partial<FunctionEntity> {
+    const updateData: any = {};
+    
+    // 只处理传入的字段，不设置默认值
+    if (data.function !== undefined) {
+      updateData.functionName = data.function || '';
+    }
+    if (data.competitor !== undefined) {
+      updateData.competitor = data.competitor || '';
+    }
+    if (data.competitorMore !== undefined) {
+      updateData.competitorMore = this.cleanString(data.competitorMore);
+    }
+    if (data.targetYear !== undefined) {
+      updateData.targetYear = this.cleanInteger(data.targetYear, new Date().getFullYear()) || new Date().getFullYear();
+    }
+    if (data.phase !== undefined) {
+      updateData.phase = this.cleanString(data.phase);
+    }
+    if (data.personMonths !== undefined) {
+      updateData.personMonths = this.cleanNumber(data.personMonths, 0);
+    }
+    if (data.outsourceCost !== undefined) {
+      updateData.outsourceCost = this.cleanNumber(data.outsourceCost, 0);
+    }
+    if (data.clientGroup !== undefined) {
+      updateData.clientGroup = data.clientGroup || '';
+    }
+    if (data.tag !== undefined) {
+      updateData.tag = data.tag || '';
+    }
+    if (data.developGroup !== undefined) {
+      updateData.developGroup = data.developGroup || '';
+    }
+    if (data.fatherFunctionId !== undefined) {
+      updateData.fatherFunctionId = this.cleanInteger(data.fatherFunctionId, 0);
+    }
+    if (data.fatherFunction !== undefined) {
+      updateData.fatherFunctionName = this.cleanString(data.fatherFunction);
+    }
+    if (data.attributes !== undefined) {
+      updateData.attributes = this.cleanAttributes(data.attributes);
+    }
+    if (data.remark !== undefined) {
+      updateData.remark = this.cleanString(data.remark) || '';
+    }
+    if (data.requirementDetail !== undefined) {
+      updateData.requirementDetail = this.cleanString(data.requirementDetail) || '';
+    }
+    
+    return updateData;
+  }
+
+  /**
+   * 更新单个功能数据（只更新传入的字段）
    */
   async updateFunction(id: number, data: any): Promise<any> {
     await this.checkDatabaseConnection();
@@ -726,12 +782,16 @@ export class DataService {
       throw new Error(`未找到 ID 为 ${id} 的记录`);
     }
 
-    // 转换为 Entity 格式
-    const entityData = this.convertToEntity(data);
+    // 只转换传入的字段（不设置默认值）
+    const updateData = this.convertPartialToEntity(data);
     
-    // 更新数据（排除 id 字段）
-    const { id: _, ...updateData } = entityData;
+    // 如果没有要更新的字段，直接返回现有数据
+    if (Object.keys(updateData).length === 0) {
+      console.log(`⚠️ ID ${id} 没有需要更新的字段`);
+      return this.convertToFrontendFormat(existing);
+    }
     
+    // 只更新传入的字段
     await this.functionRepository.update(id, updateData);
     
     // 重新查询更新后的数据
@@ -743,7 +803,7 @@ export class DataService {
       throw new Error('更新后无法获取数据');
     }
 
-    console.log(`✅ 已更新 ID ${id} 的记录`);
+    console.log(`✅ 已更新 ID ${id} 的记录，更新字段: ${Object.keys(updateData).join(', ')}`);
     
     // 返回前端格式的数据
     return this.convertToFrontendFormat(updated);
