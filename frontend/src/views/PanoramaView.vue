@@ -200,10 +200,16 @@
           </el-alert>
           <div class="modified-items-list" style="margin-top: 10px;">
             <div v-for="[id, updateData] in (modificationStore as any).modifiedItemsArray" :key="id" class="modified-item">
-              <el-tag size="small" type="warning" style="margin-right: 8px;">ID: {{ id }}</el-tag>
+              <el-tag size="small" type="warning" style="margin-right: 8px;">
+                ID: {{ id }}
+                <span v-if="getFunctionName(id)" style="margin-left: 4px;">{{ getFunctionName(id) }}</span>
+              </el-tag>
               <span class="modified-fields">
-                <span v-for="(value, key) in updateData" :key="key" class="field-change">
-                  {{ key }}: {{ value }}
+                <span v-for="change in getFieldChanges(id, updateData)" :key="change.key" class="field-change">
+                  {{ change.label }}: 
+                  <span style="text-decoration: line-through; color: #909399; margin-right: 4px;">{{ change.oldValue }}</span>
+                  <span style="margin: 0 4px;">→</span>
+                  <span style="color: #67c23a; font-weight: bold;">{{ change.newValue }}</span>
                 </span>
               </span>
             </div>
@@ -319,6 +325,69 @@
       <el-button type="primary" @click="handleSubmit">确定</el-button>
     </template>
   </el-dialog>
+
+  <!-- 批量评估对话框 -->
+  <el-dialog v-model="batchEvaluationDialogVisible" title="批量评估" width="700px" :close-on-click-modal="false">
+    <el-alert type="info" :closable="false" style="margin-bottom: 15px;">
+      <template #default>
+        <div>检测到有 <strong>{{ evaluationModifications.length }}</strong> 条记录修改了人月或费用，需要填写评估理由。</div>
+      </template>
+    </el-alert>
+    
+    <el-form :model="batchEvaluationForm" label-width="120px">
+      <el-form-item label="评估理由" required>
+        <el-input
+          v-model="batchEvaluationForm.reason"
+          type="textarea"
+          :rows="4"
+          placeholder="请输入评估理由（将应用到所有修改的记录）"
+          maxlength="500"
+          show-word-limit
+        />
+      </el-form-item>
+      <el-form-item>
+        <el-checkbox v-model="batchEvaluationForm.autoAdopt">
+          自动采纳这些评估记录（采纳后会自动归档）
+        </el-checkbox>
+      </el-form-item>
+    </el-form>
+
+    <el-divider />
+    
+    <div style="max-height: 300px; overflow-y: auto;">
+      <h4 style="margin-bottom: 10px;">修改记录预览：</h4>
+      <el-table :data="evaluationModifications" border size="small" max-height="250">
+        <el-table-column prop="functionName" label="功能名称" min-width="150" show-overflow-tooltip />
+        <el-table-column label="人月数" width="120">
+          <template #default="{ row }">
+            <span v-if="row.personMonthsChange">
+              <span style="text-decoration: line-through; color: #909399;">{{ row.oldPersonMonths ?? '-' }}</span>
+              <span style="margin: 0 4px;">→</span>
+              <span style="color: #67c23a; font-weight: bold;">{{ row.newPersonMonths ?? '-' }}</span>
+            </span>
+            <span v-else>-</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="外包费用（万元）" width="150">
+          <template #default="{ row }">
+            <span v-if="row.outsourceCostChange">
+              <span style="text-decoration: line-through; color: #909399;">{{ row.oldOutsourceCost ? (row.oldOutsourceCost / 10000).toFixed(2) : '-' }}</span>
+              <span style="margin: 0 4px;">→</span>
+              <span style="color: #67c23a; font-weight: bold;">{{ row.newOutsourceCost ? (row.newOutsourceCost / 10000).toFixed(2) : '-' }}</span>
+            </span>
+            <span v-else>-</span>
+          </template>
+        </el-table-column>
+      </el-table>
+    </div>
+
+    <template #footer>
+      <el-button @click="batchEvaluationDialogVisible = false">取消</el-button>
+      <el-button type="primary" @click="handleBatchEvaluation" :disabled="!batchEvaluationForm.reason?.trim()">
+        确定并继续保存
+      </el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
@@ -330,10 +399,12 @@ import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore, type ConfigData } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { useModificationStore } from '../stores/modificationStore';
+import { useAuthStore } from '../stores/authStore';
 import { getYearColor, panoramaConfig } from '../config/year-color.config';
 import { getContrastColor } from '../utils/color';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import { dataApi } from '../api/data';
+import { evaluationApi } from '../api/evaluation';
 import type { FunctionItem } from '../api/data';
 
 const functionStore = useFunctionStore();
@@ -447,19 +518,24 @@ const dragOverCell = ref<string | null>(null);
 const dialogVisible = ref(false);
 const dialogTitle = ref('编辑功能');
 const editingId = ref<number | null>(null);
-const formData = ref<Partial<FunctionItem>>({
-  function: '',
-  competitor: '',
-  competitorMore: '',
-  targetYear: new Date().getFullYear(),
-  clientGroup: '',
-  tag: '',
-  developGroup: '',
-  phase: '',
-  fatherFunctionId: undefined,
-  fatherFunction: '',
-  personMonths: undefined,
-  outsourceCost: 0,
+const formData = ref<Partial<FunctionItem>>({});
+const authStore = useAuthStore();
+
+// 批量评估相关
+const batchEvaluationDialogVisible = ref(false);
+const evaluationModifications = ref<Array<{
+  id: number;
+  functionName: string;
+  personMonthsChange: boolean;
+  oldPersonMonths?: number | null;
+  newPersonMonths?: number | null;
+  outsourceCostChange: boolean;
+  oldOutsourceCost?: number | null;
+  newOutsourceCost?: number | null;
+}>>([]);
+const batchEvaluationForm = ref({
+  reason: '',
+  autoAdopt: true, // 默认自动采纳
 });
 
 // 从Pinia store获取配置选项
@@ -1025,8 +1101,16 @@ const handleDrop = (targetRow: string | number, targetCol: string | number) => {
 
   // 前端修改数据：更新前端缓存并记录修改
   if (item.id) {
-    // 使用 modificationStore 记录修改
-    (modificationStore as any).addModification(item.id, updateData);
+    // 优先从 modificationStore 中获取原始值（第一次拖动前的值）
+    // 如果还没有记录过，才从 functionStore 中获取（此时还没有更新缓存）
+    // 这样可以确保多次拖动时，始终使用第一次拖动前的原始值
+    let originalItem = (modificationStore as any).getOriginalItem(item.id);
+    if (!originalItem) {
+      originalItem = functionStore.functionList.find(f => f.id === item.id);
+    }
+    
+    // 使用 modificationStore 记录修改，同时保存原始值（只在第一次时保存）
+    (modificationStore as any).addModification(item.id, updateData, originalItem);
     
     // 更新前端缓存
     const updatedItem = { ...item, ...updateData };
@@ -1052,7 +1136,7 @@ const handleTagClick = (item: FunctionItem) => {
   dialogVisible.value = true;
 };
 
-// 提交编辑 - 调用后端API更新
+// 提交编辑 - 先记录到 modificationStore，然后根据是否有评估相关字段决定是否弹出评估对话框
 const handleSubmit = async () => {
   if (!formData.value.function) {
     ElMessage.warning('功能名称不能为空');
@@ -1064,8 +1148,44 @@ const handleSubmit = async () => {
     return;
   }
 
+  // 检查是否有 personMonths 或 outsourceCost 的修改
+  const originalItem = functionStore.functionList.find(item => item.id === editingId.value);
+  if (originalItem) {
+    const hasPersonMonthsChange = formData.value.personMonths !== undefined && 
+      (originalItem.personMonths ?? 0) !== (formData.value.personMonths ?? 0);
+    const hasOutsourceCostChange = formData.value.outsourceCost !== undefined && 
+      (originalItem.outsourceCost ?? 0) !== (formData.value.outsourceCost ?? 0);
+
+    if (hasPersonMonthsChange || hasOutsourceCostChange) {
+      // 如果有评估相关的修改，先记录所有字段的修改到 modificationStore，然后弹出评估对话框
+      (modificationStore as any).addModification(editingId.value, formData.value);
+      
+      // 关闭编辑对话框
+      dialogVisible.value = false;
+      
+      // 弹出批量评估对话框
+      evaluationModifications.value = [{
+        id: editingId.value,
+        functionName: originalItem.function || `功能 ${editingId.value}`,
+        personMonthsChange: hasPersonMonthsChange,
+        oldPersonMonths: originalItem.personMonths ?? null,
+        newPersonMonths: formData.value.personMonths ?? null,
+        outsourceCostChange: hasOutsourceCostChange,
+        oldOutsourceCost: originalItem.outsourceCost ?? null,
+        newOutsourceCost: formData.value.outsourceCost ?? null,
+      }];
+      batchEvaluationForm.value = {
+        reason: '',
+        autoAdopt: true,
+      };
+      batchEvaluationDialogVisible.value = true;
+      return;
+    }
+  }
+
+  // 没有评估相关的修改，直接保存
   try {
-    const res = await dataApi.updateFunction(editingId.value, formData.value);
+    const res = await dataApi.updateFunction(editingId.value, formData.value, authStore.username || undefined);
     if (res.data.code === 200 && res.data.data) {
       // 更新前端缓存
       (functionStore as any).updateFunctionInCache(res.data.data);
@@ -1090,13 +1210,153 @@ const handleSaveAllChanges = async () => {
     return;
   }
 
+  // 检查是否有 personMonths 或 outsourceCost 的修改
+  const modifications = (modificationStore as any).modifiedItemsArray as Array<[number, Partial<FunctionItem>]>;
+  const evaluationItems: Array<{
+    id: number;
+    functionName: string;
+    personMonthsChange: boolean;
+    oldPersonMonths?: number | null;
+    newPersonMonths?: number | null;
+    outsourceCostChange: boolean;
+    oldOutsourceCost?: number | null;
+    newOutsourceCost?: number | null;
+  }> = [];
+
+  for (const [id, updateData] of modifications) {
+    // 优先从 modificationStore 中获取原始值（这是拖拽前的值）
+    const originalItem = (modificationStore as any).getOriginalItem(id) || 
+                         functionStore.functionList.find(item => item.id === id);
+    if (!originalItem) continue;
+
+    // 更严格的比较：只有当 updateData 中明确包含该字段时才检测
+    // 使用原始值进行比较（而不是当前缓存中的值）
+    const hasPersonMonthsChange = updateData.personMonths !== undefined && 
+      (originalItem.personMonths ?? 0) !== (updateData.personMonths ?? 0);
+
+    const hasOutsourceCostChange = updateData.outsourceCost !== undefined && 
+      (originalItem.outsourceCost ?? 0) !== (updateData.outsourceCost ?? 0);
+
+    if (hasPersonMonthsChange || hasOutsourceCostChange) {
+      evaluationItems.push({
+        id,
+        functionName: originalItem.function || `功能 ${id}`,
+        personMonthsChange: hasPersonMonthsChange,
+        oldPersonMonths: originalItem.personMonths ?? null,
+        newPersonMonths: updateData.personMonths ?? null,
+        outsourceCostChange: hasOutsourceCostChange,
+        oldOutsourceCost: originalItem.outsourceCost ?? null,
+        newOutsourceCost: updateData.outsourceCost ?? null,
+      });
+    }
+  }
+
+  // 如果有评估相关的修改，先弹出评估对话框
+  if (evaluationItems.length > 0) {
+    evaluationModifications.value = evaluationItems;
+    batchEvaluationForm.value = {
+      reason: '',
+      autoAdopt: true,
+    };
+    batchEvaluationDialogVisible.value = true;
+    return;
+  }
+
+  // 没有评估相关的修改，直接保存
+  await saveAllModifications();
+};
+
+// 执行批量评估并保存
+const handleBatchEvaluation = async () => {
+  if (!batchEvaluationForm.value.reason?.trim()) {
+    ElMessage.warning('请填写评估理由');
+    return;
+  }
+
+  if (!authStore.username) {
+    ElMessage.error('请先登录');
+    return;
+  }
+
+  try {
+    batchEvaluationDialogVisible.value = false;
+    const loadingMessage = ElMessage({
+      message: '正在创建评估记录...',
+      type: 'info',
+      duration: 0,
+    });
+
+    const evaluationPromises: Promise<any>[] = [];
+
+    // 为每条修改创建评估记录
+    for (const item of evaluationModifications.value) {
+      const modification = (modificationStore as any).getModification(item.id);
+      if (!modification) continue;
+
+      // 创建评估记录
+      const evaluationPromise = evaluationApi.createEvaluation({
+        functionId: item.id,
+        evaluator: authStore.username!,
+        personMonths: modification.personMonths !== undefined ? modification.personMonths : undefined,
+        outsourceCost: modification.outsourceCost !== undefined ? modification.outsourceCost : undefined,
+        reason: batchEvaluationForm.value.reason,
+      }).then(async (res) => {
+        if (res.data.code === 200 && res.data.data) {
+          const evaluation = res.data.data;
+          
+          // 如果自动采纳，更新功能的 adoptedEvaluationId
+          if (batchEvaluationForm.value.autoAdopt) {
+            modification.adoptedEvaluationId = evaluation.id;
+            // 如果采纳，需要归档评估记录
+            await evaluationApi.updateEvaluation(evaluation.id, {
+              status: 'archived',
+            });
+          }
+          
+          return { success: true, id: item.id, evaluationId: evaluation.id };
+        } else {
+          return { success: false, id: item.id, error: res.data.message };
+        }
+      }).catch(error => {
+        return { success: false, id: item.id, error: error.message };
+      });
+
+      evaluationPromises.push(evaluationPromise);
+    }
+
+    const evaluationResults = await Promise.all(evaluationPromises);
+    const evaluationSuccessCount = evaluationResults.filter((r: any) => r.success).length;
+
+    loadingMessage.close();
+
+    if (evaluationSuccessCount === 0) {
+      ElMessage.error('创建评估记录失败，请重试');
+      return;
+    }
+
+    if (evaluationSuccessCount < evaluationModifications.value.length) {
+      ElMessage.warning(`成功创建 ${evaluationSuccessCount} 条评估记录，${evaluationModifications.value.length - evaluationSuccessCount} 条失败`);
+    } else {
+      ElMessage.success(`成功创建 ${evaluationSuccessCount} 条评估记录`);
+    }
+
+    // 评估完成后，继续保存所有修改（包括评估相关的和其他修改）
+    await saveAllModifications();
+  } catch (error: any) {
+    ElMessage.error('批量评估失败：' + (error.message || '未知错误'));
+    console.error('批量评估失败:', error);
+  }
+};
+
+// 保存所有修改（不包含评估逻辑）
+const saveAllModifications = async () => {
   try {
     const savePromises: Promise<any>[] = [];
     const errors: string[] = [];
 
-    // 批量保存所有修改
+    // 批量保存所有修改（会记录 action）
     for (const [id, updateData] of (modificationStore as any).modifiedItemsArray) {
-      const promise = dataApi.updateFunction(id, updateData)
+      const promise = dataApi.updateFunction(id, updateData, authStore.username || undefined)
         .then(res => {
           if (res.data.code === 200 && res.data.data) {
             // 更新前端缓存
@@ -1143,6 +1403,125 @@ const handleSaveAllChanges = async () => {
     ElMessage.error('保存失败：' + (error.message || '未知错误'));
     console.error('保存所有修改失败:', error);
   }
+};
+
+// 获取字段变更列表（只显示实际修改的字段）
+const getFieldChanges = (id: number, updateData: Partial<FunctionItem>) => {
+  const originalItem = (modificationStore as any).getOriginalItem(id);
+  if (!originalItem) {
+    // 如果没有原始值，显示所有修改的字段
+    return Object.entries(updateData).map(([key, value]) => ({
+      key,
+      label: getFieldLabel(key),
+      oldValue: '-',
+      newValue: formatFieldValue(key, value),
+    }));
+  }
+
+  const changes: Array<{
+    key: string;
+    label: string;
+    oldValue: string;
+    newValue: string;
+  }> = [];
+
+  // 字段名映射（中文标签）
+  const fieldLabels: Record<string, string> = {
+    function: '功能名称',
+    competitor: '对标软件',
+    targetYear: '目标年份',
+    clientGroup: '自定义分组',
+    tag: '标签',
+    developGroup: '开发分组',
+    phase: '阶段',
+    personMonths: '人月数',
+    outsourceCost: '外包费用（万元）',
+    fatherFunctionId: '父功能ID',
+    fatherFunction: '父功能',
+    adoptedEvaluationId: '采纳评估ID',
+  };
+
+  // 遍历所有修改的字段，只显示实际有变化的
+  for (const [key, newValue] of Object.entries(updateData)) {
+    const oldValue = (originalItem as any)[key];
+    
+    // 比较值是否真的改变了
+    const hasChanged = (() => {
+      if (oldValue === undefined && newValue === undefined) return false;
+      if (oldValue === null && newValue === null) return false;
+      if (oldValue === newValue) return false;
+      
+      // 对于数字类型，进行数值比较
+      if (typeof oldValue === 'number' && typeof newValue === 'number') {
+        return oldValue !== newValue;
+      }
+      
+      // 对于字符串，进行字符串比较
+      return String(oldValue ?? '') !== String(newValue ?? '');
+    })();
+
+    if (hasChanged) {
+      changes.push({
+        key,
+        label: fieldLabels[key] || key,
+        oldValue: formatFieldValue(key, oldValue),
+        newValue: formatFieldValue(key, newValue),
+      });
+    }
+  }
+
+  return changes;
+};
+
+// 格式化字段值用于显示
+const formatFieldValue = (key: string, value: any): string => {
+  if (value === null || value === undefined) {
+    return '-';
+  }
+  
+  // 外包费用转换为万元
+  if (key === 'outsourceCost' && typeof value === 'number') {
+    return (value / 10000).toFixed(2);
+  }
+  
+  // 人月数显示
+  if (key === 'personMonths' && typeof value === 'number') {
+    return value.toString();
+  }
+  
+  return String(value);
+};
+
+// 获取字段标签
+const getFieldLabel = (key: string): string => {
+  const fieldLabels: Record<string, string> = {
+    function: '功能名称',
+    competitor: '对标软件',
+    targetYear: '目标年份',
+    clientGroup: '自定义分组',
+    tag: '标签',
+    developGroup: '开发分组',
+    phase: '阶段',
+    personMonths: '人月数',
+    outsourceCost: '外包费用（万元）',
+    fatherFunctionId: '父功能ID',
+    fatherFunction: '父功能',
+    adoptedEvaluationId: '采纳评估ID',
+  };
+  return fieldLabels[key] || key;
+};
+
+// 获取功能名称（优先从原始值获取，如果没有则从当前列表获取）
+const getFunctionName = (id: number): string => {
+  // 优先从原始值获取（因为可能已经修改了功能名称）
+  const originalItem = (modificationStore as any).getOriginalItem(id);
+  if (originalItem?.function) {
+    return originalItem.function;
+  }
+  
+  // 如果原始值中没有，从当前列表获取
+  const currentItem = functionStore.functionList.find(item => item.id === id);
+  return currentItem?.function || '';
 };
 
 // 撤销所有修改

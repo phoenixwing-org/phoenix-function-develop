@@ -6,6 +6,8 @@ export const useModificationStore = defineStore('modification', {
   state: () => ({
     // 记录被修改的记录ID和修改数据（使用 Record 而不是 Map）
     modifiedItems: {} as Record<number, Partial<FunctionItem>>,
+    // 记录原始值（在第一次修改时保存）
+    originalItems: {} as Record<number, FunctionItem>,
   }),
 
   getters: {
@@ -25,8 +27,16 @@ export const useModificationStore = defineStore('modification', {
   },
 
   actions: {
-    // 添加或更新修改记录
-    addModification(id: number, updateData: Partial<FunctionItem>) {
+    // 添加或更新修改记录（如果该ID还没有原始值，先保存原始值）
+    // 注意：多次拖动时，只保存第一次拖动前的原始值
+    addModification(id: number, updateData: Partial<FunctionItem>, originalItem?: FunctionItem) {
+      // 如果该ID还没有原始值，且提供了原始值，则保存（只保存一次，即最早的值）
+      // 这样可以确保多次拖动时，始终使用第一次拖动前的原始值进行比较
+      if (!this.originalItems[id] && originalItem) {
+        this.originalItems[id] = { ...originalItem };
+      }
+      
+      // 合并修改数据（多次拖动会累积修改）
       const existingModification = this.modifiedItems[id] || {};
       const mergedUpdate = { ...existingModification, ...updateData };
       this.modifiedItems[id] = mergedUpdate;
@@ -35,16 +45,23 @@ export const useModificationStore = defineStore('modification', {
     // 清除指定ID的修改记录
     clearModification(id: number) {
       delete this.modifiedItems[id];
+      delete this.originalItems[id];
     },
 
     // 清除所有修改记录
     clearAllModifications() {
       this.modifiedItems = {};
+      this.originalItems = {};
     },
 
     // 获取指定ID的修改数据
     getModification(id: number): Partial<FunctionItem> | undefined {
       return this.modifiedItems[id];
+    },
+
+    // 获取指定ID的原始数据
+    getOriginalItem(id: number): FunctionItem | undefined {
+      return this.originalItems[id];
     },
   },
 
