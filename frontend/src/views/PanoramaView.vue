@@ -322,7 +322,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue';
+import { ref, onMounted, onUpdated, nextTick, computed, watch } from 'vue';
 import { Refresh, Camera } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import html2canvas from 'html2canvas';
@@ -1252,6 +1252,43 @@ watch(
   { immediate: true }
 );
 
+// 监听全景图宽度变化，更新单元格列数
+watch(
+  () => panoramaWidth.value,
+  () => {
+    updateCellColumns();
+  }
+);
+
+// 监听行和列数据变化，更新单元格列数
+watch(
+  () => [rows.value, columns.value],
+  () => {
+    updateCellColumns();
+  }
+);
+
+// 更新单元格的列数类名（根据宽度动态调整）
+const updateCellColumns = () => {
+  nextTick(() => {
+    const cells = document.querySelectorAll('.cell');
+    cells.forEach((cell) => {
+      const cellContent = cell.querySelector('.cell-content') as HTMLElement;
+      if (cellContent) {
+        const cellWidth = cell.getBoundingClientRect().width;
+        if (cellWidth >= 300) {
+          cellContent.classList.add('two-columns');
+        } else {
+          cellContent.classList.remove('two-columns');
+        }
+      }
+    });
+  });
+};
+
+// ResizeObserver 用于监听单元格宽度变化
+let resizeObserver: ResizeObserver | null = null;
+
 onMounted(() => {
   // 如果 tagIcons 或 yearColors 为空，强制重新加载（可能是旧缓存）
   if (!configStore.config.tagIcons || configStore.config.tagIcons.length === 0 ||
@@ -1265,6 +1302,34 @@ onMounted(() => {
   if (yearColorConfig.value && yearColorConfig.value.length > 0) {
     initVisibleYears();
   }
+
+  // 初始化单元格列数
+  updateCellColumns();
+
+  // 使用 ResizeObserver 监听单元格宽度变化
+  resizeObserver = new ResizeObserver(() => {
+    updateCellColumns();
+  });
+
+  nextTick(() => {
+    const cells = document.querySelectorAll('.cell');
+    cells.forEach((cell) => {
+      resizeObserver?.observe(cell);
+    });
+  });
+});
+
+onUpdated(() => {
+  // 当数据更新时，重新更新单元格列数
+  updateCellColumns();
+  
+  // 重新观察新的单元格
+  nextTick(() => {
+    const cells = document.querySelectorAll('.cell');
+    cells.forEach((cell) => {
+      resizeObserver?.observe(cell);
+    });
+  });
 });
 </script>
 
@@ -1549,10 +1614,16 @@ onMounted(() => {
 
 .cell-content {
   display: grid;
-  grid-template-columns: 50% 50%;
+  /* 默认单列布局 */
+  grid-template-columns: 1fr;
   gap: 4px;
   align-items: start;
   min-height: auto;
+}
+
+/* 当单元格宽度 >= 200px 时，显示两列 */
+.cell-content.two-columns {
+  grid-template-columns: repeat(2, 1fr);
 }
 
 .cell-content .function-tag {
