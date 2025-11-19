@@ -992,10 +992,7 @@ const handleScreenshot = async () => {
   }
 };
 
-// 暴露刷新方法供父组件调用
-defineExpose({
-  refresh: handleRefresh,
-});
+// defineExpose 将在所有函数定义后调用（见文件末尾）
 
 // 拖拽开始
 const handleDragStart = (item: FunctionItem, event: DragEvent) => {
@@ -1709,6 +1706,12 @@ onUpdated(() => {
       resizeObserver?.observe(cell);
     });
   });
+});
+
+// 暴露方法供父组件调用（必须在所有函数定义之后）
+defineExpose({
+  handleSaveAllChanges,
+  refresh: handleRefresh,
 });
 </script>
 

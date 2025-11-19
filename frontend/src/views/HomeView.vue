@@ -24,7 +24,7 @@
           <div class="tab-buttons">
             <el-button 
               :type="activeTab === 'list' ? 'primary' : 'default'" 
-              @click="activeTab = 'list'; handleTabChange('list')" 
+              @click="handleTabClick('list')" 
               class="tab-button"
             >
               <el-icon><Document /></el-icon>
@@ -32,7 +32,7 @@
             </el-button>
             <el-button 
               :type="activeTab === 'table' ? 'primary' : 'default'" 
-              @click="activeTab = 'table'; handleTabChange('table')" 
+              @click="handleTabClick('table')" 
               class="tab-button"
             >
               <el-icon><Grid /></el-icon>
@@ -40,7 +40,7 @@
             </el-button>
             <el-button 
               :type="activeTab === 'analysis' ? 'primary' : 'default'" 
-              @click="activeTab = 'analysis'; handleTabChange('analysis')" 
+              @click="handleTabClick('analysis')" 
               class="tab-button"
             >
               <el-icon><DataAnalysis /></el-icon>
@@ -48,7 +48,7 @@
             </el-button>
             <el-button 
               :type="activeTab === 'data' ? 'primary' : 'default'" 
-              @click="activeTab = 'data'; handleTabChange('data')" 
+              @click="handleTabClick('data')" 
               class="tab-button"
             >
               <el-icon><FolderOpened /></el-icon>
@@ -56,7 +56,7 @@
             </el-button>
             <el-button 
               :type="activeTab === 'config' ? 'primary' : 'default'" 
-              @click="activeTab = 'config'; handleTabChange('config')" 
+              @click="handleTabClick('config')" 
               class="tab-button"
             >
               <el-icon><Setting /></el-icon>
@@ -83,7 +83,7 @@
       
       <!-- 中间主内容区 -->
       <el-main>
-        <el-tabs v-model="activeTab" @tab-change="handleTabChange">
+        <el-tabs v-model="activeTab" @tab-change="handleTabChangeWithCheck">
           <el-tab-pane name="list">
             <template #label>
               <span class="tab-label">
@@ -136,13 +136,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Refresh, Grid, ArrowLeft, ArrowRight, DataAnalysis, User, SwitchButton, FolderOpened, Setting, Document } from '@element-plus/icons-vue';
+import { Grid, ArrowLeft, ArrowRight, DataAnalysis, User, SwitchButton, FolderOpened, Setting, Document } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { useAuthStore } from '../stores/authStore';
+import { useModificationStore } from '../stores/modificationStore';
 import { useRouter } from 'vue-router';
 import FunctionList from './FunctionList.vue';
 import PanoramaView from './PanoramaView.vue';
@@ -154,6 +155,7 @@ const functionStore = useFunctionStore();
 const configStore = useConfigStore();
 const tabStore = useTabStore();
 const authStore = useAuthStore();
+const modificationStore = useModificationStore();
 const router = useRouter();
 
 // 系统标题（使用公司名，优先从前端配置读取）
@@ -180,6 +182,7 @@ const systemTitle = computed(() => {
 });
 
 const activeTab = ref(tabStore.activeTab); // 从store恢复上次的标签页
+const isHandlingTabSwitch = ref(false); // 标记是否正在处理tab切换（避免重复弹出提示）
 const listRef = ref<InstanceType<typeof FunctionList>>();
 const tableRef = ref<InstanceType<typeof PanoramaView>>();
 const analysisRef = ref<InstanceType<typeof FunctionAnalysis>>();
@@ -192,7 +195,80 @@ const toggleSidebar = () => {
   sidebarCollapsed.value = !sidebarCollapsed.value;
 };
 
-// 标签页切换处理
+// 检查是否有未保存的修改（全景图）
+const checkUnsavedChanges = (): boolean => {
+  return (modificationStore as any).hasUnsavedChanges && activeTab.value === 'table';
+};
+
+// Tab 点击处理
+const handleTabClick = async (tabName: string) => {
+  // 直接切换（提示已在 watch 中处理）
+  activeTab.value = tabName;
+  handleTabChange(tabName);
+};
+
+// 监听 activeTab 变化，提示未保存的修改（不阻止切换，因为有前端缓存）
+watch(activeTab, async (newTab, oldTab) => {
+  // 如果正在处理切换，跳过（避免重复弹出提示）
+  if (isHandlingTabSwitch.value) {
+    return;
+  }
+  
+  // 如果从全景图切换到其他tab，检查未保存的修改
+  if (oldTab === 'table' && newTab !== 'table') {
+    // 检查是否有未保存的修改
+    if ((modificationStore as any).hasUnsavedChanges) {
+      // 标记正在处理切换
+      isHandlingTabSwitch.value = true;
+      
+      // 阻止切换，恢复原tab
+      await nextTick();
+      activeTab.value = 'table';
+      
+      // 弹出确认框（默认返回全景图）
+      try {
+        await ElMessageBox.confirm(
+          `您有 ${(modificationStore as any).modificationCount} 条未保存的修改，修改已缓存。是否继续切换？`,
+          '提示',
+          {
+            type: 'warning',
+            confirmButtonText: '返回全景图',
+            cancelButtonText: '继续切换',
+            distinguishCancelAndClose: true,
+            closeOnClickModal: false, // 不允许点击遮罩关闭
+            closeOnPressEscape: true, // ESC 键关闭（默认返回全景图）
+          }
+        );
+        // 用户选择返回（confirm按钮）
+        // activeTab 已经是 'table'，不需要修改
+        // 重置标记
+        isHandlingTabSwitch.value = false;
+      } catch (action: any) {
+        // 用户选择继续切换（cancel按钮）或关闭对话框
+        if (action === 'cancel') {
+          // 用户选择继续切换
+          isHandlingTabSwitch.value = true; // 保持标记，避免watch再次触发
+          activeTab.value = newTab;
+          handleTabChange(newTab);
+          // 重置标记
+          await nextTick();
+          isHandlingTabSwitch.value = false;
+        } else {
+          // 用户关闭对话框，默认返回全景图
+          isHandlingTabSwitch.value = false;
+        }
+      }
+    }
+  }
+});
+
+// Tab 切换处理（el-tabs 的 @tab-change 事件）
+const handleTabChangeWithCheck = async (tabName: string) => {
+  // 正常切换（提示已在 watch 中处理）
+  handleTabChange(tabName);
+};
+
+// 标签页切换处理（实际执行切换）
 const handleTabChange = (tabName: string) => {
   try {
     (tabStore as any).setActiveTab(tabName);
@@ -201,45 +277,6 @@ const handleTabChange = (tabName: string) => {
     console.error('Tab切换错误:', error);
   }
 };
-
-// 刷新当前标签页（重新渲染视图）
-const handleRefresh = async (tabName: string) => {
-  // 先重新从后端加载数据
-  await loadDataFromBackend();
-  
-  if (tabName === 'list' && listRef.value) {
-    // 触发功能列表重新渲染
-    if (listRef.value.refresh) {
-      listRef.value.refresh();
-    }
-    ElMessage.success('功能列表已刷新');
-  } else if (tabName === 'table' && tableRef.value) {
-    // 触发表格视图重新渲染
-    if (tableRef.value.refresh) {
-      tableRef.value.refresh();
-    }
-    ElMessage.success('全景图已刷新');
-  } else if (tabName === 'analysis' && analysisRef.value) {
-    // 触发分析页面重新渲染
-    if (analysisRef.value.refresh) {
-      analysisRef.value.refresh();
-    }
-    ElMessage.success('分析数据已刷新');
-  } else if (tabName === 'data' && dataRef.value) {
-    // 触发数据管理刷新
-    if (dataRef.value.refresh) {
-      dataRef.value.refresh();
-    }
-    ElMessage.success('数据管理页面已刷新');
-  } else if (tabName === 'config' && configRef.value) {
-    // 触发配置管理重新加载
-    if (configRef.value.loadConfig) {
-      configRef.value.loadConfig();
-    }
-    ElMessage.success('配置管理已刷新');
-  }
-};
-
 
 // 从后端加载数据并缓存
 const loadDataFromBackend = async () => {
@@ -258,6 +295,16 @@ const loadDataFromBackend = async () => {
   }
 };
 
+// 页面刷新前提示
+const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+  if (checkUnsavedChanges()) {
+    // 标准方式：设置 returnValue
+    e.preventDefault();
+    e.returnValue = `您有 ${(modificationStore as any).modificationCount} 条未保存的修改，刷新页面后这些修改将丢失。确定要刷新吗？`;
+    return e.returnValue;
+  }
+};
+
 // 首次加载时拉取配置和数据
 onMounted(async () => {
   // 整页刷新时，强制更新配置（清除旧缓存）
@@ -269,6 +316,14 @@ onMounted(async () => {
   
   // 从后端加载数据并缓存（每次刷新主页时都重新加载）
   await loadDataFromBackend();
+  
+  // 添加页面刷新前提示
+  window.addEventListener('beforeunload', handleBeforeUnload);
+});
+
+// 组件卸载时移除事件监听
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload);
 });
 
 

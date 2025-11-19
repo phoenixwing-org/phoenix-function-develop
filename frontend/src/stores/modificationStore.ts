@@ -73,6 +73,6 @@ export const useModificationStore = defineStore('modification', {
         storage: localStorage,
       },
     ],
-  },
+  } as any,
 });
 

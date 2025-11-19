@@ -103,8 +103,13 @@ export class EvaluationService {
     const evaluations = await this.getEvaluationsByFunction(functionId);
 
     const evaluators = [...new Set(evaluations.map((e) => e.evaluator))];
-    const personMonthsValues = evaluations.map((e) => e.personMonths).filter((v): v is number => v != null);
-    const outsourceCostValues = evaluations.map((e) => e.outsourceCost).filter((v): v is number => v != null);
+    // 只基于不为0的记录计算平均值（排除 null、undefined 和 0）
+    const personMonthsValues = evaluations
+      .map((e) => e.personMonths)
+      .filter((v): v is number => v != null && Number(v) !== 0);
+    const outsourceCostValues = evaluations
+      .map((e) => e.outsourceCost)
+      .filter((v): v is number => v != null && Number(v) !== 0);
 
     let avgPersonMonths: number | undefined;
     if (personMonthsValues.length > 0) {

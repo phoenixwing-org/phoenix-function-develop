@@ -100,6 +100,51 @@ export class ExcelService {
   }
 
   /**
+   * 从文件路径读取Excel文件并转换为JSON数组
+   * @param filePath Excel文件路径
+   */
+  async readExcelFile(filePath: string): Promise<any[]> {
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.readFile(filePath);
+    
+    const worksheet = workbook.worksheets[0];
+    const rows: any[] = [];
+    
+    // 读取表头（第一行）
+    const headers: string[] = [];
+    worksheet.getRow(1).eachCell((cell, colNumber) => {
+      headers[colNumber - 1] = cell.value?.toString() || '';
+    });
+    
+    // 读取数据行（从第二行开始）
+    for (let rowNumber = 2; rowNumber <= worksheet.rowCount; rowNumber++) {
+      const row = worksheet.getRow(rowNumber);
+      const rowData: any = {};
+      
+      headers.forEach((header, index) => {
+        const cell = row.getCell(index + 1);
+        let value = cell.value;
+        
+        // 处理不同类型的值
+        if (value instanceof Date) {
+          value = value.getFullYear();
+        } else if (typeof value === 'object' && value !== null) {
+          value = value.toString();
+        }
+        
+        rowData[header] = value;
+      });
+      
+      // 只添加有数据的行
+      if (Object.keys(rowData).length > 0 && rowData[Object.keys(rowData)[0]]) {
+        rows.push(rowData);
+      }
+    }
+    
+    return rows;
+  }
+
+  /**
    * 导入Excel文件（用于前端上传）
    */
   async importExcel(file: Express.Multer.File): Promise<any[]> {

@@ -896,6 +896,8 @@ const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
       // 如果 data 是完整的功能数据（有 id），直接使用；否则调用 API 更新
       if ((data as FunctionItem).id && Object.keys(data).length > 3) {
         // 这是完整的功能数据（来自采纳操作）
+        // 注意：采纳操作已经在 FunctionDetailView 中通过 dataApi.updateFunction 走后端并记录 Action
+        // 这里只是同步前端缓存，用于更新 UI 显示
         const updatedItem = data as FunctionItem;
         // 更新前端缓存
         (functionStore as any).updateFunctionInCache(updatedItem);
@@ -907,6 +909,11 @@ const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
         refresh();
       } else {
         // 这是部分更新数据，调用 API
+        console.log('📤 前端发送更新数据:', {
+          id: currentFunction.value.id,
+          data: data,
+          author: authStore.username || undefined,
+        });
         res = await dataApi.updateFunction(currentFunction.value.id, data, authStore.username || undefined);
         if (res.data.code === 200 && res.data.data) {
           const updatedItem = res.data.data;
@@ -916,7 +923,7 @@ const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
           // 更新当前功能引用
           currentFunction.value = updatedItem;
           ElMessage.success('更新成功');
-          drawerVisible.value = false;
+          // 退出编辑模式，保持在详情视图（不关闭抽屉）
           drawerEditMode.value = false;
           drawerIsNew.value = false;
           // 触发视图刷新

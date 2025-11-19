@@ -627,8 +627,8 @@ export class DataService {
       const data = fs.readFileSync(filePath, 'utf-8');
       return JSON.parse(data);
     } else if (filename.endsWith('.xlsx')) {
-      // TODO: 实现 Excel 读取
-      throw new Error('Excel 文件读取功能待实现');
+      // 使用 ExcelService 读取 Excel 文件
+      return await this.excelService.readExcelFile(filePath);
     }
     
     throw new Error('不支持的文件格式');
@@ -917,6 +917,8 @@ export class DataService {
       throw new Error('数据库未连接，无法更新。请检查数据库配置和连接状态。');
     }
 
+    console.log(`🔵 updateFunction 调用: id=${id}, author=${author}, data keys=${Object.keys(data).join(', ')}`);
+
     // 检查记录是否存在
     const existing = await this.functionRepository.findOne({
       where: { id },
@@ -929,6 +931,8 @@ export class DataService {
     // 只转换传入的字段（不设置默认值）
     const updateData = this.convertPartialToEntity(data);
     
+    console.log(`🟡 转换后的 updateData keys: ${Object.keys(updateData).join(', ')}`);
+    
     // 如果没有要更新的字段，直接返回现有数据
     if (Object.keys(updateData).length === 0) {
       console.log(`⚠️ ID ${id} 没有需要更新的字段`);
@@ -940,13 +944,59 @@ export class DataService {
     const frontendExisting = this.convertToFrontendFormat(existing);
     const frontendUpdateData = this.convertPartialToFrontendFormat(updateData);
     
+    console.log(`🟢 前端现有数据 keys: ${Object.keys(frontendExisting).join(', ')}`);
+    console.log(`🟢 前端更新数据 keys: ${Object.keys(frontendUpdateData).join(', ')}`);
+    
+    // 深度比较函数，用于判断值是否真正改变
+    const deepEqual = (a: any, b: any): boolean => {
+      // 处理 null 和 undefined
+      if (a === null || a === undefined) {
+        return b === null || b === undefined;
+      }
+      if (b === null || b === undefined) {
+        return false;
+      }
+      
+      // 处理数字类型（考虑精度问题）
+      if (typeof a === 'number' && typeof b === 'number') {
+        // 对于小数，使用较小的精度比较（避免浮点数精度问题）
+        return Math.abs(a - b) < 0.0001;
+      }
+      
+      // 处理字符串
+      if (typeof a === 'string' && typeof b === 'string') {
+        return a.trim() === b.trim();
+      }
+      
+      // 处理布尔值
+      if (typeof a === 'boolean' && typeof b === 'boolean') {
+        return a === b;
+      }
+      
+      // 处理对象和数组
+      if (typeof a === 'object' && typeof b === 'object') {
+        const aStr = JSON.stringify(a, Object.keys(a).sort());
+        const bStr = JSON.stringify(b, Object.keys(b).sort());
+        return aStr === bStr;
+      }
+      
+      // 其他类型直接比较
+      return a === b;
+    };
+    
     for (const [frontendKey, newValue] of Object.entries(frontendUpdateData)) {
       const oldValue = frontendExisting[frontendKey];
       
-      // 只记录实际变更的字段
-      if (JSON.stringify(oldValue) !== JSON.stringify(newValue)) {
+      // 只记录实际变更的字段（使用深度比较）
+      if (!deepEqual(oldValue, newValue)) {
         changes[frontendKey] = [oldValue ?? null, newValue ?? null];
+        console.log(`📝 检测到变更: ${frontendKey} = [${JSON.stringify(oldValue)}, ${JSON.stringify(newValue)}]`);
       }
+    }
+    
+    console.log(`🔍 变更记录统计: 共 ${Object.keys(changes).length} 个字段变更`);
+    if (Object.keys(changes).length > 0) {
+      console.log(`📋 变更字段列表: ${Object.keys(changes).join(', ')}`);
     }
     
     // 只更新传入的字段
@@ -967,7 +1017,8 @@ export class DataService {
     if (Object.keys(changes).length > 0) {
       try {
         const frontendUpdated = this.convertToFrontendFormat(updated);
-        await this.actionService.logAction({
+        console.log(`📤 准备记录 Action: module=function, targetId=${id}, changes=${JSON.stringify(changes)}`);
+        const action = await this.actionService.logAction({
           module: 'function',
           targetId: id,
           actionType: 'edit',
@@ -975,10 +1026,13 @@ export class DataService {
           author,
           description: `编辑功能：${frontendUpdated.function || '未知功能'}`,
         });
+        console.log(`✅ Action 记录成功: ID=${action.id}`);
       } catch (error) {
-        console.error('记录 Action 失败:', error);
+        console.error('❌ 记录 Action 失败:', error);
         // 不抛出错误，避免影响主流程
       }
+    } else {
+      console.log(`⚠️ 没有检测到变更，跳过 Action 记录`);
     }
     
     // 返回前端格式的数据
