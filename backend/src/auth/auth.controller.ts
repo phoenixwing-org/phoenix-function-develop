@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Res, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Get, Body, Res, HttpStatus } from '@nestjs/common';
 import { Response } from 'express';
 import { AuthService } from './auth.service';
 
@@ -84,6 +84,27 @@ export class AuthController {
         message: error.message || '验证失败',
         data: null,
       });
+    }
+  }
+
+  /**
+   * 检查是否允许导入数据
+   */
+  @Get('can-import-data')
+  async canImportData() {
+    try {
+      const canImport = await this.authService.canImportData();
+      return {
+        code: 200,
+        message: 'success',
+        data: { canImport },
+      };
+    } catch (error: any) {
+      return {
+        code: 500,
+        message: error.message || '检查失败',
+        data: null,
+      };
     }
   }
 }

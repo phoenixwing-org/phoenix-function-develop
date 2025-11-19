@@ -1,4 +1,4 @@
-import { Module } from '@nestjs/common';
+import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataController } from './data.controller';
 import { DataService } from './data.service';
@@ -13,7 +13,7 @@ import { DatabaseModule } from '../database/database.module';
 
 @Module({
   imports: [
-    ExcelModule,
+    forwardRef(() => ExcelModule),
     DatabaseModule,
     ActionModule,
     AuthModule, // 导入AuthModule以使用AuthService
@@ -21,6 +21,7 @@ import { DatabaseModule } from '../database/database.module';
   ],
   controllers: [DataController, ConfigController],
   providers: [DataService, ConfigService],
+  exports: [DataService], // 导出 DataService 供 ExcelModule 使用
 })
 export class DataModule {}
 

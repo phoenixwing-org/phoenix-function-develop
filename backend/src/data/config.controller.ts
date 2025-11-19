@@ -83,27 +83,19 @@ export class ConfigController {
   /**
    * 重置配置为默认值（从 config.default.json）
    * @param configKey 可选，如果提供则只重置该配置项，否则重置所有配置
-   * @param resetPassword 重置密码（ADMIN_RESET_PASSWORD）
+   * 需要 CAN_IMPORT_DATA=true 才能执行
    */
   @Post('reset')
-  async resetConfig(@Body() body: { configKey?: string; resetPassword?: string }) {
+  async resetConfig(@Body() body: { configKey?: string }) {
     try {
-      const { configKey, resetPassword } = body;
+      const { configKey } = body;
 
-      // 验证重置密码
-      if (!resetPassword) {
+      // 检查是否允许导入数据（配置恢复也视为数据操作）
+      const canImport = await this.authService.canImportData();
+      if (!canImport) {
         return {
-          code: HttpStatus.BAD_REQUEST,
-          message: '重置密码不能为空',
-          data: null,
-        };
-      }
-
-      const isValid = this.authService.validateResetPassword(resetPassword);
-      if (!isValid) {
-        return {
-          code: HttpStatus.UNAUTHORIZED,
-          message: '重置密码验证失败：密码错误、密码未配置或.env文件修改时间超过6小时',
+          code: HttpStatus.FORBIDDEN,
+          message: '配置恢复功能已禁用或数据库已有数据，请联系管理员',
           data: null,
         };
       }

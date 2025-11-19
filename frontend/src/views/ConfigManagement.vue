@@ -389,7 +389,13 @@
             <span>备份</span>
           </el-button>
 
-          <el-button type="warning" @click="handleRestore" class="action-button" size="default" title="从 config.default.json 恢复为默认配置">
+          <el-button 
+            v-if="canImportData"
+            type="warning" 
+            @click="handleRestore" 
+            class="action-button" 
+            size="default" 
+            title="从 config.default.json 恢复为默认配置">
             <el-icon><FolderOpened /></el-icon>
             <span>恢复默认</span>
           </el-button>
@@ -412,6 +418,7 @@ import { ref, reactive, computed, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Refresh, Document, Download, FolderOpened, Plus } from '@element-plus/icons-vue';
 import { dataApi } from '../api/data';
+import { authApi } from '../api/auth';
 import { useConfigStore, type ColumnConfig } from '../stores/configStore';
 import { DEFAULT_FUNCTION_LIST_COLUMNS } from '../config/columnConfig';
 import { YEAR_OPTIONS, DEFAULT_YEAR_COLORS } from '../config/defaultConfig';
@@ -420,6 +427,9 @@ import PhoenixPage from '../components/PhoenixPage.vue';
 const attributesExpanded = ref(true);
 const syncing = ref(false);
 const saving = ref(false);
+
+// 是否允许导入数据（用于控制恢复按钮显示）
+const canImportData = ref(false);
 
 // 本地配置数据（从数据库加载，初始为空）
 const localConfig = reactive({
@@ -796,8 +806,25 @@ defineExpose({
 });
 
 // 初始化
+// 检查是否允许导入数据
+const checkCanImportData = async () => {
+  try {
+    const res = await authApi.canImportData();
+    if (res.data.code === 200 && res.data.data) {
+      canImportData.value = res.data.data.canImport || false;
+    }
+  } catch (error) {
+    // 静默处理，默认不允许导入
+    canImportData.value = false;
+    if (import.meta.env.DEV) {
+      console.warn('检查导入权限失败:', error);
+    }
+  }
+};
+
 onMounted(() => {
   loadConfig();
+  checkCanImportData();
 });
 </script>
 

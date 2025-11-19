@@ -1,11 +1,18 @@
-import { Controller, Post, UseInterceptors, UploadedFile, Get, Body, Res } from '@nestjs/common';
+import { Controller, Post, UseInterceptors, UploadedFile, Get, Body, Res, HttpStatus, Inject, forwardRef } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { ExcelService } from './excel.service';
+import { AuthService } from '../auth/auth.service';
+import { DataService } from '../data/data.service';
 
 @Controller('api/excel')
 export class ExcelController {
-  constructor(private readonly excelService: ExcelService) {}
+  constructor(
+    private readonly excelService: ExcelService,
+    private readonly authService: AuthService,
+    @Inject(forwardRef(() => DataService))
+    private readonly dataService: DataService,
+  ) {}
 
   @Get('convert')
   async convert() {
@@ -23,12 +30,36 @@ export class ExcelController {
   @Post('import')
   @UseInterceptors(FileInterceptor('file'))
   async import(@UploadedFile() file: Express.Multer.File) {
-    const data = await this.excelService.importExcel(file);
-    return {
-      code: 200,
-      message: '导入成功',
-      data,
-    };
+    // 检查是否允许导入数据
+    const canImport = await this.authService.canImportData();
+    if (!canImport) {
+      return {
+        code: HttpStatus.FORBIDDEN,
+        message: '数据导入功能已禁用或数据库已有数据，请联系管理员',
+        data: null,
+      };
+    }
+
+    try {
+      // 读取 Excel 文件数据
+      const data = await this.excelService.importExcel(file);
+      console.log(`[Excel导入] 从Excel读取到 ${data.length} 条数据`);
+      
+      // 使用与JSON导入相同的算法导入到数据库
+      const result = await this.dataService.importFromJson(undefined, data);
+      
+      return {
+        code: 200,
+        message: `导入成功: 总计 ${result.total} 条，新增 ${result.inserted} 条，更新 ${result.updated} 条`,
+        data: result,
+      };
+    } catch (error: any) {
+      return {
+        code: 500,
+        message: error.message || '导入失败',
+        data: null,
+      };
+    }
   }
 
   @Post('export')

@@ -103,52 +103,39 @@ export class DataController {
   }
 
   @Post('import')
-  async importFromJson(@Body() body: { filename?: string; data?: any[]; resetPassword?: string }) {
+  async importFromJson(@Body() body: { filename?: string; data?: any[] }) {
     try {
-      const { filename, data, resetPassword } = body;
+      const { filename, data } = body;
 
-      // 验证重置密码
-      if (!resetPassword) {
+      // 检查是否允许导入数据
+      const canImport = await this.authService.canImportData();
+      if (!canImport) {
         return {
-          code: HttpStatus.BAD_REQUEST,
-          message: '重置密码不能为空',
-          data: null,
-        };
-      }
-
-      const isValid = this.authService.validateResetPassword(resetPassword);
-      if (!isValid) {
-        return {
-          code: HttpStatus.UNAUTHORIZED,
-          message: '重置密码验证失败：密码错误、密码未配置或.env文件修改时间超过6小时',
+          code: HttpStatus.FORBIDDEN,
+          message: '数据导入功能已禁用或数据库已有数据，请联系管理员',
           data: null,
         };
       }
       
-      // 如果传入了数据数组，优先使用；否则使用文件名
+      // 统一的导入逻辑：如果传入了数据数组，优先使用；否则使用文件名
+      let result;
       if (data && Array.isArray(data)) {
-        const result = await this.dataService.importFromJson(undefined, data);
-        return {
-          code: 200,
-          message: `导入成功: 总计 ${result.total} 条，新增 ${result.inserted} 条，更新 ${result.updated} 条`,
-          data: result,
-        };
+        console.log(`[JSON导入] 接收到 ${data.length} 条数据`);
+        result = await this.dataService.importFromJson(undefined, data);
       } else if (filename) {
-        const result = await this.dataService.importFromJson(filename);
-        return {
-          code: 200,
-          message: `导入成功: 总计 ${result.total} 条，新增 ${result.inserted} 条，更新 ${result.updated} 条`,
-          data: result,
-        };
+        console.log(`[JSON导入] 从文件读取: ${filename}`);
+        result = await this.dataService.importFromJson(filename);
       } else {
         // 默认导入 functions.json
-        const result = await this.dataService.importFromJson();
-        return {
-          code: 200,
-          message: `导入成功: 总计 ${result.total} 条，新增 ${result.inserted} 条，更新 ${result.updated} 条`,
-          data: result,
-        };
+        console.log(`[JSON导入] 使用默认文件: functions.json`);
+        result = await this.dataService.importFromJson();
       }
+      
+      return {
+        code: 200,
+        message: `导入成功: 总计 ${result.total} 条，新增 ${result.inserted} 条，更新 ${result.updated} 条`,
+        data: result,
+      };
     } catch (error: any) {
       return {
         code: 500,

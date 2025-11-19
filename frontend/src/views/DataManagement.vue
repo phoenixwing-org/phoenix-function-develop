@@ -60,11 +60,16 @@
           </template>
 
           <div class="data-actions">
-            <el-button type="primary" @click="handleImport" size="large" class="data-action-button">
+            <el-button 
+              v-if="canImportData" 
+              type="primary" 
+              @click="handleImport" 
+              size="large" 
+              class="data-action-button">
               <el-icon>
                 <Upload />
               </el-icon>
-              <span>导入Excel</span>
+              <span>导入Excel到数据库</span>
             </el-button>
 
             <el-button type="warning" @click="handleExport" size="large" class="data-action-button">
@@ -81,7 +86,12 @@
               <span>保存数据 到后台/data目录的json文件</span>
             </el-button>
 
-            <el-button type="info" @click="handleLoadFromBackend" size="large" class="data-action-button"
+            <el-button 
+              v-if="canImportData"
+              type="info" 
+              @click="handleLoadFromBackend" 
+              size="large" 
+              class="data-action-button"
               :disabled="!dbStatus.connected">
               <el-icon>
                 <Download />
@@ -193,6 +203,7 @@ import { Upload, Document, Download, Setting } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
 import { dataApi } from '../api/data';
+import { authApi } from '../api/auth';
 import PhoenixPage from '../components/PhoenixPage.vue';
 
 const functionStore = useFunctionStore();
@@ -219,6 +230,9 @@ const dbStatus = ref<{
   tableExists: false,
 });
 
+// 是否允许导入数据
+const canImportData = ref(false);
+
 // 更新最后更新时间
 const updateLastUpdateTime = () => {
   if (functionStore.functionList.length === 0) {
@@ -241,12 +255,31 @@ const handleFileChange = async (e: Event) => {
   try {
     const res = await dataApi.importExcel(file);
     if (res.data.code === 200) {
-      (functionStore as any).setFunctionList(res.data.data);
-      updateLastUpdateTime();
-      ElMessage.success('导入成功');
+      const result = res.data.data as any;
+      if (result.total !== undefined) {
+        // 新格式：返回导入结果
+        ElMessage.success(`导入成功: 总计 ${result.total} 条，新增 ${result.inserted} 条，更新 ${result.updated} 条`);
+        
+        // 从后端重新加载数据，更新前端缓存
+        try {
+          await (functionStore as any).loadFromBackend();
+          updateLastUpdateTime();
+        } catch (loadError) {
+          console.error('从后端加载数据失败:', loadError);
+          ElMessage.warning('数据已导入到数据库，但前端缓存更新失败，请刷新页面');
+        }
+      } else {
+        // 旧格式：返回数据列表（兼容性处理）
+        (functionStore as any).setFunctionList(res.data.data);
+        updateLastUpdateTime();
+        ElMessage.success('导入成功');
+      }
+    } else {
+      ElMessage.error(res.data.message || '导入失败');
     }
-  } catch (error) {
-    ElMessage.error('导入失败');
+  } catch (error: any) {
+    const errorMessage = error.response?.data?.message || error.message || '导入失败';
+    ElMessage.error(errorMessage);
     console.error(error);
   }
 
@@ -524,9 +557,26 @@ defineExpose({
   refresh,
 });
 
+// 检查是否允许导入数据
+const checkCanImportData = async () => {
+  try {
+    const res = await authApi.canImportData();
+    if (res.data.code === 200 && res.data.data) {
+      canImportData.value = res.data.data.canImport || false;
+    }
+  } catch (error) {
+    // 静默处理，默认不允许导入
+    canImportData.value = false;
+    if (import.meta.env.DEV) {
+      console.warn('检查导入权限失败:', error);
+    }
+  }
+};
+
 onMounted(() => {
   updateLastUpdateTime();
   loadDbStatus();
+  checkCanImportData();
 });
 </script>
 

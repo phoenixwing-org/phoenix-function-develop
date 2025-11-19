@@ -1,11 +1,16 @@
 import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
-import * as fs from 'fs';
-import * as path from 'path';
+import { FunctionEntity } from '../database/entities/function.entity';
 
 @Injectable()
 export class AuthService {
-  constructor(private configService: ConfigService) {}
+  constructor(
+    private configService: ConfigService,
+    @InjectRepository(FunctionEntity)
+    private readonly functionRepository: Repository<FunctionEntity>,
+  ) {}
 
   /**
    * 验证登录密码
@@ -21,80 +26,31 @@ export class AuthService {
   }
 
   /**
-   * 验证重置密码（用于数据重置操作）
+   * 检查是否允许导入数据
    * 条件：
-   * 1. .env文件的修改日期在6小时内
-   * 2. ADMIN_RESET_PASSWORD不为空
-   * 3. 客户端传入的密码与ADMIN_RESET_PASSWORD相同
+   * 1. CAN_IMPORT_DATA 环境变量必须为 'true'
+   * 2. 数据库中不能有数据（防止意外覆盖）
    */
-  validateResetPassword(password: string): boolean {
-    const resetPassword = this.configService.get<string>('ADMIN_RESET_PASSWORD');
-    
-    // 检查密码是否为空
-    if (!resetPassword || resetPassword.trim() === '') {
+  async canImportData(): Promise<boolean> {
+    // 检查环境变量
+    const canImport = this.configService.get<string>('CAN_IMPORT_DATA');
+    if (canImport !== 'true') {
       return false;
     }
 
-    // 检查密码是否匹配
-    if (password !== resetPassword) {
-      return false;
-    }
-
-    // 检查.env文件的修改时间（6小时内）
-    const envPath = this.getEnvFilePath();
-    if (!envPath || !fs.existsSync(envPath)) {
-      return false;
-    }
-
+    // 检查数据库中是否已有数据
     try {
-      const stats = fs.statSync(envPath);
-      const now = Date.now();
-      const modifiedTime = stats.mtimeMs;
-      const sixHoursInMs = 6 * 60 * 60 * 1000; // 6小时 = 6 * 60 * 60 * 1000 毫秒
-      
-      // 检查文件修改时间是否在6小时内
-      if (now - modifiedTime > sixHoursInMs) {
+      const count = await this.functionRepository.count();
+      if (count > 0) {
+        console.log(`[canImportData] 数据库已有 ${count} 条数据，不允许导入`);
         return false;
       }
-
       return true;
     } catch (error) {
-      console.error('检查.env文件修改时间失败:', error);
+      // 如果数据库连接失败，也不允许导入
+      console.error('[canImportData] 检查数据库数据失败:', error);
       return false;
     }
-  }
-
-  /**
-   * 获取.env文件路径（仅查找 backend/.env）
-   */
-  private getEnvFilePath(): string | null {
-    // __dirname 在编译后可能是 backend/dist/auth/ 或 backend/src/auth/
-    // 从 __dirname 向上两级，找到 backend 目录
-    const backendDir = path.join(__dirname, '../..');
-    const envPath = path.join(backendDir, '.env');
-    
-    if (fs.existsSync(envPath)) {
-      return envPath;
-    }
-
-    // 如果上述方法找不到，尝试从 process.cwd() 查找
-    const cwd = process.cwd();
-    
-    // 如果当前工作目录是 backend，直接查找 .env
-    if (path.basename(cwd) === 'backend') {
-      const envPath = path.join(cwd, '.env');
-      if (fs.existsSync(envPath)) {
-        return envPath;
-      }
-    }
-    
-    // 如果当前工作目录是项目根目录，查找 backend/.env
-    const backendEnvPath = path.join(cwd, 'backend', '.env');
-    if (fs.existsSync(backendEnvPath)) {
-      return backendEnvPath;
-    }
-
-    return null;
   }
 
   /**

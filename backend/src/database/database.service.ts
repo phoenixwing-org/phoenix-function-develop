@@ -143,7 +143,7 @@ export class DatabaseService implements OnModuleInit {
         tableExists = tableCheckResult && tableCheckResult[0] && 
                      (tableCheckResult[0].exists === true || tableCheckResult[0].exists === 't');
         
-        console.log(`表存在检查结果: ${tableExists}`);
+        // console.log(`表存在检查结果: ${tableExists}`);
         
       } catch (tableError: any) {
         // 如果查询 information_schema 失败，尝试直接查询表

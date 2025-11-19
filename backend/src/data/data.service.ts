@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, FindOptionsWhere, Like, In } from 'typeorm';
 import * as fs from 'fs';
@@ -12,6 +12,7 @@ export class DataService {
   private useDatabase: boolean = false;
 
   constructor(
+    @Inject(forwardRef(() => ExcelService))
     private readonly excelService: ExcelService,
     @InjectRepository(FunctionEntity)
     private readonly functionRepository: Repository<FunctionEntity>,
@@ -28,11 +29,11 @@ export class DataService {
     try {
       await this.functionRepository.query('SELECT 1');
       this.useDatabase = true;
-      // console.log('✅ 数据库连接成功，使用数据库存储');
+      console.log('✅ 数据库连接成功');
       return true;
     } catch (error: any) {
       this.useDatabase = false;
-      console.warn('⚠️ 数据库连接失败，使用 JSON 文件存储:', error.message);
+      console.error('❌ 数据库连接失败:', error.message);
       return false;
     }
   }
@@ -102,8 +103,12 @@ export class DataService {
    * 将前端数据格式转换为 Entity（包含数据清理）
    */
   private convertToEntity(item: any): Partial<FunctionEntity> {
+    // 处理 id：Excel/JSON 中的 id 已经在导入前验证过，这里直接使用
+    // id 必须存在、大于 0、不重复（验证在 importFromJson 中完成）
+    const id = parseInt(item.id.toString(), 10);
+    
     return {
-      id: this.cleanInteger(item.id), // id 保持 null，数据库会自动生成
+      id,
       functionName: item.function || '',
       competitor: item.competitor || '',
       competitorMore: this.cleanString(item.competitorMore),
@@ -166,99 +171,50 @@ export class DataService {
   }
 
   /**
-   * 读取JSON数据（兼容模式：优先数据库，失败则使用 JSON 文件）
+   * 从数据库读取所有数据
    * 返回所有数据，包括已删除的（前端会过滤显示）
    */
   async getJsonData(): Promise<any[]> {
-    if (this.useDatabase) {
-      try {
-        // 返回所有数据，包括已删除的
-        const entities = await this.functionRepository.find({
-          order: { id: 'ASC' },
-        });
-        return entities.map(e => ({
-          ...this.convertToFrontendFormat(e),
-          deletedAt: e.deletedAt ? e.deletedAt.toISOString() : null, // 添加 deletedAt 字段
-        }));
-      } catch (error) {
-        console.error('从数据库读取失败，回退到 JSON 文件:', error);
-        this.useDatabase = false;
-      }
+    // 重新检查数据库连接状态
+    await this.checkDatabaseConnection();
+    
+    if (!this.useDatabase) {
+      throw new Error('数据库未连接，无法读取数据。请检查数据库配置和连接状态。');
     }
 
-    // 回退到 JSON 文件
-    if (!fs.existsSync(this.jsonPath)) {
-      return [];
+    try {
+      // 返回所有数据，包括已删除的
+      const entities = await this.functionRepository.find({
+        order: { id: 'ASC' },
+      });
+      console.log(`[getJsonData] 从数据库查询到 ${entities.length} 条记录`);
+      return entities.map(e => ({
+        ...this.convertToFrontendFormat(e),
+        deletedAt: e.deletedAt ? e.deletedAt.toISOString() : null, // 添加 deletedAt 字段
+      }));
+    } catch (error) {
+      console.error('从数据库读取失败:', error);
+      throw new Error(`数据库读取失败: ${error instanceof Error ? error.message : '未知错误'}`);
     }
-    const data = fs.readFileSync(this.jsonPath, 'utf-8');
-    return JSON.parse(data);
   }
 
   /**
    * 获取列表数据（支持分页、排序、筛选）
    */
   async getListData(params: any): Promise<any> {
-    if (this.useDatabase) {
-      try {
-        return await this.getListDataFromDatabase(params);
-      } catch (error) {
-        console.error('从数据库查询失败，回退到 JSON 文件:', error);
-        this.useDatabase = false;
-      }
+    // 重新检查数据库连接状态
+    await this.checkDatabaseConnection();
+    
+    if (!this.useDatabase) {
+      throw new Error('数据库未连接，无法查询数据。请检查数据库配置和连接状态。');
     }
 
-    // 回退到 JSON 文件
-    let data = await this.getJsonData();
-    
-    // 筛选
-    if (params.clientGroup) {
-      data = data.filter(item => item.clientGroup === params.clientGroup);
+    try {
+      return await this.getListDataFromDatabase(params);
+    } catch (error) {
+      console.error('从数据库查询失败:', error);
+      throw new Error(`数据库查询失败: ${error instanceof Error ? error.message : '未知错误'}`);
     }
-    if (params.competitor) {
-      data = data.filter(item => item.competitor === params.competitor);
-    }
-    if (params.targetYear) {
-      data = data.filter(item => item.targetYear === parseInt(params.targetYear));
-    }
-    if (params.tag) {
-      data = data.filter(item => item.tag === params.tag);
-    }
-    if (params.developGroup) {
-      data = data.filter(item => item.developGroup === params.developGroup);
-    }
-    if (params.keyword) {
-      const keyword = params.keyword.toLowerCase();
-      data = data.filter(item => 
-        item.function?.toLowerCase().includes(keyword)
-      );
-    }
-    
-    // 排序
-    if (params.sortBy) {
-      data.sort((a, b) => {
-        const aVal = a[params.sortBy];
-        const bVal = b[params.sortBy];
-        if (params.sortOrder === 'desc') {
-          return bVal > aVal ? 1 : -1;
-        }
-        return aVal > bVal ? 1 : -1;
-      });
-    }
-    
-    // 分页
-    const page = parseInt(params.page) || 1;
-    const pageSize = parseInt(params.pageSize) || 20;
-    const total = data.length;
-    const start = (page - 1) * pageSize;
-    const end = start + pageSize;
-    const list = data.slice(start, end);
-    
-    return {
-      list,
-      total,
-      page,
-      pageSize,
-    };
   }
 
   /**
@@ -324,11 +280,15 @@ export class DataService {
 
     // 获取总数和列表
     const total = await queryBuilder.getCount();
+    console.log(`[getListDataFromDatabase] 查询条件:`, params);
+    console.log(`[getListDataFromDatabase] 查询总数: ${total}`);
+    
     const entities = await queryBuilder
       .skip(skip)
       .take(pageSize)
       .getMany();
 
+    console.log(`[getListDataFromDatabase] 查询到 ${entities.length} 条记录`);
     const list = entities.map(e => this.convertToFrontendFormat(e));
 
     return {
@@ -343,6 +303,7 @@ export class DataService {
    * 获取分组表格数据
    */
   async getTableData(): Promise<any> {
+    // 从数据库读取数据
     const data = await this.getJsonData();
     
     const rows = [...new Set(data.map(item => item.clientGroup).filter(Boolean))];
@@ -369,10 +330,12 @@ export class DataService {
   }
 
   /**
-   * 保存数据到 JSON 文件（仅保存文件，不保存到数据库）
+   * 保存数据到文件（用于备份，数据主要存储在数据库中）
+   * @param data 要保存的数据数组
+   * @param format 保存格式：'json' | 'excel' | 'both'
    */
   async saveData(data: any[], format: string): Promise<any> {
-    // 保存到 JSON 文件
+    // 保存到备份文件（JSON 或 Excel）
     const dataDir = this.getDataDir();
     if (!fs.existsSync(dataDir)) {
       fs.mkdirSync(dataDir, { recursive: true });
@@ -496,23 +459,80 @@ export class DataService {
       throw new Error('数据库未连接，无法导入。请检查数据库配置和连接状态。');
     }
 
-    // 获取数据：优先使用直接传入的数据，否则从文件读取
+    // 检查数据库中是否已有数据，如果有数据则不允许导入（防止意外覆盖）
+    const existingCount = await this.functionRepository.count();
+    if (existingCount > 0) {
+      throw new Error(`数据库已有 ${existingCount} 条数据，不允许导入。如需导入，请先清空数据库。`);
+    }
+
+    // 获取数据：优先使用直接传入的数据，否则从备份文件读取
     let jsonData: any[];
     if (data && Array.isArray(data)) {
       jsonData = data;
     } else if (filename) {
+      // 从备份文件读取（用于数据恢复）
       jsonData = await this.loadSavedFile(filename);
     } else {
-      // 使用默认的 functions.json
-      if (!fs.existsSync(this.jsonPath)) {
-        throw new Error(`JSON 文件不存在: ${this.jsonPath}`);
-      }
-      const fileData = fs.readFileSync(this.jsonPath, 'utf-8');
-      jsonData = JSON.parse(fileData);
+      throw new Error('请提供数据数组或文件名。如需导入数据，请先上传文件或提供数据数组。');
     }
 
     if (!Array.isArray(jsonData)) {
       throw new Error('JSON 数据格式错误，需要数组格式');
+    }
+
+    // 验证所有 id：必须存在、大于 0、不重复
+    const idSet = new Set<number>();
+    const duplicateIds: number[] = [];
+    const invalidIds: Array<{ index: number; id: any; reason: string }> = [];
+
+    for (let i = 0; i < jsonData.length; i++) {
+      const item = jsonData[i];
+      const id = item.id;
+
+      // 检查 id 是否存在
+      if (id === null || id === undefined || id === '') {
+        invalidIds.push({ index: i + 1, id, reason: 'ID 为空' });
+        continue;
+      }
+
+      // 转换为数字
+      const parsedId = parseInt(id.toString(), 10);
+      
+      // 检查是否为有效数字
+      if (isNaN(parsedId)) {
+        invalidIds.push({ index: i + 1, id, reason: 'ID 不是有效数字' });
+        continue;
+      }
+
+      // 检查是否大于 0
+      if (parsedId <= 0) {
+        invalidIds.push({ index: i + 1, id: parsedId, reason: 'ID 必须大于 0' });
+        continue;
+      }
+
+      // 检查是否重复
+      if (idSet.has(parsedId)) {
+        duplicateIds.push(parsedId);
+      } else {
+        idSet.add(parsedId);
+      }
+    }
+
+    // 如果有验证错误，抛出详细错误信息
+    if (invalidIds.length > 0 || duplicateIds.length > 0) {
+      const errorMessages: string[] = [];
+      
+      if (invalidIds.length > 0) {
+        const invalidDetails = invalidIds.map(inv => `第 ${inv.index} 行: ID=${inv.id} (${inv.reason})`).join('; ');
+        errorMessages.push(`无效的 ID: ${invalidDetails}`);
+      }
+      
+      if (duplicateIds.length > 0) {
+        const uniqueDuplicates = [...new Set(duplicateIds)];
+        errorMessages.push(`重复的 ID: ${uniqueDuplicates.sort((a, b) => a - b).join(', ')}`);
+      }
+      
+      throw new Error(errorMessages.join('; '));
     }
 
     console.log(`📥 开始导入 ${jsonData.length} 条数据到数据库（更新/插入模式）...`);
@@ -533,32 +553,26 @@ export class DataService {
         try {
           const entityData = this.convertToEntity(item);
           
-          if (entityData.id) {
-            // 检查是否存在
-            const existing = await this.functionRepository.findOne({
-              where: { id: entityData.id },
-            });
+          // 所有 id 已经在导入前验证过，这里直接使用进行 upsert
+          // 检查是否存在
+          const existing = await this.functionRepository.findOne({
+            where: { id: entityData.id },
+          });
 
-            if (existing) {
-              // 更新
-              await this.functionRepository.update(entityData.id, {
-                ...entityData,
-                id: undefined, // 更新时不需要 id
-              });
-              results.updated++;
-            } else {
-              // 插入（保留原 id）
-              await this.functionRepository.save(entityData);
-              results.inserted++;
-            }
+          if (existing) {
+            // 更新（保留原 id）
+            await this.functionRepository.update(entityData.id, {
+              ...entityData,
+              id: undefined, // 更新时不需要在更新数据中包含 id
+            });
+            results.updated++;
           } else {
-            // 没有 id，直接插入
-            const { id, ...insertData } = entityData;
-            await this.functionRepository.save(insertData);
+            // 插入（使用 Excel/JSON 中的 id）
+            await this.functionRepository.save(entityData);
             results.inserted++;
           }
         } catch (error: any) {
-          const errorMsg = `ID ${item.id || 'N/A'}: ${error.message}`;
+          const errorMsg = `ID ${item.id}: ${error.message}`;
           results.errors.push(errorMsg);
           console.error(`导入失败 ${errorMsg}`, error);
         }

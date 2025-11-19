@@ -1055,6 +1055,11 @@ watch(() => configStore.config?.functionListColumns, () => {
 </script>
 
 <style scoped>
+/* 修改 PhoenixPage 主内容区的 padding */
+:deep(.phoenix-main) {
+  padding: 10px !important;
+}
+
 .function-list {
   width: 100%;
   height: 100%;

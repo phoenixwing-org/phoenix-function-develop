@@ -63,12 +63,22 @@ DB_USERNAME=phoenix-function-develop
 DB_PASSWORD=your_secure_password_here  # ⚠️ 请修改为实际密码
 DB_NAME=phoenix-function-develop
 
+# 登录密码（必填，为空则不允许登录）
+LOGIN_PASSWORD=your_login_password_here
+
+# 数据导入权限控制（可选，仅在安装时需要）
+# CAN_IMPORT_DATA=true  # 设置为 true 允许导入数据，安装完成后建议设置为 false 或删除
+
 # 环境配置
 NODE_ENV=development
 
 # 后端服务端口
 PORT=9201
 ```
+
+**重要说明**：
+- `LOGIN_PASSWORD`：登录密码，**必填**。如果为空，系统将不允许登录。
+- `CAN_IMPORT_DATA`：数据导入权限控制，仅在安装时需要设置为 `true`。安装完成后建议设置为 `false` 或删除该配置项，以禁用数据导入功能。
 
 #### 2.2 如果 .env 不存在，从模板创建
 
@@ -105,7 +115,7 @@ npm run start:dev
 
 **检查点：**
 - ✅ 看到 `✅ 数据库连接成功，使用数据库存储` 表示数据库连接正常
-- ✅ 看到 `⚠️ 数据库连接失败，使用 JSON 文件存储` 表示数据库未连接，会回退到 JSON 文件模式
+- ⚠️ 如果看到数据库连接失败的错误，需要检查数据库配置，系统**不再支持** JSON 文件存储模式
 - ✅ 看到 `后端服务运行在 http://localhost:9201` 表示服务启动成功
 
 #### 4.2 启动前端服务（另一个终端）
@@ -118,6 +128,17 @@ npm run dev
 ### 5. 导入初始数据（可选）
 
 如果数据库表已创建但还没有数据，可以从 JSON 文件导入：
+
+> **注意**：JSON 文件仅用于数据备份和恢复，系统不再支持 JSON 文件存储模式。所有数据必须存储在数据库中。
+
+#### 前提条件
+
+导入数据需要设置环境变量 `CAN_IMPORT_DATA=true`（在 `backend/.env` 文件中）：
+
+```env
+# 数据导入权限控制
+CAN_IMPORT_DATA=true  # 设置为 true 允许导入数据，安装完成后建议设置为 false 或删除此行
+```
 
 #### 方式一：使用 API 接口（推荐）
 
@@ -132,6 +153,15 @@ curl -X POST http://localhost:9201/api/data/import \
 
 打开 `api.http` 文件，找到 "导入数据到数据库" 部分，点击 "Send Request" 按钮。
 
+#### 方式三：通过前端界面导入
+
+1. 登录系统后，进入"数据管理"页面
+2. 点击"导入 JSON 到数据库"按钮
+3. 选择要导入的 JSON 文件
+4. 确认导入操作
+
+> **安全提示**：安装完成后，建议将 `CAN_IMPORT_DATA` 设置为 `false` 或删除该配置项，以禁用数据导入功能，防止未授权操作。
+
 ### 6. 验证初始化
 
 #### 6.1 检查数据库状态
@@ -145,10 +175,13 @@ curl http://localhost:9201/api/data/db-status
 #### 6.2 检查数据
 
 ```bash
-curl http://localhost:9201/api/data/json | head -20
+# 检查数据库中的数据
+curl http://localhost:9201/api/data/list?page=1&pageSize=10
 ```
 
-或者使用 REST Client：打开 `api.http`，点击 "拉取所有 JSON 数据" 请求。
+或者使用 REST Client：打开 `api.http`，点击 "获取列表数据" 请求。
+
+> **注意**：`/api/data/json` 接口返回的是从数据库读取的数据，不是从 JSON 文件读取。JSON 文件仅用于数据备份和恢复。
 
 ## 快速检查清单
 
@@ -182,7 +215,8 @@ curl http://localhost:9201/api/data/json | head -20
    psql -U postgres -d phoenix-function-develop -c "\du"
    ```
 
-4. 如果连接失败，系统会自动回退到 JSON 文件存储模式，不影响基本功能
+4. **重要**：系统**不再支持** JSON 文件存储模式，必须确保数据库连接正常才能使用系统功能
+5. JSON 文件仅用于数据备份和恢复，不能作为主要存储方式
 
 ### Q: 如何确认数据库表已创建？
 
