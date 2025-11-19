@@ -68,11 +68,19 @@ export const dataApi = {
   
   // 获取配置选项（从数据库）
   getConfig: () => 
-    api.get<{ code: number; message: string; data: { company?: { name?: string; author?: string; owner?: string; [key: string]: any }; panorama?: { title?: string; subtitle?: string; width?: number; contrastThreshold?: number }; clientGroups: string[]; competitors: string[]; tags: string[]; developGroups: string[]; phases: string[]; tagIcons: Array<{ tag: string; icon: string }>; yearColors: Array<{ year: number | 'before' | 'after'; label: string; color: string }> } }>('/api/config'),
+    api.get<{ code: number; message: string; data: { company?: { name?: string; author?: string; owner?: string; [key: string]: any }; panorama?: { title?: string; subtitle?: string; width?: number; contrastThreshold?: number }; clientGroups: string[]; competitors: string[]; tags: string[]; developGroups: string[]; phases: string[]; tagIcons: Array<{ tag: string; icon: string }>; yearColors: Array<{ year: number | 'before' | 'after'; label: string; color: string }>; functionListColumns?: any[] } }>('/api/config'),
   
   // 保存配置（到数据库）
   saveConfig: (config: any) =>
     api.post<{ code: number; message: string; data: null }>('/api/config', { data: config }),
+  
+  // 获取默认配置（从 config.default.json）
+  getDefaultConfig: () =>
+    api.get<{ code: number; message: string; data: any }>('/api/config/default'),
+  
+  // 重置配置为默认值（从 config.default.json，可选：只重置某个配置项）
+  resetConfig: (configKey?: string) =>
+    api.post<{ code: number; message: string; data: null }>('/api/config/reset', { configKey }),
   
   // 获取已保存的文件列表
   getSavedFiles: () =>

@@ -5,6 +5,9 @@
       <div class="header-left">
         <h3 class="page-title">{{ title }}</h3>
       </div>
+      <div class="header-center">
+        <slot name="titleCenter"></slot>
+      </div>
       <div class="header-right">
         <slot name="titleActions"></slot>
       </div>
@@ -13,9 +16,9 @@
     <!-- 主体内容区域 -->
     <el-container class="phoenix-container">
       <!-- 左侧主内容区 -->
-      <el-main class="phoenix-main">
+      <div class="phoenix-main">
         <slot name="main"></slot>
-      </el-main>
+      </div>
 
       <!-- 收缩按钮（始终可见） -->
       <div 
@@ -190,6 +193,14 @@ onMounted(() => {
   color: #303133;
 }
 
+.header-center {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 20px;
+}
+
 .header-right {
   display: flex;
   align-items: center;
@@ -199,7 +210,8 @@ onMounted(() => {
 /* 主体容器样式 */
 .phoenix-container {
   flex: 1;
-  height: calc(100vh - 48px);
+  min-height: 0;
+  max-height: calc(100vh - 48px);
   width: 100%;
   display: flex;
   overflow: hidden;
@@ -208,14 +220,14 @@ onMounted(() => {
 
 /* 左侧主内容区样式 */
 .phoenix-main {
-  flex: 1 !important;
+  flex: 1;
   min-width: 0;
-  width: 0; /* 确保 flex 子元素可以收缩 */
-  padding: 20px !important;
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
+  min-height: 0;
+  padding: 20px;
+  overflow-y: auto;
+  overflow-x: hidden;
   background-color: #fff;
-  max-width: none; /* 移除最大宽度限制 */
+  box-sizing: border-box;
 }
 
 /* 右侧属性面板样式 */

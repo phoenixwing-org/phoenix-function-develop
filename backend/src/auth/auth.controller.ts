@@ -37,6 +37,15 @@ export class AuthController {
           },
         });
       } else {
+        // 检查是否因为LOGIN_PASSWORD为空而拒绝登录
+        const loginPassword = process.env.LOGIN_PASSWORD;
+        if (!loginPassword || loginPassword.trim() === '') {
+          return res.status(HttpStatus.UNAUTHORIZED).json({
+            code: 401,
+            message: '登录密码未配置，请联系管理员',
+            data: null,
+          });
+        }
         return res.status(HttpStatus.UNAUTHORIZED).json({
           code: 401,
           message: '密码错误',

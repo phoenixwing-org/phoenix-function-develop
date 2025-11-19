@@ -4,7 +4,7 @@
  */
 
 import { useConfigStore } from '../stores/configStore';
-import { panoramaConfig } from '../config/year-color.config';
+import { getPanoramaConfig } from '../config/year-color.config';
 
 /**
  * 将 hex 颜色转换为 RGB 值
@@ -92,7 +92,7 @@ export function getContrastColor(backgroundColor: string): string {
   // 如果配置值为0或未定义，使用默认值 0.4
   const threshold = (configThreshold && configThreshold > 0) 
     ? configThreshold 
-    : (panoramaConfig.contrastThreshold ?? 0.4);
+    : (getPanoramaConfig().contrastThreshold ?? 0.4);
   
   // 如果亮度小于阈值，使用白色文字；否则使用黑色文字
   return luminance < threshold ? '#fff' : '#000';

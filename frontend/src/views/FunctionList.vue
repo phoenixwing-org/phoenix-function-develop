@@ -1,6 +1,21 @@
 <template>
   <PhoenixPage title="功能列表" :attributes-expanded="attributesExpanded" :attributes-width="320" config-key="function-list"
     @update:attributes-expanded="attributesExpanded = $event">
+    <template #titleCenter>
+      <div class="header-search-toolbar">
+        <el-input v-model="searchKeyword" placeholder="搜索功能名称" style="width: 300px; margin-right: 10px;" clearable
+          @input="loadData" />
+        <el-select v-model="filters.clientGroup" placeholder="自定义分组" clearable style="width: 150px; margin-right: 10px;"
+          @change="loadData">
+          <el-option v-for="item in clientGroupOptions" :key="item" :label="item" :value="item" />
+        </el-select>
+        <el-select v-model="filters.competitor" placeholder="对标软件" clearable style="width: 150px; margin-right: 10px;"
+          @change="loadData">
+          <el-option v-for="item in competitorOptions" :key="item" :label="item" :value="item" />
+        </el-select>
+      </div>
+    </template>
+
     <template #titleActions>
       <el-button type="default" size="small" @click="handleRefresh" title="刷新">
         <el-icon>
@@ -18,46 +33,25 @@
 
     <template #main>
       <div class="function-list">
-        <!-- 搜索和筛选 -->
-        <div class="toolbar">
-          <el-input v-model="searchKeyword" placeholder="搜索功能名称" style="width: 300px; margin-right: 10px;" clearable
-            @input="loadData" />
-          <el-select v-model="filters.clientGroup" placeholder="自定义分组" clearable
-            style="width: 150px; margin-right: 10px;" @change="loadData">
-            <el-option v-for="item in clientGroupOptions" :key="item" :label="item" :value="item" />
-          </el-select>
-          <el-select v-model="filters.competitor" placeholder="对标软件" clearable style="width: 150px; margin-right: 10px;"
-            @change="loadData">
-            <el-option v-for="item in competitorOptions" :key="item" :label="item" :value="item" />
-          </el-select>
-        </div>
 
         <!-- 表格容器 -->
         <div class="table-container">
-          <el-table :data="tableData" style="width: 100%;" @selection-change="handleSelectionChange"
-            v-loading="loading">
+          <el-table :data="tableData" style="width: 100%;" :height="tableHeight"
+            @selection-change="handleSelectionChange" v-loading="loading">
             <el-table-column type="selection" width="55" />
             <template v-for="(col, colIndex) in visibleColumnConfigs" :key="col?.prop || colIndex">
-              <el-table-column
-                v-if="col && col.prop"
-                :prop="col?.prop" :width="col?.width" :fixed="col?.fixed"
+              <el-table-column v-if="col && col.prop" :prop="col?.prop" :width="col?.width" :fixed="col?.fixed"
                 :align="col?.prop === 'outsourceCost' ? 'right' : undefined">
                 <template #header v-if="col && col.prop">
-                  <SortableTableHeader
-                    :label="col?.label || ''"
-                    :sortable="col?.sortable !== false"
-                    :sort-order="(col?.prop && sortConfig.value?.prop === col.prop) ? sortConfig.value?.order : null"
-                    :draggable="col?.prop !== 'function'"
-                    :dragging="isColumnDragging(colIndex)"
-                    :drag-over="dragOverColumnIndex === colIndex"
-                    :fixed="col?.prop === 'function'"
-                    @sort="(order: 'ascending' | 'descending') => col?.prop && handleColumnSort(col.prop, order)"
+                  <SortableTableHeader :label="col?.label || ''" :sortable="col?.sortable !== false"
+                    :sort-order="(col?.prop && sortConfig.prop === col.prop) ? sortConfig.order : null"
+                    :draggable="col?.prop !== 'function'" :dragging="isColumnDragging(colIndex)"
+                    :drag-over="dragOverColumnIndex === colIndex" :fixed="col?.prop === 'function'"
+                    @sort="(order: 'ascending' | 'descending' | null) => col?.prop && handleColumnSort(col.prop, order)"
                     @dragstart="(e: DragEvent) => col?.prop && handleColumnDragStart(colIndex, e)"
                     @dragover="(e: DragEvent) => col?.prop && handleColumnDragOver(e, colIndex)"
-                    @drop="(e: DragEvent) => col?.prop && handleColumnDrop(e, colIndex)"
-                    @dragend="handleColumnDragEnd"
-                    @dragleave="handleColumnDragLeave"
-                  />
+                    @drop="(e: DragEvent) => col?.prop && handleColumnDrop(e, colIndex)" @dragend="handleColumnDragEnd"
+                    @dragleave="handleColumnDragLeave" />
                 </template>
                 <template #default="{ row }" v-if="col && col.prop === 'function'">
                   <el-button link type="primary" @click="handleViewDetail(row)" style="padding: 0;">
@@ -72,10 +66,10 @@
                 </template>
               </el-table-column>
             </template>
-            <el-table-column label="操作" width="200" fixed="right">
+            <el-table-column label="操作" width="80" fixed="right" align="center">
               <template #default="{ row }">
-                <el-button link type="primary" @click="handleViewDetail(row)">详情</el-button>
-                <el-button link type="primary" @click="handleEdit(row)">编辑</el-button>
+                <el-button link type="primary" @click="handleViewDetail(row)" :icon="Document" title="详情" />
+                <el-button link type="primary" @click="handleEdit(row)" :icon="Edit" title="编辑" />
               </template>
             </el-table-column>
           </el-table>
@@ -92,31 +86,6 @@
 
     <template #attributes="{ toggleSection, isSectionExpanded }">
       <div class="attributes-panel">
-        <!-- 数据统计 -->
-        <div class="attributes-section collapsible-section">
-          <div class="section-header" @click="toggleSection('stats')">
-            <h3>数据统计</h3>
-            <el-icon class="collapse-icon" :class="{ 'expanded': isSectionExpanded('stats', true) }">
-              <ArrowDown />
-            </el-icon>
-          </div>
-          <div class="section-content" v-show="isSectionExpanded('stats', true)">
-            <div class="stat-item">
-              <span class="stat-label">总记录数：</span>
-              <span class="stat-value">{{ functionStore.functionList.length }}</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-label">当前显示：</span>
-              <span class="stat-value">{{ tableData.length }}</span>
-            </div>
-            <div class="stat-item">
-              <span class="stat-label">已选中：</span>
-              <span class="stat-value">{{ selectedIds.length }}</span>
-            </div>
-          </div>
-        </div>
-
-        <el-divider />
 
         <!-- 筛选条件 -->
         <div class="attributes-section collapsible-section">
@@ -199,7 +168,8 @@
               <div class="filter-item" v-if="filters.targetYears.length > 0">
                 <span class="filter-label">年份：</span>
                 <el-tag v-for="year in filters.targetYears" :key="year" size="small" closable
-                  @close="filters.targetYears = filters.targetYears.filter((y: number) => y !== year)" style="margin-right: 5px;">
+                  @close="filters.targetYears = filters.targetYears.filter((y: number) => y !== year)"
+                  style="margin-right: 5px;">
                   {{ year }}
                 </el-tag>
               </div>
@@ -213,7 +183,8 @@
               <div class="filter-item" v-if="filters.phases.length > 0">
                 <span class="filter-label">阶段：</span>
                 <el-tag v-for="phase in filters.phases" :key="phase" size="small" closable
-                  @close="filters.phases = filters.phases.filter((p: string) => p !== phase)" style="margin-right: 5px;">
+                  @close="filters.phases = filters.phases.filter((p: string) => p !== phase)"
+                  style="margin-right: 5px;">
                   {{ phase }}
                 </el-tag>
               </div>
@@ -234,25 +205,53 @@
 
         <el-divider />
 
-        <!-- 列显示配置 -->
-        <div class="attributes-section column-config-section collapsible-section">
-          <div class="section-header" @click="toggleSection('columns')">
-            <h3>列显示配置</h3>
-            <el-icon class="collapse-icon" :class="{ 'expanded': isSectionExpanded('columns', true) }">
+        <!-- 数据统计 -->
+        <div class="attributes-section collapsible-section">
+          <div class="section-header" @click="toggleSection('stats')">
+            <h3>数据统计</h3>
+            <el-icon class="collapse-icon" :class="{ 'expanded': isSectionExpanded('stats', true) }">
               <ArrowDown />
             </el-icon>
           </div>
-          <div class="section-content" v-show="isSectionExpanded('columns', true)">
-            <div class="column-config-list">
-              <div v-for="col in columnConfigs" :key="col.prop" class="column-config-item"
-                :class="{ 'fixed-first': col.prop === 'function' }">
-                <el-checkbox v-model="col.visible" @change="saveColumnConfigs" :disabled="col.prop === 'function'">
-                  {{ col.label }}
-                </el-checkbox>
-                <span class="fixed-badge" v-if="col.prop === 'function'">固定</span>
-                <span class="hint-text" v-if="col.prop !== 'function'">（可在列标题拖拽排序）</span>
-              </div>
+          <div class="section-content" v-show="isSectionExpanded('stats', true)">
+            <div class="stat-item">
+              <span class="stat-label">总记录数：</span>
+              <span class="stat-value">{{ functionStore.functionList.length }}</span>
             </div>
+            <div class="stat-item">
+              <span class="stat-label">当前显示：</span>
+              <span class="stat-value">{{ tableData.length }}</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-label">已选中：</span>
+              <span class="stat-value">{{ selectedIds.length }}</span>
+            </div>
+          </div>
+        </div>
+
+        <el-divider />
+
+        <!-- 列显示配置提示 -->
+        <div class="attributes-section">
+          <div class="section-header">
+            <h3>列显示配置</h3>
+          </div>
+          <div class="section-content">
+            <el-alert
+              type="info"
+              :closable="false"
+              show-icon
+            >
+              <template #default>
+                <div style="line-height: 1.6;">
+                  <p>列显示和排序配置可在"配置管理"页面进行设置。</p>
+                  <p style="margin-top: 8px; font-size: 12px; color: #909399;">
+                    • 可在列标题拖拽调整列顺序<br/>
+                    • 点击列标题可进行排序
+                  </p>
+                </div>
+              </template>
+            </el-alert>
           </div>
         </div>
       </div>
@@ -327,13 +326,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed, watch } from 'vue';
+import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { Plus, Refresh, ArrowDown } from '@element-plus/icons-vue';
+import { Plus, Refresh, ArrowDown, Document, Edit } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore, type ColumnConfig } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { useAuthStore } from '../stores/authStore';
+import { DEFAULT_FUNCTION_LIST_COLUMNS } from '../config/columnConfig';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import FunctionDetailView from '../components/FunctionDetailView.vue';
 import SortableTableHeader from '../components/SortableTableHeader.vue';
@@ -361,31 +361,20 @@ const drawerSize = computed(() => {
   return window.innerWidth * 0.85 + 'px';
 });
 
-// 排序状态（从 tabStore 恢复）
-const sortConfig = computed({
-  get: () => tabStore.functionListSort,
-  set: (value: { prop: string | null; order: 'ascending' | 'descending' | null }) => {
-    (tabStore as any).setFunctionListSort(value.prop, value.order);
-  }
+// 表格高度（用于固定表头）
+const windowHeight = ref(window.innerHeight);
+const tableHeight = computed(() => {
+  // 计算可用高度：视口高度 - 标题栏(48px) - 分页栏(约80px) - 内边距(40px)
+  return windowHeight.value - 48 - 80 - 40;
 });
 
-// 默认列配置（功能名称固定第一列，其他可排序）
-// 注意：outsourceCost 默认显示在 personMonths 后面
-const defaultColumns: ColumnConfig[] = [
-  { prop: 'function', label: '功能名称', width: 200, fixed: 'left', visible: true, sortable: true },
-  { prop: 'id', label: 'ID', width: 80, visible: true, sortable: true },
-  { prop: 'competitor', label: '对标软件', width: 150, visible: true, sortable: true },
-  { prop: 'competitorMore', label: '多个竞争方', width: 180, visible: true, sortable: true },
-  { prop: 'targetYear', label: '目标年份', width: 100, visible: true, sortable: true },
-  { prop: 'personMonths', label: '人月', width: 100, visible: true, sortable: true },
-  { prop: 'outsourceCost', label: '外包费用', width: 120, visible: true, sortable: true },
-  { prop: 'clientGroup', label: '自定义分组', width: 120, visible: true, sortable: true },
-  { prop: 'tag', label: '标签', width: 100, visible: true, sortable: true },
-  { prop: 'developGroup', label: '开发分组', width: 120, visible: true, sortable: true },
-  { prop: 'phase', label: '阶段', width: 100, visible: true, sortable: true },
-  { prop: 'fatherFunction', label: '父功能', width: 150, visible: true, sortable: true },
-  { prop: 'fatherFunctionId', label: '父功能ID', width: 100, visible: true, sortable: true },
-];
+// 监听窗口大小变化
+const handleResize = () => {
+  windowHeight.value = window.innerHeight;
+};
+
+// 排序状态（从 tabStore 恢复）
+const sortConfig = computed(() => tabStore.functionListSort);
 
 // 初始化列配置
 const initColumnConfigs = () => {
@@ -399,12 +388,12 @@ const initColumnConfigs = () => {
       // 确保功能名称在第一列
       const functionCol = validSaved.find((col: ColumnConfig) => col.prop === 'function');
       const otherCols = validSaved.filter((col: ColumnConfig) => col.prop !== 'function');
-      configs = functionCol ? [functionCol, ...otherCols] : [...defaultColumns];
+      configs = functionCol ? [functionCol, ...otherCols] : [...DEFAULT_FUNCTION_LIST_COLUMNS];
     } else {
-      configs = [...defaultColumns];
+      configs = [...DEFAULT_FUNCTION_LIST_COLUMNS];
     }
   } else {
-    configs = [...defaultColumns];
+    configs = [...DEFAULT_FUNCTION_LIST_COLUMNS];
   }
 
   // 检查数据中是否有配置中缺失的字段，自动添加
@@ -418,7 +407,7 @@ const initColumnConfigs = () => {
   // 添加缺失的字段（使用默认配置）
   allPossibleProps.forEach((prop: string) => {
     if (!existingProps.has(prop)) {
-      const defaultCol = defaultColumns.find((col: ColumnConfig) => col.prop === prop);
+      const defaultCol = DEFAULT_FUNCTION_LIST_COLUMNS.find((col: ColumnConfig) => col.prop === prop);
       if (defaultCol) {
         // 插入到合适的位置（outsourceCost 在人月后面）
         if (prop === 'outsourceCost') {
@@ -454,29 +443,12 @@ initColumnConfigs();
 
 // 安全获取可见列配置（计算属性，确保始终返回有效数据）
 const visibleColumnConfigs = computed(() => {
-  return columnConfigs.value.filter((c): c is ColumnConfig => 
+  return columnConfigs.value.filter((c): c is ColumnConfig =>
     !!c && !!c.prop && c.visible !== false
   );
 });
 
-// 保存列配置到config
-const saveColumnConfigs = () => {
-  if (!configStore.config) return;
-
-  const newConfig = { ...configStore.config };
-  newConfig.functionListColumns = columnConfigs.value;
-  configStore.setConfig(newConfig);
-
-  // 同时保存到localStorage的config-management
-  try {
-    const frontendConfig = localStorage.getItem('config-management');
-    const parsed = frontendConfig ? JSON.parse(frontendConfig) : {};
-    parsed.functionListColumns = columnConfigs.value;
-    localStorage.setItem('config-management', JSON.stringify(parsed));
-  } catch (e) {
-    console.warn('保存列配置失败:', e);
-  }
-};
+// 列配置的保存已移至配置管理页面，这里不再需要保存功能
 
 // 列标题拖拽排序相关
 const draggedColumnIndex = ref<number | null>(null);
@@ -597,7 +569,8 @@ const handleColumnDrop = (event: DragEvent, visibleIndex: number) => {
   newConfigs.splice(targetActualIndex, 0, dragged);
   columnConfigs.value = newConfigs;
 
-  saveColumnConfigs();
+  // 列配置的保存已移至配置管理页面，这里只更新本地显示
+  // 如需持久化，请到"配置管理"页面保存
 
   draggedColumnIndex.value = null;
   dragOverColumnIndex.value = null;
@@ -724,24 +697,24 @@ const tableData = computed(() => {
   if (sortConfig.value.prop && sortConfig.value.order) {
     const prop = sortConfig.value.prop;
     const order = sortConfig.value.order;
-    
+
     data = [...data].sort((a, b) => {
       let aVal: any = (a as any)[prop];
       let bVal: any = (b as any)[prop];
-      
+
       // 处理 null/undefined
       if (aVal == null) aVal = '';
       if (bVal == null) bVal = '';
-      
+
       // 处理数字类型
       if (typeof aVal === 'number' && typeof bVal === 'number') {
         return order === 'ascending' ? aVal - bVal : bVal - aVal;
       }
-      
+
       // 处理字符串类型
       const aStr = String(aVal);
       const bStr = String(bVal);
-      
+
       if (order === 'ascending') {
         return aStr.localeCompare(bStr, 'zh-CN', { numeric: true });
       } else {
@@ -760,7 +733,16 @@ const tableData = computed(() => {
 // 列排序处理
 const handleColumnSort = (prop: string, order: 'ascending' | 'descending' | null) => {
   // 使用 tabStore 保存排序状态
-  (tabStore as any).setFunctionListSort(order === null ? null : prop, order);
+  // 当 order 为 null 时，只有当 prop 与当前排序的 prop 相同时，才清除排序状态
+  // 这样可以正确识别当前列的排序状态，实现循环切换：null -> ascending -> descending -> null
+  if (order === null && sortConfig.value.prop === prop) {
+    // 清除排序状态（同一列的第三次点击）
+    (tabStore as any).setFunctionListSort(null, null);
+  } else {
+    // 设置新的排序状态
+    (tabStore as any).setFunctionListSort(prop, order);
+  }
+
   // 排序后重置到第一页
   pagination.value.page = 1;
 };
@@ -892,7 +874,7 @@ const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
         ElMessage.error('无法获取功能ID');
         return;
       }
-      
+
       // 如果 data 是完整的功能数据（有 id），直接使用；否则调用 API 更新
       if ((data as FunctionItem).id && Object.keys(data).length > 3) {
         // 这是完整的功能数据（来自采纳操作）
@@ -1056,6 +1038,14 @@ onMounted(async () => {
   if (functionStore.functionList.length === 0) {
     await loadData();
   }
+
+  // 监听窗口大小变化
+  window.addEventListener('resize', handleResize);
+});
+
+onBeforeUnmount(() => {
+  // 移除窗口大小变化监听器
+  window.removeEventListener('resize', handleResize);
 });
 
 // 监听config变化，更新列配置
@@ -1079,29 +1069,35 @@ watch(() => configStore.config?.functionListColumns, () => {
   align-items: center;
 }
 
-.toolbar {
+.header-search-toolbar {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 10px;
-  flex-shrink: 0;
-  margin-bottom: 20px;
 }
 
 .table-container {
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  overflow-x: hidden;
-  max-height: calc(100vh - 250px);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .table-container :deep(.el-table) {
   width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.table-container :deep(.el-table__header-wrapper) {
+  flex-shrink: 0;
 }
 
 .table-container :deep(.el-table__body-wrapper) {
+  flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
 }
 
 .pagination-container {
@@ -1122,14 +1118,6 @@ watch(() => configStore.config?.functionListColumns, () => {
   flex-shrink: 0;
 }
 
-.attributes-section.column-config-section {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-}
-
 .collapsible-section {
   margin-bottom: 10px;
 }
@@ -1140,12 +1128,12 @@ watch(() => configStore.config?.functionListColumns, () => {
   justify-content: space-between;
   cursor: pointer;
   user-select: none;
-  padding: 8px 0;
+  padding: 2px 0;
   transition: background-color 0.2s;
   border-radius: 4px;
   padding-left: 8px;
   padding-right: 8px;
-  margin: -8px -8px 8px -8px;
+  margin: -8px -8px 2px -8px;
 }
 
 .section-header:hover {
@@ -1186,8 +1174,8 @@ watch(() => configStore.config?.functionListColumns, () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
-  padding: 8px 0;
+  margin-bottom: 1px;
+  padding: 2px 0;
 }
 
 .stat-label {
@@ -1204,14 +1192,14 @@ watch(() => configStore.config?.functionListColumns, () => {
 .filter-info {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 5px;
 }
 
 .filter-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 8px 0;
+  padding: 3px 0;
 }
 
 .filter-label {
@@ -1225,7 +1213,7 @@ watch(() => configStore.config?.functionListColumns, () => {
 }
 
 .filter-control-group {
-  margin-bottom: 15px;
+  margin-bottom: 5px;
 }
 
 .filter-control-group-inline {
@@ -1237,7 +1225,7 @@ watch(() => configStore.config?.functionListColumns, () => {
 .filter-control-label {
   font-size: 13px;
   color: #606266;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   font-weight: 500;
   flex-shrink: 0;
 }
@@ -1292,35 +1280,6 @@ watch(() => configStore.config?.functionListColumns, () => {
   text-align: left;
 }
 
-.column-config-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  flex: 1;
-  overflow-y: auto;
-  min-height: 0;
-}
-
-.column-config-item {
-  display: flex;
-  align-items: center;
-  padding: 8px;
-  border: 1px solid #e4e7ed;
-  border-radius: 4px;
-  transition: all 0.2s;
-  background-color: #fff;
-  gap: 8px;
-}
-
-.column-config-item:hover {
-  background-color: #f5f7fa;
-  border-color: #c0c4cc;
-}
-
-.column-config-item.fixed-first {
-  background-color: #f0f9ff;
-  border-color: #b3d8ff;
-}
 
 .hint-text {
   margin-left: auto;

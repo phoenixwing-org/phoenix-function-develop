@@ -1,5 +1,5 @@
 <template>
-  <PhoenixPage title="全景图" :attributes-expanded="attributesExpanded" :attributes-width="400" config-key="panorama-view"
+  <PhoenixPage title="全景图" :attributes-expanded="attributesExpanded" :attributes-width="260" config-key="panorama-view"
     @update:attributes-expanded="attributesExpanded = $event">
     <template #titleActions>
       <el-select v-model="rowGroupBy" placeholder="行分类方式" size="small" style="width: 150px; margin-right: 10px;"
@@ -40,142 +40,138 @@
     </template>
 
     <template #main>
-      <div class="panorama-view">
-        <el-card class="table-card" :style="{ maxWidth: panoramaWidth + 'px', margin: '0 auto' }">
-          <!-- 表格容器 -->
-          <div class="table-wrapper" v-loading="loading">
-            <div v-if="rows.length === 0 || columns.length === 0" class="empty-tip">
-              <el-empty>
-                <template #description>
-                  <div>
-                    <p v-if="functionStore.activeFunctionList.length === 0" style="margin-bottom: 8px;">
-                      <strong>暂无数据</strong>
-                    </p>
-                    <p v-else style="margin-bottom: 8px;">
-                      <strong>筛选后无数据</strong>
-                    </p>
-                    <p v-if="functionStore.activeFunctionList.length === 0" style="color: #909399; font-size: 12px;">
-                      请先导入Excel文件或从数据库加载数据
-                    </p>
-                    <p v-else style="color: #909399; font-size: 12px;">
-                      当前筛选条件下没有匹配的数据，请尝试：
-                      <br />• 调整年份可见性设置
-                      <br />• 取消"只显示有外包的条目"选项
-                      <br />• 更换行/列分类方式
-                    </p>
+      <el-card class="table-card" :style="{ maxWidth: panoramaWidth + 'px', margin: '0 auto' }">
+        <!-- 表格容器 -->
+        <div class="table-wrapper" v-loading="loading">
+          <div v-if="rows.length === 0 || columns.length === 0" class="empty-tip">
+            <el-empty>
+              <template #description>
+                <div>
+                  <p v-if="functionStore.activeFunctionList.length === 0" style="margin-bottom: 8px;">
+                    <strong>暂无数据</strong>
+                  </p>
+                  <p v-else style="margin-bottom: 8px;">
+                    <strong>筛选后无数据</strong>
+                  </p>
+                  <p v-if="functionStore.activeFunctionList.length === 0" style="color: #909399; font-size: 12px;">
+                    请先导入Excel文件或从数据库加载数据
+                  </p>
+                  <p v-else style="color: #909399; font-size: 12px;">
+                    当前筛选条件下没有匹配的数据，请尝试：
+                    <br />• 调整年份可见性设置
+                    <br />• 取消"只显示有外包的条目"选项
+                    <br />• 更换行/列分类方式
+                  </p>
+                </div>
+              </template>
+            </el-empty>
+          </div>
+          <table v-else class="group-table" :style="{ tableLayout: 'fixed' }">
+            <colgroup>
+              <col style="width: 36px;" />
+              <col v-for="col in columns" :key="col" :style="{ width: `calc((100% - 36px) / ${columns.length})` }" />
+            </colgroup>
+            <!-- 屋顶标题行 -->
+            <thead class="roof-header">
+              <tr>
+                <th :colspan="columns.length + 1">
+                  <div class="roof-cell-content">
+                    <div class="roof-title">{{ panoramaTitle }}</div>
+                    <div class="roof-subtitle">{{ panoramaSubtitle }}</div>
                   </div>
-                </template>
-              </el-empty>
-            </div>
-            <table v-else class="group-table" :style="{ tableLayout: 'fixed' }">
-              <colgroup>
-                <col style="width: 36px;" />
-                <col v-for="col in columns" :key="col" :style="{ width: `calc((100% - 36px) / ${columns.length})` }" />
-              </colgroup>
-              <!-- 屋顶标题行 -->
-              <thead class="roof-header">
-                <tr>
-                  <th :colspan="columns.length + 1">
-                    <div class="roof-cell-content">
-                      <div class="roof-title">{{ panoramaTitle }}</div>
-                      <div class="roof-subtitle">{{ panoramaSubtitle }}</div>
-                    </div>
-                  </th>
-                </tr>
-              </thead>
-              <!-- 分类标签行 -->
-              <thead class="category-header">
-                <tr>
-                  <th class="category-cell first-column-header sticky-header sticky-corner vertical-text">
-                    分类
-                  </th>
-                  <th v-for="col in columns" :key="col" class="category-cell col-header">
-                    <div>{{ getColumnLabel(col) }}</div>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="row in rows" :key="row">
-                  <td class="first-column-cell">
-                    <div class="first-column-content">{{ getRowLabel(row) }}</div>
-                  </td>
-                  <td v-for="col in columns" :key="`${row}-${col}`" class="cell"
-                    :class="{ 'drag-over': dragOverCell === `${row}-${col}` }"
-                    @dragover.prevent="handleDragOver(row, col)" @dragleave="handleDragLeave"
-                    @drop="handleDrop(row, col)">
-                    <div class="cell-content">
-                      <div v-for="(item, index) in getCellData(row, col)"
-                        :key="`${row}-${col}-${index}-${item.id ?? item.function ?? 'item'}`" class="function-tag"
-                        :style="{
-                          backgroundColor: getYearColor(item.targetYear),
-                          color: getContrastColor(getYearColor(item.targetYear))
-                        }" draggable="true" @dragstart="handleDragStart(item, $event)" @dragend="handleDragEnd" @dblclick="handleTagClick(item)">
-                        <span v-if="getTagIcon(item.tag)" class="tag-icon">{{ getTagIcon(item.tag) }}</span>
-                        <span class="tag-text">{{ item.function }}</span>
-                        <span v-if="!showOnlyOutsource && hasOutsourceCost(item)" class="outsource-icon"
-                          title="有外包费用">¥</span>
-                        <span v-if="showOnlyOutsource && hasOutsourceCost(item)" class="outsource-cost">
-                          ¥{{ formatOutsourceCost(item.outsourceCost) }}万
-                        </span>
-                        <span v-if="showPersonMonths && item.personMonths != null" class="person-months">
-                          ({{ formatPersonMonths(item.personMonths) }}月)
-                        </span>
-                      </div>
-                      <span v-if="getCellData(row, col).length === 0" class="empty-cell" style="grid-column: 1 / -1;">
-                        -
+                </th>
+              </tr>
+            </thead>
+            <!-- 分类标签行 -->
+            <thead class="category-header">
+              <tr>
+                <th class="category-cell first-column-header sticky-header sticky-corner vertical-text">
+                  分类
+                </th>
+                <th v-for="col in columns" :key="col" class="category-cell col-header">
+                  <div>{{ getColumnLabel(col) }}</div>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="row in rows" :key="row">
+                <td class="first-column-cell">
+                  <div class="first-column-content">{{ getRowLabel(row) }}</div>
+                </td>
+                <td v-for="col in columns" :key="`${row}-${col}`" class="cell"
+                  :class="{ 'drag-over': dragOverCell === `${row}-${col}` }"
+                  @dragover.prevent="handleDragOver(row, col)" @dragleave="handleDragLeave"
+                  @drop="handleDrop(row, col)">
+                  <div class="cell-content">
+                    <div v-for="(item, index) in getCellData(row, col)"
+                      :key="`${row}-${col}-${index}-${item.id ?? item.function ?? 'item'}`" class="function-tag" :style="{
+                        backgroundColor: getYearColor(item.targetYear),
+                        color: getContrastColor(getYearColor(item.targetYear))
+                      }" draggable="true" @dragstart="handleDragStart(item, $event)" @dragend="handleDragEnd"
+                      @dblclick="handleTagClick(item)">
+                      <span v-if="getTagIcon(item.tag)" class="tag-icon">{{ getTagIcon(item.tag) }}</span>
+                      <span class="tag-text">{{ item.function }}</span>
+                      <span v-if="!showOnlyOutsource && hasOutsourceCost(item)" class="outsource-icon"
+                        title="有外包费用">¥</span>
+                      <span v-if="showOnlyOutsource && hasOutsourceCost(item)" class="outsource-cost">
+                        ¥{{ formatOutsourceCost(item.outsourceCost) }}万
+                      </span>
+                      <span v-if="showPersonMonths && item.personMonths != null" class="person-months">
+                        ({{ formatPersonMonths(item.personMonths) }}月)
                       </span>
                     </div>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
+                    <span v-if="getCellData(row, col).length === 0" class="empty-cell" style="grid-column: 1 / -1;">
+                      -
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-          <!-- 图例说明 -->
-          <div v-if="showLegend" class="legend">
-            <div class="legend-section">
-              <span class="legend-title">年份颜色对应关系：</span>
-              <div class="legend-items">
-                <div v-for="(config, index) in yearColorConfig" :key="`year-${config.year}-${index}`"
-                  class="legend-item">
-                  <el-checkbox v-model="visibleYears[getYearKey(config.year)]" @change="handleYearVisibilityChange"
-                    style="margin-right: 8px;" />
-                  <el-tag :style="{
-                    backgroundColor: config.color,
-                    color: getContrastColor(config.color),
-                    border: 'none'
-                  }">
-                    {{ config.label }}
-                  </el-tag>
-                </div>
-              </div>
-            </div>
-            <div class="legend-section">
-              <span class="legend-title">标签图标说明：</span>
-              <div class="legend-items">
-                <div v-for="tagIcon in (configStore.config.tagIcons || [])" :key="tagIcon.tag" class="legend-item">
-                  <span class="tag-icon">{{ tagIcon.icon }}</span>
-                  <span>{{ tagIcon.tag }}</span>
-                </div>
-                <div v-if="!configStore.config.tagIcons || configStore.config.tagIcons.length === 0"
-                  class="legend-item">
-                  <span style="color: #909399; font-size: 12px;">暂无标签图标配置</span>
-                </div>
-              </div>
-            </div>
-            <div class="legend-section">
-              <span class="legend-title">其他标识说明：</span>
-              <div class="legend-items">
-                <div class="legend-item">
-                  <span class="outsource-icon"
-                    style="color: #fff; background-color: #409eff; padding: 2px 4px; border-radius: 2px;">¥</span>
-                  <span>有外包费用</span>
-                </div>
+        <!-- 图例说明 -->
+        <div v-if="showLegend" class="legend">
+          <div class="legend-section">
+            <span class="legend-title">年份颜色对应关系：</span>
+            <div class="legend-items">
+              <div v-for="(config, index) in yearColorConfig" :key="`year-${config.year}-${index}`" class="legend-item">
+                <el-checkbox v-model="visibleYears[getYearKey(config.year)]" @change="handleYearVisibilityChange"
+                  style="margin-right: 8px;" />
+                <el-tag :style="{
+                  backgroundColor: config.color,
+                  color: getContrastColor(config.color),
+                  border: 'none'
+                }">
+                  {{ config.label }}
+                </el-tag>
               </div>
             </div>
           </div>
-        </el-card>
-      </div>
+          <div class="legend-section">
+            <span class="legend-title">标签图标说明：</span>
+            <div class="legend-items">
+              <div v-for="tagIcon in (configStore.config.tagIcons || [])" :key="tagIcon.tag" class="legend-item">
+                <span class="tag-icon">{{ tagIcon.icon }}</span>
+                <span>{{ tagIcon.tag }}</span>
+              </div>
+              <div v-if="!configStore.config.tagIcons || configStore.config.tagIcons.length === 0" class="legend-item">
+                <span style="color: #909399; font-size: 12px;">暂无标签图标配置</span>
+              </div>
+            </div>
+          </div>
+          <div class="legend-section">
+            <span class="legend-title">其他标识说明：</span>
+            <div class="legend-items">
+              <div class="legend-item">
+                <span class="outsource-icon"
+                  style="color: #fff; background-color: #409eff; padding: 2px 4px; border-radius: 2px;">¥</span>
+                <span>有外包费用</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </el-card>
     </template>
 
     <template #attributes>
@@ -199,15 +195,17 @@
             </template>
           </el-alert>
           <div class="modified-items-list" style="margin-top: 10px;">
-            <div v-for="[id, updateData] in (modificationStore as any).modifiedItemsArray" :key="id" class="modified-item">
+            <div v-for="[id, updateData] in (modificationStore as any).modifiedItemsArray" :key="id"
+              class="modified-item">
               <el-tag size="small" type="warning" style="margin-right: 8px;">
                 ID: {{ id }}
                 <span v-if="getFunctionName(id)" style="margin-left: 4px;">{{ getFunctionName(id) }}</span>
               </el-tag>
               <span class="modified-fields">
                 <span v-for="change in getFieldChanges(id, updateData)" :key="change.key" class="field-change">
-                  {{ change.label }}: 
-                  <span style="text-decoration: line-through; color: #909399; margin-right: 4px;">{{ change.oldValue }}</span>
+                  {{ change.label }}:
+                  <span style="text-decoration: line-through; color: #909399; margin-right: 4px;">{{ change.oldValue
+                    }}</span>
                   <span style="margin: 0 4px;">→</span>
                   <span style="color: #67c23a; font-weight: bold;">{{ change.newValue }}</span>
                 </span>
@@ -248,9 +246,6 @@
           <el-checkbox v-model="showAllPersonMonths">
             显示全部人月
           </el-checkbox>
-          <div style="font-size: 12px; color: #909399; margin-top: 4px;">
-            {{ showAllPersonMonths ? '显示1-12人月和多于12人月（包括无记录）' : '只显示存在的人月分类' }}
-          </div>
         </div>
         <div class="setting-item">
           <el-checkbox v-model="showLegend">
@@ -333,17 +328,11 @@
         <div>检测到有 <strong>{{ evaluationModifications.length }}</strong> 条记录修改了人月或费用，需要填写评估理由。</div>
       </template>
     </el-alert>
-    
+
     <el-form :model="batchEvaluationForm" label-width="120px">
       <el-form-item label="评估理由" required>
-        <el-input
-          v-model="batchEvaluationForm.reason"
-          type="textarea"
-          :rows="4"
-          placeholder="请输入评估理由（将应用到所有修改的记录）"
-          maxlength="500"
-          show-word-limit
-        />
+        <el-input v-model="batchEvaluationForm.reason" type="textarea" :rows="4" placeholder="请输入评估理由（将应用到所有修改的记录）"
+          maxlength="500" show-word-limit />
       </el-form-item>
       <el-form-item>
         <el-checkbox v-model="batchEvaluationForm.autoAdopt">
@@ -353,7 +342,7 @@
     </el-form>
 
     <el-divider />
-    
+
     <div style="max-height: 300px; overflow-y: auto;">
       <h4 style="margin-bottom: 10px;">修改记录预览：</h4>
       <el-table :data="evaluationModifications" border size="small" max-height="250">
@@ -371,9 +360,11 @@
         <el-table-column label="外包费用（万元）" width="150">
           <template #default="{ row }">
             <span v-if="row.outsourceCostChange">
-              <span style="text-decoration: line-through; color: #909399;">{{ row.oldOutsourceCost ? (row.oldOutsourceCost / 10000).toFixed(2) : '-' }}</span>
+              <span style="text-decoration: line-through; color: #909399;">{{ row.oldOutsourceCost ?
+                (row.oldOutsourceCost / 10000).toFixed(2) : '-' }}</span>
               <span style="margin: 0 4px;">→</span>
-              <span style="color: #67c23a; font-weight: bold;">{{ row.newOutsourceCost ? (row.newOutsourceCost / 10000).toFixed(2) : '-' }}</span>
+              <span style="color: #67c23a; font-weight: bold;">{{ row.newOutsourceCost ? (row.newOutsourceCost /
+                10000).toFixed(2) : '-' }}</span>
             </span>
             <span v-else>-</span>
           </template>
@@ -400,7 +391,7 @@ import { useConfigStore, type ConfigData } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { useModificationStore } from '../stores/modificationStore';
 import { useAuthStore } from '../stores/authStore';
-import { getYearColor, panoramaConfig } from '../config/year-color.config';
+import { getYearColor, getPanoramaConfig } from '../config/year-color.config';
 import { getContrastColor } from '../utils/color';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import { dataApi } from '../api/data';
@@ -442,7 +433,7 @@ const getInitialPanoramaWidth = (): number => {
   }
   // 否则从config读取默认值
   const panorama = (configStore.config as ConfigData).panorama;
-  return (panorama && panorama.width) || panoramaConfig.width;
+  return (panorama && panorama.width) || getPanoramaConfig().width;
 };
 const panoramaWidth = ref(getInitialPanoramaWidth());
 const refreshKey = ref(0); // 用于强制重新渲染
@@ -1105,17 +1096,17 @@ const handleDrop = (targetRow: string | number, targetCol: string | number) => {
     if (!originalItem) {
       originalItem = functionStore.functionList.find(f => f.id === item.id);
     }
-    
+
     // 使用 modificationStore 记录修改，同时保存原始值（只在第一次时保存）
     (modificationStore as any).addModification(item.id, updateData, originalItem);
-    
+
     // 更新前端缓存
     const updatedItem = { ...item, ...updateData };
     (functionStore as any).updateFunctionInCache(updatedItem);
-    
+
     // 立即触发刷新（因为 updateFunctionInCache 直接修改数组元素，不会触发响应式）
     refreshKey.value++;
-    
+
     ElMessage.success('已移动，请记得保存');
   }
 
@@ -1148,18 +1139,18 @@ const handleSubmit = async () => {
   // 检查是否有 personMonths 或 outsourceCost 的修改
   const originalItem = functionStore.functionList.find(item => item.id === editingId.value);
   if (originalItem) {
-    const hasPersonMonthsChange = formData.value.personMonths !== undefined && 
+    const hasPersonMonthsChange = formData.value.personMonths !== undefined &&
       (originalItem.personMonths ?? 0) !== (formData.value.personMonths ?? 0);
-    const hasOutsourceCostChange = formData.value.outsourceCost !== undefined && 
+    const hasOutsourceCostChange = formData.value.outsourceCost !== undefined &&
       (originalItem.outsourceCost ?? 0) !== (formData.value.outsourceCost ?? 0);
 
     if (hasPersonMonthsChange || hasOutsourceCostChange) {
       // 如果有评估相关的修改，先记录所有字段的修改到 modificationStore，然后弹出评估对话框
       (modificationStore as any).addModification(editingId.value, formData.value);
-      
+
       // 关闭编辑对话框
       dialogVisible.value = false;
-      
+
       // 弹出批量评估对话框
       evaluationModifications.value = [{
         id: editingId.value,
@@ -1222,16 +1213,16 @@ const handleSaveAllChanges = async () => {
 
   for (const [id, updateData] of modifications) {
     // 优先从 modificationStore 中获取原始值（这是拖拽前的值）
-    const originalItem = (modificationStore as any).getOriginalItem(id) || 
-                         functionStore.functionList.find(item => item.id === id);
+    const originalItem = (modificationStore as any).getOriginalItem(id) ||
+      functionStore.functionList.find(item => item.id === id);
     if (!originalItem) continue;
 
     // 更严格的比较：只有当 updateData 中明确包含该字段时才检测
     // 使用原始值进行比较（而不是当前缓存中的值）
-    const hasPersonMonthsChange = updateData.personMonths !== undefined && 
+    const hasPersonMonthsChange = updateData.personMonths !== undefined &&
       (originalItem.personMonths ?? 0) !== (updateData.personMonths ?? 0);
 
-    const hasOutsourceCostChange = updateData.outsourceCost !== undefined && 
+    const hasOutsourceCostChange = updateData.outsourceCost !== undefined &&
       (originalItem.outsourceCost ?? 0) !== (updateData.outsourceCost ?? 0);
 
     if (hasPersonMonthsChange || hasOutsourceCostChange) {
@@ -1300,7 +1291,7 @@ const handleBatchEvaluation = async () => {
       }).then(async (res) => {
         if (res.data.code === 200 && res.data.data) {
           const evaluation = res.data.data;
-          
+
           // 如果自动采纳，更新功能的 adoptedEvaluationId
           if (batchEvaluationForm.value.autoAdopt) {
             modification.adoptedEvaluationId = evaluation.id;
@@ -1309,7 +1300,7 @@ const handleBatchEvaluation = async () => {
               status: 'archived',
             });
           }
-          
+
           return { success: true, id: item.id, evaluationId: evaluation.id };
         } else {
           return { success: false, id: item.id, error: res.data.message };
@@ -1369,7 +1360,7 @@ const saveAllModifications = async () => {
           errors.push(`ID ${id}: ${errorMessage}`);
           return { success: false, id, error: errorMessage };
         });
-      
+
       savePromises.push(promise);
     }
 
@@ -1441,18 +1432,18 @@ const getFieldChanges = (id: number, updateData: Partial<FunctionItem>) => {
   // 遍历所有修改的字段，只显示实际有变化的
   for (const [key, newValue] of Object.entries(updateData)) {
     const oldValue = (originalItem as any)[key];
-    
+
     // 比较值是否真的改变了
     const hasChanged = (() => {
       if (oldValue === undefined && newValue === undefined) return false;
       if (oldValue === null && newValue === null) return false;
       if (oldValue === newValue) return false;
-      
+
       // 对于数字类型，进行数值比较
       if (typeof oldValue === 'number' && typeof newValue === 'number') {
         return oldValue !== newValue;
       }
-      
+
       // 对于字符串，进行字符串比较
       return String(oldValue ?? '') !== String(newValue ?? '');
     })();
@@ -1475,17 +1466,17 @@ const formatFieldValue = (key: string, value: any): string => {
   if (value === null || value === undefined) {
     return '-';
   }
-  
+
   // 外包费用转换为万元
   if (key === 'outsourceCost' && typeof value === 'number') {
     return (value / 10000).toFixed(2);
   }
-  
+
   // 人月数显示
   if (key === 'personMonths' && typeof value === 'number') {
     return value.toString();
   }
-  
+
   return String(value);
 };
 
@@ -1515,7 +1506,7 @@ const getFunctionName = (id: number): string => {
   if (originalItem?.function) {
     return originalItem.function;
   }
-  
+
   // 如果原始值中没有，从当前列表获取
   const currentItem = functionStore.functionList.find(item => item.id === id);
   return currentItem?.function || '';
@@ -1541,13 +1532,13 @@ const handleRevertAllChanges = async () => {
 
     // 重新从后端加载数据，恢复原始数据
     await functionStore.loadFromBackend();
-    
+
     // 清除所有修改记录
     (modificationStore as any).clearAllModifications();
-    
+
     // 刷新视图
     handleRefresh();
-    
+
     ElMessage.success('已撤销所有修改，数据已恢复为原始状态');
   } catch (error: any) {
     // 用户取消操作
@@ -1698,7 +1689,7 @@ onMounted(() => {
 onUpdated(() => {
   // 当数据更新时，重新更新单元格列数
   updateCellColumns();
-  
+
   // 重新观察新的单元格
   nextTick(() => {
     const cells = document.querySelectorAll('.cell');
@@ -1716,15 +1707,14 @@ defineExpose({
 </script>
 
 <style scoped>
-.panorama-view {
-  height: 100%;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  overflow: auto;
+/* 修改 PhoenixPage 主内容区的 padding */
+:deep(.phoenix-main) {
+  padding: 10px !important;
 }
 
 .table-card {
+  height: 100%;
+  width: 100%;
   display: flex;
   flex-direction: column;
   max-height: 100%;
@@ -1732,7 +1722,7 @@ defineExpose({
 }
 
 .table-card :deep(.el-card__body) {
-  padding: 20px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
   overflow: visible;
@@ -2102,8 +2092,8 @@ defineExpose({
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
-  padding: 8px 0;
+  margin-bottom: 2px;
+  padding: 2px 0;
 }
 
 .setting-label {
@@ -2116,8 +2106,8 @@ defineExpose({
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
-  padding: 8px 0;
+  margin-bottom: 4px;
+  padding: 4px 0;
 }
 
 .stat-label {

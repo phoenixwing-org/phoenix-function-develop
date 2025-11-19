@@ -446,7 +446,10 @@ const loadDbStatus = async () => {
       };
     }
   } catch (error: any) {
-    console.error('获取数据库状态失败:', error);
+    // 静默处理数据库状态获取失败
+    if (import.meta.env.DEV) {
+      console.warn('获取数据库状态失败:', error);
+    }
     dbStatus.value = {
       connected: false,
       tableExists: false,

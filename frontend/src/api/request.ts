@@ -32,12 +32,23 @@ api.interceptors.response.use(
     if (error.response) {
       const status = error.response.status;
       const message = error.response.data?.message || '请求失败';
+      const url = error.config?.url || '';
+      
+      // 登录接口的错误由登录页面自己处理，不在这里显示
+      if (url.includes('/api/auth/login')) {
+        return Promise.reject(error);
+      }
       
       // 401 未授权，清除 token 并跳转到登录页
       if (status === 401) {
         const authStore = useAuthStore();
         (authStore as any).clearToken();
-        ElMessage.error('登录已过期，请重新登录');
+        // 优先显示后端返回的错误消息，如果没有则显示默认消息
+        if (message && message !== '请求失败') {
+          ElMessage.error(message);
+        } else {
+          ElMessage.error('登录已过期，请重新登录');
+        }
         router.push('/login');
       } else {
         ElMessage.error(message);

@@ -1,12 +1,14 @@
-import { Controller, Get, Post, Query, Body } from '@nestjs/common';
+import { Controller, Get, Post, Query, Body, HttpStatus } from '@nestjs/common';
 import { DataService } from './data.service';
 import { DatabaseService } from '../database/database.service';
+import { AuthService } from '../auth/auth.service';
 
 @Controller('api/data')
 export class DataController {
   constructor(
     private readonly dataService: DataService,
     private readonly databaseService: DatabaseService,
+    private readonly authService: AuthService,
   ) {}
 
   @Get('json')
@@ -101,9 +103,27 @@ export class DataController {
   }
 
   @Post('import')
-  async importFromJson(@Body() body: { filename?: string; data?: any[] }) {
+  async importFromJson(@Body() body: { filename?: string; data?: any[]; resetPassword?: string }) {
     try {
-      const { filename, data } = body;
+      const { filename, data, resetPassword } = body;
+
+      // 验证重置密码
+      if (!resetPassword) {
+        return {
+          code: HttpStatus.BAD_REQUEST,
+          message: '重置密码不能为空',
+          data: null,
+        };
+      }
+
+      const isValid = this.authService.validateResetPassword(resetPassword);
+      if (!isValid) {
+        return {
+          code: HttpStatus.UNAUTHORIZED,
+          message: '重置密码验证失败：密码错误、密码未配置或.env文件修改时间超过6小时',
+          data: null,
+        };
+      }
       
       // 如果传入了数据数组，优先使用；否则使用文件名
       if (data && Array.isArray(data)) {

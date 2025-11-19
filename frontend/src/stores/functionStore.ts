@@ -35,28 +35,26 @@ export const useFunctionStore = defineStore('function', {
           throw new Error(res.data.message || '加载数据失败');
         }
       } catch (error: any) {
-        console.error('从后端加载数据失败:', error);
-        // 输出更详细的错误信息
-        let errorMessage = '加载数据失败';
-        if (error.response) {
-          console.error('响应状态:', error.response.status);
-          console.error('响应数据:', error.response.data);
-          errorMessage = `请求失败 (${error.response.status}): ${error.response.data?.message || error.message}`;
-        } else if (error.request) {
-          console.error('请求已发出但没有收到响应:', error.request);
-          errorMessage = '无法连接到后端服务，请检查后端是否运行在 http://localhost:9201';
-        } else {
-          console.error('请求配置错误:', error.message);
-          errorMessage = `请求配置错误: ${error.message}`;
-        }
-        
-        // 如果有缓存数据，不抛出错误，只记录警告
+        // 如果有缓存数据，静默处理网络错误，不记录错误日志
         if (this.functionList.length > 0) {
-          console.warn('使用缓存的数据，后端服务可能不可用');
+          // 只在开发环境记录警告
+          if (import.meta.env.DEV) {
+            console.warn('使用缓存的数据，后端服务可能不可用');
+          }
           return; // 使用缓存数据，不抛出错误
         }
         
-        // 如果没有缓存数据，抛出错误
+        // 如果没有缓存数据，记录错误信息
+        let errorMessage = '加载数据失败';
+        if (error.response) {
+          errorMessage = `请求失败 (${error.response.status}): ${error.response.data?.message || error.message}`;
+        } else if (error.request) {
+          errorMessage = '无法连接到后端服务，请检查后端是否运行在 http://localhost:9201';
+        } else {
+          errorMessage = `请求配置错误: ${error.message}`;
+        }
+        
+        console.error('从后端加载数据失败:', errorMessage);
         throw new Error(errorMessage);
       }
     },

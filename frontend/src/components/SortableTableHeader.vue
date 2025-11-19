@@ -1,51 +1,40 @@
 <template>
-  <div 
-    class="sortable-table-header" 
-    :class="{
-      'dragging': dragging,
-      'drag-over': dragOver,
-      'fixed-column': fixed,
-      'sortable': sortable
-    }"
-    :draggable="draggable"
-    @dragstart="handleDragStart"
-    @dragover="handleDragOver"
-    @drop="handleDrop"
-    @dragend="handleDragEnd"
-    @dragleave="handleDragLeave"
-    @click="handleClick"
-  >
+  <div class="sortable-table-header" :class="{
+    'dragging': dragging,
+    'drag-over': dragOver,
+    'fixed-column': fixed,
+    'sortable': sortable
+  }" :draggable="draggable" @dragstart="handleDragStart" @dragover="handleDragOver" @drop="handleDrop"
+    @dragend="handleDragEnd" @dragleave="handleDragLeave" @click="handleClick">
     <span class="header-label">{{ label }}</span>
-    <span v-if="sortable" class="sort-icons">
-      <!-- 升序：只显示上箭头 -->
-      <el-icon 
-        v-if="sortOrder === 'ascending'"
-        class="sort-icon active"
-      >
-        <ArrowUp />
-      </el-icon>
-      <!-- 降序：只显示下箭头 -->
-      <el-icon 
-        v-else-if="sortOrder === 'descending'"
-        class="sort-icon active"
-      >
-        <ArrowDown />
-      </el-icon>
-      <!-- 无排序：显示两个灰色箭头 -->
-      <template v-else>
-        <el-icon class="sort-icon">
-          <ArrowUp />
+    <span v-if="sortable" class="sort-indicator">
+      <!-- 文字版本：显示排序文字 -->
+      <span v-if="showTextSort" class="sort-text">
+        <span v-if="sortOrder === 'ascending'" class="sort-text-active">升序</span>
+        <span v-else-if="sortOrder === 'descending'" class="sort-text-active">降序</span>
+        <span v-else class="sort-text-placeholder">排序</span>
+      </span>
+      <!-- 图标版本：显示 Element Plus 排序图标 -->
+      <span v-else class="sort-icons">
+        <!-- 升序：显示 SortUp 图标 -->
+        <el-icon v-if="sortOrder === 'ascending'" class="sort-icon active">
+          <SortUp />
         </el-icon>
-        <el-icon class="sort-icon">
-          <ArrowDown />
+        <!-- 降序：显示 SortDown 图标 -->
+        <el-icon v-else-if="sortOrder === 'descending'" class="sort-icon active">
+          <SortDown />
         </el-icon>
-      </template>
+        <!-- 无排序：显示 Sort 图标 -->
+        <el-icon v-else class="sort-icon">
+          <Sort />
+        </el-icon>
+      </span>
     </span>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ArrowUp, ArrowDown } from '@element-plus/icons-vue';
+import { Sort, SortUp, SortDown } from '@element-plus/icons-vue';
 
 interface Props {
   label: string;
@@ -55,6 +44,7 @@ interface Props {
   dragging?: boolean;
   dragOver?: boolean;
   fixed?: boolean;
+  showTextSort?: boolean; // 是否显示文字版本的排序（默认 false，显示图标）
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -64,6 +54,7 @@ const props = withDefaults(defineProps<Props>(), {
   dragging: false,
   dragOver: false,
   fixed: false,
+  showTextSort: false,
 });
 
 const emit = defineEmits<{
@@ -77,7 +68,7 @@ const emit = defineEmits<{
 
 const handleClick = () => {
   if (!props.sortable) return;
-  
+
   // 切换排序：null -> ascending -> descending -> null
   let newOrder: 'ascending' | 'descending' | null = null;
   if (props.sortOrder === null) {
@@ -87,7 +78,7 @@ const handleClick = () => {
   } else {
     newOrder = null;
   }
-  
+
   emit('sort', newOrder);
 };
 
@@ -161,18 +152,19 @@ const handleDragLeave = (event: DragEvent) => {
   text-align: center;
 }
 
-.sort-icons {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
+.sort-indicator {
   flex-shrink: 0;
   margin-left: 4px;
 }
 
+.sort-icons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .sort-icon {
-  font-size: 12px;
+  font-size: 14px;
   color: #c0c4cc;
   transition: color 0.2s;
   line-height: 1;
@@ -185,5 +177,24 @@ const handleDragLeave = (event: DragEvent) => {
 .sortable-table-header.sortable:hover .sort-icon {
   color: #909399;
 }
-</style>
 
+.sort-text {
+  font-size: 12px;
+  color: #c0c4cc;
+  transition: color 0.2s;
+  white-space: nowrap;
+}
+
+.sort-text-active {
+  color: #409eff;
+  font-weight: 500;
+}
+
+.sort-text-placeholder {
+  color: #c0c4cc;
+}
+
+.sortable-table-header.sortable:hover .sort-text-placeholder {
+  color: #909399;
+}
+</style>

@@ -32,10 +32,9 @@ cd backend && pnpm install # 后端依赖
 cd frontend && pnpm install # 前端依赖
 ```
 
-### config.json
-把 backend/config/config.example.json复制为 config.json
-修改为自定义内容。
-就可以适配个性需求。
+### config
+把 backend/config/config.default.json 为默认值的json
+这个用于导入默认配置，用户可以根据需要修改。
 
 ### 启动项目
 

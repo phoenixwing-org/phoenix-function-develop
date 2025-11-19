@@ -389,9 +389,9 @@
             <span>备份</span>
           </el-button>
 
-          <el-button type="warning" @click="handleRestore" class="action-button" size="default">
+          <el-button type="warning" @click="handleRestore" class="action-button" size="default" title="从 config.default.json 恢复为默认配置">
             <el-icon><FolderOpened /></el-icon>
-            <span>恢复</span>
+            <span>恢复默认</span>
           </el-button>
         </div>
 
@@ -405,9 +405,6 @@
       </div>
     </template>
   </PhoenixPage>
-
-  <!-- 文件上传隐藏input -->
-  <input ref="fileInput" type="file" accept=".json" style="display: none" @change="handleFileChange" />
 </template>
 
 <script setup lang="ts">
@@ -416,14 +413,15 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { Refresh, Document, Download, FolderOpened, Plus } from '@element-plus/icons-vue';
 import { dataApi } from '../api/data';
 import { useConfigStore, type ColumnConfig } from '../stores/configStore';
+import { DEFAULT_FUNCTION_LIST_COLUMNS } from '../config/columnConfig';
+import { YEAR_OPTIONS, DEFAULT_YEAR_COLORS } from '../config/defaultConfig';
 import PhoenixPage from '../components/PhoenixPage.vue';
 
 const attributesExpanded = ref(true);
 const syncing = ref(false);
 const saving = ref(false);
-const fileInput = ref<HTMLInputElement>();
 
-// 本地配置数据
+// 本地配置数据（从数据库加载，初始为空）
 const localConfig = reactive({
   company: {
     name: '',
@@ -434,6 +432,7 @@ const localConfig = reactive({
     title: '',
     subtitle: '',
     width: 1400,
+    contrastThreshold: 0.4,
   },
   clientGroups: [] as string[],
   competitors: [] as string[],
@@ -448,8 +447,8 @@ const localConfig = reactive({
 // 数据库配置数据（用于比较）
 const databaseConfig = ref<any>(null);
 
-// 年份选项
-const yearOptions = Array.from({ length: 11 }, (_, i) => 2024 + i);
+// 年份选项（使用公共配置）
+const yearOptions = YEAR_OPTIONS;
 
 // 计算属性
 const hasChanges = computed(() => {
@@ -568,43 +567,74 @@ const handleBackup = () => {
   }
 };
 
-// 恢复备份（从 JSON 文件导入到数据库）
-const handleRestore = () => {
-  fileInput.value?.click();
-};
-
-// 文件选择处理
-const handleFileChange = async (e: Event) => {
-  const target = e.target as HTMLInputElement;
-  const file = target.files?.[0];
-  if (!file) return;
-
+// 恢复为默认配置（从 config.default.json）
+const handleRestore = async () => {
   try {
-    // 读取文件内容
-    const text = await file.text();
-    const config = JSON.parse(text);
-    
-    // 先更新本地显示
-    Object.assign(localConfig, config);
-    
-    // 保存到数据库
-    const res = await dataApi.saveConfig(config);
+    // 检查是否有未保存的更改
+    if (hasChanges.value) {
+      try {
+        await ElMessageBox.confirm(
+          '有未保存的更改，是否用默认配置覆盖？此操作不可恢复！',
+          '确认恢复',
+          {
+            type: 'warning',
+            confirmButtonText: '确认覆盖',
+            cancelButtonText: '取消',
+          }
+        );
+      } catch {
+        return;
+      }
+    }
+
+    // 确认恢复操作
+    try {
+      await ElMessageBox.confirm(
+        '确定要从 config.default.json 恢复为默认配置吗？此操作将覆盖当前所有配置，不可恢复！',
+        '确认恢复为默认配置',
+        {
+          type: 'warning',
+          confirmButtonText: '确认恢复',
+          cancelButtonText: '取消',
+        }
+      );
+    } catch {
+      return;
+    }
+
+    // 从后端获取默认配置并重置
+    const res = await dataApi.resetConfig();
     if (res.data.code === 200) {
-      databaseConfig.value = JSON.parse(JSON.stringify(config));
-      // 同时更新 Pinia store
-      const configStore = useConfigStore();
-      configStore.setConfig(config);
-      ElMessage.success('恢复成功，配置已导入到数据库');
+      // 重新加载配置
+      await syncFromDatabase();
+      ElMessage.success('已恢复为默认配置（从 config.default.json）');
     } else {
-      ElMessage.error(res.data.message || '恢复失败');
+      const errorMsg = res.data.message || '恢复失败';
+      // 检查是否是权限问题
+      if (errorMsg.includes('不存在') || errorMsg.includes('权限')) {
+        ElMessage.error({
+          message: '恢复失败：' + errorMsg + '。请确认您有管理员权限访问配置文件。',
+          duration: 5000,
+        });
+      } else {
+        ElMessage.error(errorMsg);
+      }
     }
   } catch (error: any) {
     console.error('恢复失败:', error);
-    ElMessage.error(error.response?.data?.message || '恢复失败，请检查文件格式');
+    const errorMsg = error.response?.data?.message || error.message || '恢复失败';
+    // 检查是否是权限问题
+    if (errorMsg.includes('不存在') || errorMsg.includes('权限')) {
+      ElMessage.error({
+        message: '恢复失败：' + errorMsg + '。请确认您有管理员权限访问配置文件。',
+        duration: 5000,
+      });
+    } else {
+      ElMessage.error(errorMsg);
+    }
   }
-
-  target.value = '';
 };
+
 
 // 添加数组项
 const handleAddItem = (key: 'clientGroups' | 'competitors' | 'tags' | 'developGroups' | 'phases') => {
@@ -632,7 +662,13 @@ const handleAddTagIcon = () => {
 
 // 添加年份颜色
 const handleAddYearColor = () => {
-  localConfig.yearColors.push({ year: 2025, label: '', color: '#409EFF' });
+  // 使用默认年份颜色配置中的第一个非 'before'/'after' 年份作为默认值
+  const defaultYear = DEFAULT_YEAR_COLORS.find(c => typeof c.year === 'number');
+  localConfig.yearColors.push({ 
+    year: defaultYear?.year || 2025, 
+    label: defaultYear?.label || '', 
+    color: defaultYear?.color || '#409EFF' 
+  });
 };
 
 // 重置列配置为默认值
@@ -641,23 +677,8 @@ const handleResetColumnConfig = () => {
     ElMessageBox.confirm('确定要重置列配置为默认值吗？', '确认重置', {
       type: 'warning',
     }).then(() => {
-      // 默认列配置
-      const defaultColumns = [
-        { prop: 'function', label: '功能名称', width: 200, fixed: 'left', visible: true },
-        { prop: 'id', label: 'ID', width: 80, visible: true },
-        { prop: 'competitor', label: '对标软件', width: 150, visible: true },
-        { prop: 'competitorMore', label: '多个竞争方', width: 180, visible: true },
-        { prop: 'targetYear', label: '目标年份', width: 100, visible: true },
-        { prop: 'personMonths', label: '人月', width: 100, visible: true },
-        { prop: 'outsourceCost', label: '外包费用', width: 120, visible: true },
-        { prop: 'clientGroup', label: '自定义分组', width: 120, visible: true },
-        { prop: 'tag', label: '标签', width: 100, visible: true },
-        { prop: 'developGroup', label: '开发分组', width: 120, visible: true },
-        { prop: 'phase', label: '阶段', width: 100, visible: true },
-        { prop: 'fatherFunction', label: '父功能', width: 150, visible: true },
-        { prop: 'fatherFunctionId', label: '父功能ID', width: 100, visible: true },
-      ];
-      
+      // 使用公共的默认列配置（移除 sortable 属性，因为配置管理页面不需要）
+      const defaultColumns = DEFAULT_FUNCTION_LIST_COLUMNS.map(({ sortable, ...col }) => col);
       localConfig.functionListColumns = defaultColumns;
       ElMessage.success('重置成功');
     });
@@ -732,21 +753,8 @@ const loadConfig = async () => {
 
 // 确保列配置包含所有字段（包括新添加的outsourceCost等）
 const ensureColumnConfig = () => {
-  const defaultColumns = [
-    { prop: 'function', label: '功能名称', width: 200, fixed: 'left', visible: true },
-    { prop: 'id', label: 'ID', width: 80, visible: true },
-    { prop: 'competitor', label: '对标软件', width: 150, visible: true },
-    { prop: 'competitorMore', label: '多个竞争方', width: 180, visible: true },
-    { prop: 'targetYear', label: '目标年份', width: 100, visible: true },
-    { prop: 'personMonths', label: '人月', width: 100, visible: true },
-    { prop: 'outsourceCost', label: '外包费用', width: 120, visible: true },
-    { prop: 'clientGroup', label: '自定义分组', width: 120, visible: true },
-    { prop: 'tag', label: '标签', width: 100, visible: true },
-    { prop: 'developGroup', label: '开发分组', width: 120, visible: true },
-    { prop: 'phase', label: '阶段', width: 100, visible: true },
-    { prop: 'fatherFunction', label: '父功能', width: 150, visible: true },
-    { prop: 'fatherFunctionId', label: '父功能ID', width: 100, visible: true },
-  ];
+  // 使用公共的默认列配置（移除 sortable 属性，因为配置管理页面不需要）
+  const defaultColumns = DEFAULT_FUNCTION_LIST_COLUMNS.map(({ sortable, ...col }) => col);
   
   if (!localConfig.functionListColumns || localConfig.functionListColumns.length === 0) {
     localConfig.functionListColumns = [...defaultColumns];

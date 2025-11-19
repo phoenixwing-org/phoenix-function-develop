@@ -126,9 +126,11 @@ export const useConfigStore = defineStore('config', {
           this.loaded = true;
         }
       } catch (error) {
-        console.error('❌ [ConfigStore] 加载配置失败', error);
-        // 即使加载失败，也标记为已加载，避免重复请求
+        // 静默处理配置加载失败，使用默认配置
         // getYearColor 会使用默认颜色，所以即使配置为空也能正常工作
+        if (import.meta.env.DEV) {
+          console.warn('⚠️ [ConfigStore] 加载配置失败，使用默认配置', error);
+        }
         this.loaded = true;
       }
     },
