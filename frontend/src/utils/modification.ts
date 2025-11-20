@@ -36,35 +36,67 @@ export const SYSTEM_FIELDS = [
 ] as const;
 
 /**
+ * 规范化值：统一处理空值
+ * - 数字类型：null/undefined 视为 0
+ * - 字符串类型：null/undefined/空字符串（trim 后）都视为空字符串 ""
+ * - 其他类型：保持原样
+ */
+function normalizeEmptyValue(value: any, expectedType?: 'number' | 'string'): any {
+  // 对于 null 和 undefined，根据期望类型处理
+  if (value === null || value === undefined) {
+    if (expectedType === 'number') return 0;
+    if (expectedType === 'string') return '';
+    // 如果原值是数字类型，返回 0
+    if (typeof value === 'number') return 0;
+    // 默认返回空字符串（字符串类型）
+    return '';
+  }
+  
+  // 对于字符串类型，trim 后处理
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    return trimmed === '' ? '' : trimmed;
+  }
+  
+  // 其他类型保持原样
+  return value;
+}
+
+/**
  * 判断两个值是否相等（处理 null、undefined、0、空字符串等情况）
+ * 注意：
+ * - 数字类型：null、undefined 和 0 被视为相同
+ * - 字符串类型：null、undefined 和空字符串（trim 后）被视为相同（都是 ""）
  */
 export function isValueChanged(oldValue: any, newValue: any): boolean {
-  // 如果两个值都是 undefined 或 null，认为没有变化
-  if ((oldValue === undefined || oldValue === null) && (newValue === undefined || newValue === null)) {
-    return false;
+  // 判断期望的类型（如果原值或新值中有一个是数字，则按数字处理）
+  const isNumberType = typeof oldValue === 'number' || typeof newValue === 'number';
+  const isStringType = typeof oldValue === 'string' || typeof newValue === 'string';
+  
+  // 规范化值
+  const normalizedOld = normalizeEmptyValue(oldValue, isNumberType ? 'number' : isStringType ? 'string' : undefined);
+  const normalizedNew = normalizeEmptyValue(newValue, isNumberType ? 'number' : isStringType ? 'string' : undefined);
+  
+  // 数字类型：直接数值比较
+  if (isNumberType && typeof normalizedOld === 'number' && typeof normalizedNew === 'number') {
+    return normalizedOld !== normalizedNew;
+  }
+  
+  // 字符串类型：直接字符串比较
+  if (isStringType && typeof normalizedOld === 'string' && typeof normalizedNew === 'string') {
+    return normalizedOld !== normalizedNew;
   }
   
   // 严格相等比较
-  if (oldValue === newValue) return false;
-
-  // 对于数字类型，进行数值比较（处理 0 和 null/undefined 的情况）
-  if (typeof oldValue === 'number' && typeof newValue === 'number') {
-    return oldValue !== newValue;
+  if (normalizedOld === normalizedNew) return false;
+  
+  // 类型不同，认为有变化
+  if (typeof normalizedOld !== typeof normalizedNew) {
+    return true;
   }
   
-  // 对于数字类型，处理 null/undefined 和 0 的情况
-  if ((oldValue === null || oldValue === undefined) && newValue === 0) return false;
-  if (oldValue === 0 && (newValue === null || newValue === undefined)) return false;
-
-  // 对于字符串，进行字符串比较（处理空字符串和 null/undefined）
-  const oldStr = String(oldValue ?? '');
-  const newStr = String(newValue ?? '');
-  if (oldStr === newStr) return false;
-  
-  // 如果都是空字符串或都是 '-'，认为没有变化
-  if ((oldStr === '' || oldStr === '-') && (newStr === '' || newStr === '-')) return false;
-
-  return true;
+  // 其他情况，转换为字符串比较
+  return String(normalizedOld) !== String(normalizedNew);
 }
 
 /**
@@ -173,29 +205,35 @@ export function calculateModifiedFields(
   options?: {
     excludeFields?: string[];
     clearableStringFields?: string[];
+    onlyEditableFields?: boolean;
   }
 ): Partial<FunctionItem> {
   const excludeFields = options?.excludeFields || [];
   const clearableStringFields = options?.clearableStringFields || [];
+  const onlyEditableFields = options?.onlyEditableFields ?? false;
 
   if (!originalItem) {
-    // 如果没有原始值，返回所有可编辑字段（排除指定字段）
+    // 如果没有原始值，返回所有字段（排除指定字段）
     const updateData: Partial<FunctionItem> = {};
-    for (const key of EDITABLE_FIELDS) {
-      if (excludeFields.includes(key)) {
+    const fieldsToCheck = onlyEditableFields 
+      ? EDITABLE_FIELDS 
+      : Object.keys(newData) as Array<keyof FunctionItem>;
+    
+    for (const key of fieldsToCheck) {
+      if (excludeFields.includes(key as string)) {
         continue;
       }
       const value = (newData as any)[key];
       if (value !== undefined) {
         // 对于可清空的字符串字段，即使值为 undefined、null 或空字符串，也要传递
-        if (clearableStringFields.includes(key)) {
+        if (clearableStringFields.includes(key as string)) {
           if (value === null || value === undefined || value === '') {
-            updateData[key as keyof FunctionItem] = '' as any;
+            updateData[key] = '' as any;
           } else {
-            updateData[key as keyof FunctionItem] = value;
+            updateData[key] = value;
           }
         } else {
-          updateData[key as keyof FunctionItem] = value;
+          updateData[key] = value;
         }
       }
     }
@@ -204,9 +242,14 @@ export function calculateModifiedFields(
 
   const updateData: Partial<FunctionItem> = {};
 
-  // 遍历可编辑字段，找出真正变化的字段
-  for (const key of EDITABLE_FIELDS) {
-    if (excludeFields.includes(key)) {
+  // 确定要检查的字段列表
+  const fieldsToCheck = onlyEditableFields 
+    ? EDITABLE_FIELDS 
+    : [...new Set([...Object.keys(originalItem), ...Object.keys(newData)])] as Array<keyof FunctionItem>;
+
+  // 遍历字段，找出真正变化的字段
+  for (const key of fieldsToCheck) {
+    if (excludeFields.includes(key as string)) {
       continue;
     }
     
@@ -216,14 +259,14 @@ export function calculateModifiedFields(
     // 比较值是否真的改变了
     if (isValueChanged(oldValue, newValue)) {
       // 对于可清空的字符串字段，即使值为 undefined、null 或空字符串，也要传递
-      if (clearableStringFields.includes(key)) {
+      if (clearableStringFields.includes(key as string)) {
         if (newValue === null || newValue === undefined || newValue === '') {
-          updateData[key as keyof FunctionItem] = '' as any;
+          updateData[key] = '' as any;
         } else {
-          updateData[key as keyof FunctionItem] = newValue;
+          updateData[key] = newValue;
         }
       } else {
-        updateData[key as keyof FunctionItem] = newValue;
+        updateData[key] = newValue;
       }
     }
   }
@@ -234,7 +277,12 @@ export function calculateModifiedFields(
       continue;
     }
     
-    if (!(key in originalItem) && (EDITABLE_FIELDS as readonly string[]).includes(key)) {
+    // 如果 onlyEditableFields 为 true，只检查 EDITABLE_FIELDS 中的字段
+    if (onlyEditableFields && !(EDITABLE_FIELDS as readonly string[]).includes(key)) {
+      continue;
+    }
+    
+    if (!(key in originalItem)) {
       const currentValue = (newData as any)[key];
       if (currentValue !== undefined) {
         if (clearableStringFields.includes(key)) {

@@ -626,8 +626,10 @@ const initFormData = () => {
     formData.value = {
       ...props.function,
       outsourceCost: props.function.outsourceCost ?? 0,
-      remark: props.function.remark || '',
-      requirementDetail: props.function.requirementDetail || '',
+      // 注意：remark 和 requirementDetail 保持原始值（可能是 null/undefined），不要强制转换为空字符串
+      // 这样在比较时能正确检测到 null/undefined 和空字符串的区别
+      remark: props.function.remark ?? '',
+      requirementDetail: props.function.requirementDetail ?? '',
     };
     
     // 如果进入编辑模式，保存原始数据副本（深拷贝所有字段，排除只读字段）
@@ -640,15 +642,21 @@ const initFormData = () => {
         if (!excludeFields.includes(key)) {
           const value = formData.value[key as keyof typeof formData.value];
           // 深拷贝值（处理对象和数组）
+          // 注意：对于 remark 和 requirementDetail，保存原始值（可能是 null/undefined）
           if (value !== null && value !== undefined) {
             (originalFormData.value as any)[key] = typeof value === 'object' && !Array.isArray(value) 
               ? JSON.parse(JSON.stringify(value)) 
               : value;
           } else {
+            // 保存 null 或 undefined，用于后续比较
             (originalFormData.value as any)[key] = value;
           }
         }
       }
+      // 确保 remark 和 requirementDetail 的原始值被正确保存（从 props.function 获取，而不是 formData）
+      // 这样可以正确比较 null/undefined 和空字符串的区别
+      (originalFormData.value as any).remark = props.function.remark ?? null;
+      (originalFormData.value as any).requirementDetail = props.function.requirementDetail ?? null;
     }
   } else {
     // 新建时设置默认值
@@ -1265,10 +1273,15 @@ const handleEdit = () => {
             ? JSON.parse(JSON.stringify(value)) 
             : value;
         } else {
+          // 保存 null 或 undefined，用于后续比较
           (originalFormData.value as any)[key] = value;
         }
       }
     }
+    // 确保 remark 和 requirementDetail 的原始值被正确保存（从 props.function 获取，而不是 formData）
+    // 这样可以正确比较 null/undefined 和空字符串的区别
+    (originalFormData.value as any).remark = props.function.remark ?? null;
+    (originalFormData.value as any).requirementDetail = props.function.requirementDetail ?? null;
   }
   emit('update:editMode', true);
 };
@@ -1375,17 +1388,27 @@ const handleSave = async () => {
             } else {
               updateData[key as keyof FunctionItem] = value as any;
             }
-          } else if (value !== undefined) {
-            // 其他字段：只有非 undefined 时才传递
-            updateData[key as keyof FunctionItem] = value as any;
+          } else if (value !== undefined && value !== null) {
+            // 其他字段：只有非 undefined 且非 null 时才传递
+            // 注意：对于 remark 和 requirementDetail，即使为空字符串也要传递
+            if (key === 'remark' || key === 'requirementDetail') {
+              updateData[key as keyof FunctionItem] = (value === '' ? '' : value) as any;
+            } else {
+              updateData[key as keyof FunctionItem] = value as any;
+            }
+          } else if (key === 'remark' || key === 'requirementDetail') {
+            // remark 和 requirementDetail 即使为 undefined/null，也传递空字符串
+            updateData[key as keyof FunctionItem] = '' as any;
           }
         }
       }
     } else if (originalFormData.value) {
       // 编辑模式：使用工具函数计算实际修改的字段
+      // 注意：FunctionDetailView 需要检查所有字段（包括 remark 和 requirementDetail），所以 onlyEditableFields 设为 false
       updateData = calculateModifiedFields(originalFormData.value as FunctionItem, formData.value, {
         excludeFields,
         clearableStringFields,
+        onlyEditableFields: false, // 检查所有字段，不限于 EDITABLE_FIELDS
       });
       
       const outputStore = useOutputStore();
