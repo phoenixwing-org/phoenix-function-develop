@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import type { FunctionItem } from '../api/data';
 import { dataApi } from '../api/data';
+import { useOutputStore } from './outputStore';
 
 export const useFunctionStore = defineStore('function', {
   state: () => ({
@@ -29,9 +30,11 @@ export const useFunctionStore = defineStore('function', {
         if (res.data.code === 200 && res.data.data) {
           this.functionList = res.data.data;
           this.lastLoadTime = Date.now();
-          console.log(`✅ 从后端加载 ${this.functionList.length} 条数据`);
+          const outputStore = useOutputStore();
+          outputStore.addOutput(`从后端加载 ${this.functionList.length} 条数据`, 'success');
         } else {
-          console.warn('从后端加载数据返回异常:', res.data);
+          const outputStore = useOutputStore();
+          outputStore.addOutput(`从后端加载数据返回异常: ${res.data.message || '未知错误'}`, 'warning');
           throw new Error(res.data.message || '加载数据失败');
         }
       } catch (error: any) {
@@ -86,7 +89,8 @@ export const useFunctionStore = defineStore('function', {
         this.functionList.push(updatedItem);
         // 按 ID 排序，保持数据有序
         this.functionList.sort((a, b) => (a.id || 0) - (b.id || 0));
-        console.log(`✅ 已添加新功能到缓存 ID ${updatedItem.id}，当前总数: ${this.functionList.length}`);
+        const outputStore = useOutputStore();
+        outputStore.addOutput(`已添加新功能到缓存 ID ${updatedItem.id}，当前总数: ${this.functionList.length}`, 'success');
       }
       
       // 更新最后加载时间

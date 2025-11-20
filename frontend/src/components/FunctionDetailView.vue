@@ -478,13 +478,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from 'vue';
+import { ref, computed, watch, onMounted, nextTick } from 'vue';
 import { ElMessage, ElForm, ElMessageBox } from 'element-plus';
 import { Edit, Close, Check, Plus, ArrowRight, Refresh } from '@element-plus/icons-vue';
 import type { FunctionItem } from '../api/data';
 import { dataApi } from '../api/data';
 import { useConfigStore } from '../stores/configStore';
 import { useAuthStore } from '../stores/authStore';
+import { useOutputStore } from '../stores/outputStore';
 import { evaluationApi, type Evaluation, type CreateEvaluationParams } from '../api/evaluation';
 import { actionApi, type Action } from '../api/action';
 import PhoenixPage from './PhoenixPage.vue';
@@ -647,25 +648,81 @@ const initFormData = () => {
       }
     }
   } else {
-    formData.value = {
-      function: '',
-      competitor: '',
-      competitorMore: '',
-      targetYear: new Date().getFullYear(),
-      clientGroup: '',
-      tag: '',
-      developGroup: '',
-      phase: '',
-      fatherFunctionId: undefined,
-      fatherFunction: '',
-      personMonths: undefined,
-      outsourceCost: 0,
-      remark: '',
-      requirementDetail: '',
-    };
+    // 新建时设置默认值
+    updateFormDataDefaults();
     originalFormData.value = null;
   }
 };
+
+// 更新新建表单的默认值
+const updateFormDataDefaults = () => {
+  // 只在新建模式下更新默认值，避免覆盖已有数据
+  if (!props.isNew || props.function || !props.editMode) {
+    return;
+  }
+
+  const competitors = configOptions.value.competitors || [];
+  const clientGroups = configOptions.value.clientGroups || [];
+  const tags = configOptions.value.tags || [];
+  const developGroups = configOptions.value.developGroups || [];
+  const phases = configOptions.value.phases || [];
+  
+  // 确保配置选项已加载（至少有一个选项）
+  if (competitors.length === 0 && clientGroups.length === 0 && tags.length === 0 && 
+      developGroups.length === 0 && phases.length === 0) {
+    // 配置选项还未加载，稍后重试
+    return;
+  }
+  
+  formData.value = {
+    function: '',
+    competitor: competitors.length > 0 ? competitors[0] : '',
+    competitorMore: '',
+    targetYear: new Date().getFullYear(),
+    clientGroup: clientGroups.length > 0 ? clientGroups[0] : '',
+    tag: tags.length > 0 ? tags[0] : '',
+    developGroup: developGroups.length > 0 ? developGroups[0] : '',
+    phase: phases.length > 0 ? phases[0] : '',
+    fatherFunctionId: undefined,
+    fatherFunction: '',
+    personMonths: undefined,
+    outsourceCost: 0,
+    remark: '',
+    requirementDetail: '',
+  };
+};
+
+// 监听配置选项变化，在新建模式下更新默认值
+watch(
+  () => configOptions.value,
+  () => {
+    if (props.isNew && !props.function && props.editMode) {
+      updateFormDataDefaults();
+    }
+  },
+  { deep: true, immediate: true }
+);
+
+// 监听 isNew 和 editMode 变化，进入新建模式时设置默认值
+watch(
+  () => [props.isNew, props.editMode],
+  ([isNew, editMode]) => {
+    if (isNew && editMode && !props.function) {
+      // 使用 nextTick 确保 DOM 更新完成，然后设置默认值
+      nextTick(() => {
+        updateFormDataDefaults();
+        // 如果配置选项还未加载，延迟再试一次
+        const competitors = configOptions.value.competitors || [];
+        if (competitors.length === 0) {
+          setTimeout(() => {
+            updateFormDataDefaults();
+          }, 300);
+        }
+      });
+    }
+  },
+  { immediate: true }
+);
 
 // 加载评估记录
 const loadEvaluations = async () => {
@@ -1273,7 +1330,10 @@ const handleSave = async () => {
       }
     }
     
-    console.log('📝 FunctionDetailView 发送更新数据:', updateData);
+    // 输出更新数据信息到 output
+    const outputStore = useOutputStore();
+    const updateFields = Object.keys(updateData).join(', ');
+    outputStore.addOutput(`发送更新数据: ${updateFields}`, 'info');
     
     // 只发送 save 事件，由父组件处理成功消息
     emit('save', updateData);
@@ -1306,11 +1366,14 @@ const handleRefresh = async () => {
 
 onMounted(() => {
   if (props.function) {
-  initFormData();
+    initFormData();
     if (props.function.id) {
       loadEvaluations();
       loadActions();
     }
+  } else if (props.isNew && props.editMode) {
+    // 新建模式，初始化默认值
+    initFormData();
   }
 });
 </script>
@@ -1753,4 +1816,5 @@ onMounted(() => {
   margin-left: auto;
 }
 </style>
+
 

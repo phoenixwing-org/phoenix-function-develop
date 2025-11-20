@@ -1,11 +1,13 @@
 import { Injectable, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, FindOptionsWhere, Like, In } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
 import { ExcelService } from '../excel/excel.service';
 import { FunctionEntity } from '../database/entities/function.entity';
 import { ActionService } from '../action/action.service';
+import { LoggerService } from '../common/logger.service';
 
 @Injectable()
 export class DataService {
@@ -17,9 +19,32 @@ export class DataService {
     @InjectRepository(FunctionEntity)
     private readonly functionRepository: Repository<FunctionEntity>,
     private readonly actionService: ActionService,
+    private readonly configService: ConfigService,
+    private readonly logger: LoggerService,
   ) {
     // 检查数据库连接是否可用
     this.checkDatabaseConnection();
+  }
+
+  /**
+   * 日志输出（使用公共日志服务）
+   */
+  private log(...args: any[]): void {
+    this.logger.log(...args);
+  }
+
+  /**
+   * 错误日志输出（使用公共日志服务）
+   */
+  private logError(...args: any[]): void {
+    this.logger.error(...args);
+  }
+
+  /**
+   * 警告日志输出（使用公共日志服务）
+   */
+  private logWarn(...args: any[]): void {
+    this.logger.warn(...args);
   }
 
   /**
@@ -29,11 +54,11 @@ export class DataService {
     try {
       await this.functionRepository.query('SELECT 1');
       this.useDatabase = true;
-      console.log('✅ 数据库连接成功');
+      this.log('✅ 数据库连接成功');
       return true;
     } catch (error: any) {
       this.useDatabase = false;
-      console.error('❌ 数据库连接失败:', error.message);
+      this.logError('❌ 数据库连接失败:', error.message);
       return false;
     }
   }
@@ -92,7 +117,7 @@ export class DataService {
         const parsed = JSON.parse(trimmed);
         return typeof parsed === 'object' && !Array.isArray(parsed) && Object.keys(parsed).length > 0 ? parsed : undefined;
       } catch (e) {
-        console.warn('解析 attributes JSON 失败:', value, e);
+        this.logWarn('解析 attributes JSON 失败:', value, e);
         return undefined;
       }
     }
@@ -101,14 +126,20 @@ export class DataService {
 
   /**
    * 将前端数据格式转换为 Entity（包含数据清理）
+   * @param item 前端数据
+   * @param allowId 是否允许设置 id（新建时为 false，导入时为 true）
    */
-  private convertToEntity(item: any): Partial<FunctionEntity> {
-    // 处理 id：Excel/JSON 中的 id 已经在导入前验证过，这里直接使用
-    // id 必须存在、大于 0、不重复（验证在 importFromJson 中完成）
-    const id = parseInt(item.id.toString(), 10);
+  private convertToEntity(item: any, allowId: boolean = false): Partial<FunctionEntity> {
+    // 处理 id：只有在允许的情况下才设置 id
+    let id: number | undefined = undefined;
+    if (allowId && item.id !== null && item.id !== undefined && item.id !== '') {
+      const parsedId = parseInt(item.id.toString(), 10);
+      if (!isNaN(parsedId) && parsedId > 0) {
+        id = parsedId;
+      }
+    }
     
-    return {
-      id,
+    const entity: Partial<FunctionEntity> = {
       functionName: item.function || '',
       competitor: item.competitor || '',
       competitorMore: this.cleanString(item.competitorMore),
@@ -126,6 +157,13 @@ export class DataService {
       requirementDetail: this.cleanString(item.requirementDetail) || '',
       adoptedEvaluationId: this.cleanInteger(item.adoptedEvaluationId, 0) ?? 0, // 0 表示未采纳，确保非 null
     };
+    
+    // 只有在 id 存在时才添加到 entity
+    if (id !== undefined) {
+      entity.id = id;
+    }
+    
+    return entity;
   }
 
   /**
@@ -187,13 +225,13 @@ export class DataService {
       const entities = await this.functionRepository.find({
         order: { id: 'ASC' },
       });
-      console.log(`[getJsonData] 从数据库查询到 ${entities.length} 条记录`);
+      this.log(`[getJsonData] 从数据库查询到 ${entities.length} 条记录`);
       return entities.map(e => ({
         ...this.convertToFrontendFormat(e),
         deletedAt: e.deletedAt ? e.deletedAt.toISOString() : null, // 添加 deletedAt 字段
       }));
     } catch (error) {
-      console.error('从数据库读取失败:', error);
+      this.logError('从数据库读取失败:', error);
       throw new Error(`数据库读取失败: ${error instanceof Error ? error.message : '未知错误'}`);
     }
   }
@@ -212,7 +250,7 @@ export class DataService {
     try {
       return await this.getListDataFromDatabase(params);
     } catch (error) {
-      console.error('从数据库查询失败:', error);
+      this.logError('从数据库查询失败:', error);
       throw new Error(`数据库查询失败: ${error instanceof Error ? error.message : '未知错误'}`);
     }
   }
@@ -280,15 +318,15 @@ export class DataService {
 
     // 获取总数和列表
     const total = await queryBuilder.getCount();
-    console.log(`[getListDataFromDatabase] 查询条件:`, params);
-    console.log(`[getListDataFromDatabase] 查询总数: ${total}`);
+    this.log(`[getListDataFromDatabase] 查询条件:`, params);
+    this.log(`[getListDataFromDatabase] 查询总数: ${total}`);
     
     const entities = await queryBuilder
       .skip(skip)
       .take(pageSize)
       .getMany();
 
-    console.log(`[getListDataFromDatabase] 查询到 ${entities.length} 条记录`);
+    this.log(`[getListDataFromDatabase] 查询到 ${entities.length} 条记录`);
     const list = entities.map(e => this.convertToFrontendFormat(e));
 
     return {
@@ -386,7 +424,7 @@ export class DataService {
       throw new Error('数据库未连接，无法保存。请检查数据库配置和连接状态。');
     }
 
-    console.log(`💾 开始保存 ${data.length} 条数据到数据库（更新/插入模式）...`);
+    this.log(`💾 开始保存 ${data.length} 条数据到数据库（更新/插入模式）...`);
 
     const results = {
       total: data.length,
@@ -402,7 +440,8 @@ export class DataService {
       
       for (const item of batch) {
         try {
-          const entityData = this.convertToEntity(item);
+          // 保存数据时允许 id（用于备份恢复）
+          const entityData = this.convertToEntity(item, true);
           
           if (entityData.id) {
             // 检查是否存在
@@ -419,7 +458,39 @@ export class DataService {
               results.updated++;
             } else {
               // 插入（保留原 id）
-              await this.functionRepository.save(entityData);
+              // 使用 insert 方法可以保留指定的 id，而不是让数据库自动生成
+              const expectedId = entityData.id;
+              this.log(`[保存插入] 期望 ID: ${expectedId}, 数据: ${JSON.stringify({ function: entityData.functionName, id: expectedId })}`);
+              
+              await this.functionRepository.insert(entityData);
+              
+              // 验证插入后的 id
+              const inserted = await this.functionRepository.findOne({
+                where: { id: expectedId },
+              });
+              
+              if (inserted) {
+                const actualId = inserted.id;
+                if (actualId === expectedId) {
+                  this.log(`✅ [保存插入] ID 匹配成功: 期望=${expectedId}, 实际=${actualId}`);
+                } else {
+                  this.logError(`❌ [保存插入] ID 不匹配: 期望=${expectedId}, 实际=${actualId}`);
+                }
+              } else {
+                this.logError(`❌ [保存插入] 插入后未找到记录: 期望 ID=${expectedId}`);
+              }
+              
+              // 更新 PostgreSQL 序列，确保下次自动生成的 id 不会与手动插入的 id 冲突
+              // 获取表名（带 schema）
+              const tableName = this.functionRepository.metadata.tableName;
+              const schemaName = this.functionRepository.metadata.schema || 'public';
+              const sequenceName = `${tableName}_id_seq`;
+              
+              // 更新序列值，使其大于等于当前最大 id
+              await this.functionRepository.query(
+                `SELECT setval('${schemaName}.${sequenceName}', (SELECT COALESCE(MAX(id), 1) FROM ${schemaName}.${tableName}), true)`
+              );
+              
               results.inserted++;
             }
           } else {
@@ -431,12 +502,12 @@ export class DataService {
         } catch (error: any) {
           const errorMsg = `ID ${item.id || 'N/A'}: ${error.message}`;
           results.errors.push(errorMsg);
-          console.error(`保存失败 ${errorMsg}`, error);
+          this.logError(`保存失败 ${errorMsg}`, error);
         }
       }
     }
 
-    console.log(`✅ 保存完成: 总计 ${results.total} 条，新增 ${results.inserted} 条，更新 ${results.updated} 条，错误 ${results.errors.length} 条`);
+    this.log(`✅ 保存完成: 总计 ${results.total} 条，新增 ${results.inserted} 条，更新 ${results.updated} 条，错误 ${results.errors.length} 条`);
 
     return {
       count: results.inserted + results.updated,
@@ -535,7 +606,7 @@ export class DataService {
       throw new Error(errorMessages.join('; '));
     }
 
-    console.log(`📥 开始导入 ${jsonData.length} 条数据到数据库（更新/插入模式）...`);
+    this.log(`📥 开始导入 ${jsonData.length} 条数据到数据库（更新/插入模式）...`);
 
     const results = {
       total: jsonData.length,
@@ -546,12 +617,15 @@ export class DataService {
 
     // 批量处理（每批 100 条）
     const batchSize = 100;
+    let hasInserted = false; // 标记是否有新插入的记录
+    
     for (let i = 0; i < jsonData.length; i += batchSize) {
       const batch = jsonData.slice(i, i + batchSize);
       
       for (const item of batch) {
         try {
-          const entityData = this.convertToEntity(item);
+          // 导入时允许指定 id
+          const entityData = this.convertToEntity(item, true);
           
           // 所有 id 已经在导入前验证过，这里直接使用进行 upsert
           // 检查是否存在
@@ -568,57 +642,123 @@ export class DataService {
             results.updated++;
           } else {
             // 插入（使用 Excel/JSON 中的 id）
-            await this.functionRepository.save(entityData);
+            // 使用原生 SQL 插入，确保可以指定 id（TypeORM 的 insert 会忽略 id）
+            const expectedId = entityData.id;
+            
+            try {
+              // 在插入前，确保序列值大于等于要插入的 id
+              const tableName = this.functionRepository.metadata.tableName;
+              const schemaName = this.functionRepository.metadata.schema || 'public';
+              const sequenceName = `${tableName}_id_seq`;
+              const fullTableName = `${schemaName}.${tableName}`;
+              
+              // 设置序列值：确保序列值至少等于要插入的 id（如果表中已有更大的 id，则使用更大的值）
+              const maxIdResult = await this.functionRepository.query(
+                `SELECT COALESCE(MAX(id), 0) as max_id FROM ${schemaName}.${tableName}`
+              );
+              const maxId = parseInt(maxIdResult[0]?.max_id || '0', 10);
+              const sequenceValue = Math.max(maxId, expectedId);
+              
+              await this.functionRepository.query(
+                `SELECT setval('${schemaName}.${sequenceName}', ${sequenceValue}, true)`
+              );
+              this.log(`[导入插入] ID=${expectedId}, 序列已设置为 ${sequenceValue}`);
+              
+              // 使用原生 SQL 插入，使用参数化查询防止 SQL 注入
+              const columns: string[] = [];
+              const paramValues: any[] = [];
+              const paramPlaceholders: string[] = [];
+              let paramIndex = 1;
+              
+              // 确保 id 字段在最前面
+              if (entityData.id !== undefined) {
+                columns.push('"id"');
+                paramPlaceholders.push(`$${paramIndex}`);
+                paramValues.push(entityData.id);
+                paramIndex++;
+              }
+              
+              for (const [key, value] of Object.entries(entityData)) {
+                // 跳过 id，因为已经处理过了
+                if (key === 'id' || value === undefined) {
+                  continue;
+                }
+                
+                columns.push(`"${key}"`);
+                if (value === null) {
+                  paramPlaceholders.push('NULL');
+                } else if (typeof value === 'object' && value !== null) {
+                  // JSONB 类型，使用参数化查询
+                  paramPlaceholders.push(`$${paramIndex}::jsonb`);
+                  paramValues.push(JSON.stringify(value));
+                  paramIndex++;
+                } else {
+                  // 其他类型使用参数化查询
+                  paramPlaceholders.push(`$${paramIndex}`);
+                  paramValues.push(value);
+                  paramIndex++;
+                }
+              }
+              
+              const sql = `INSERT INTO ${fullTableName} (${columns.join(', ')}) VALUES (${paramPlaceholders.join(', ')}) RETURNING id`;
+              
+              const insertResult = await this.functionRepository.query(sql, paramValues);
+              
+              // 从返回结果中获取实际插入的 id
+              const actualId = insertResult[0]?.id;
+              
+              if (actualId === expectedId) {
+                this.log(`✅ [导入插入] ID=${expectedId} 插入成功`);
+              } else {
+                this.logError(`❌ [导入插入] ID 不匹配: 期望=${expectedId}, 实际=${actualId || '未获取到'}`);
+                
+                // 验证插入后的 id（查询数据库）
+                const inserted = await this.functionRepository.findOne({
+                  where: { id: expectedId },
+                });
+                if (inserted) {
+                  this.log(`✅ [导入插入] 查询验证成功: 期望=${expectedId}, 实际=${inserted.id}`);
+                } else {
+                  this.logError(`❌ [导入插入] 查询验证失败: 期望 ID=${expectedId} 的记录不存在`);
+                }
+              }
+            } catch (insertError: any) {
+              this.logError(`❌ [导入插入] 插入失败: ID=${expectedId}, 错误=${insertError.message}`, insertError);
+              throw insertError; // 重新抛出以便外层 catch 处理
+            }
+            
+            hasInserted = true;
             results.inserted++;
           }
         } catch (error: any) {
           const errorMsg = `ID ${item.id}: ${error.message}`;
           results.errors.push(errorMsg);
-          console.error(`导入失败 ${errorMsg}`, error);
+          this.logError(`导入失败 ${errorMsg}`, error);
         }
       }
     }
+    
+    // 如果有新插入的记录，更新 PostgreSQL 序列，确保下次自动生成的 id 不会与手动插入的 id 冲突
+    if (hasInserted) {
+      try {
+        const tableName = this.functionRepository.metadata.tableName;
+        const schemaName = this.functionRepository.metadata.schema || 'public';
+        const sequenceName = `${tableName}_id_seq`;
+        
+        // 更新序列值，使其大于等于当前最大 id
+        await this.functionRepository.query(
+          `SELECT setval('${schemaName}.${sequenceName}', (SELECT COALESCE(MAX(id), 1) FROM ${schemaName}.${tableName}), true)`
+        );
+        this.log(`✅ 已更新序列 ${sequenceName} 的值`);
+      } catch (error) {
+        this.logError('更新序列失败:', error);
+        // 不抛出错误，因为数据已经插入成功
+      }
+    }
 
-    console.log(`✅ 导入完成: 总计 ${results.total} 条，新增 ${results.inserted} 条，更新 ${results.updated} 条，错误 ${results.errors.length} 条`);
+    this.log(`✅ 导入完成: 总计 ${results.total} 条，新增 ${results.inserted} 条，更新 ${results.updated} 条，错误 ${results.errors.length} 条`);
 
     return results;
-  }
-
-  /**
-   * 获取已保存的数据文件列表
-   */
-  async getSavedFiles(): Promise<Array<{ name: string; type: 'json' | 'xlsx'; date: string; size: number }>> {
-    const dataDir = this.getDataDir();
-    console.log('获取保存文件列表，数据目录:', dataDir);
-    console.log('目录是否存在:', fs.existsSync(dataDir));
-    
-    if (!fs.existsSync(dataDir)) {
-      console.warn('数据目录不存在:', dataDir);
-      return [];
-    }
-    
-    const files = fs.readdirSync(dataDir);
-    console.log('目录中的文件:', files);
-    const savedFiles: Array<{ name: string; type: 'json' | 'xlsx'; date: string; size: number }> = [];
-    
-    files.forEach(file => {
-      if (file.startsWith('functions_') && (file.endsWith('.json') || file.endsWith('.xlsx'))) {
-        const filePath = path.join(dataDir, file);
-        const stats = fs.statSync(filePath);
-        const type = file.endsWith('.json') ? 'json' : 'xlsx';
-        const dateMatch = file.match(/functions_(\d+)\./);
-        const date = dateMatch ? dateMatch[1] : '';
-        
-        savedFiles.push({
-          name: file,
-          type,
-          date,
-          size: stats.size,
-        });
-      }
-    });
-    
-    return savedFiles.sort((a, b) => b.date.localeCompare(a.date));
   }
 
   /**
@@ -628,12 +768,12 @@ export class DataService {
     const dataDir = this.getDataDir();
     const filePath = path.join(dataDir, filename);
     
-    console.log('加载文件，数据目录:', dataDir);
-    console.log('文件路径:', filePath);
-    console.log('文件是否存在:', fs.existsSync(filePath));
+    this.log('加载文件，数据目录:', dataDir);
+    this.log('文件路径:', filePath);
+    this.log('文件是否存在:', fs.existsSync(filePath));
     
     if (!fs.existsSync(filePath)) {
-      console.error('文件不存在:', filePath);
+      this.logError('文件不存在:', filePath);
       throw new Error(`文件不存在: ${filename}，路径: ${filePath}`);
     }
     
@@ -671,7 +811,7 @@ export class DataService {
       throw new Error(`未找到 ID 为 ${id} 的记录`);
     }
 
-    console.log(`✅ 已标记删除 ID ${id} 的记录`);
+    this.log(`✅ 已标记删除 ID ${id} 的记录`);
     
     // 记录删除 Action
     if (existing) {
@@ -693,7 +833,7 @@ export class DataService {
           description: `删除功能：${frontendData.function || '未知功能'}`,
         });
       } catch (error) {
-        console.error('记录 Action 失败:', error);
+        this.logError('记录 Action 失败:', error);
         // 不抛出错误，避免影响主流程
       }
     }
@@ -723,7 +863,7 @@ export class DataService {
       { deletedAt: new Date() }
     );
 
-    console.log(`✅ 已标记删除 ${result.affected} 条记录`);
+    this.log(`✅ 已标记删除 ${result.affected} 条记录`);
     
     // 记录批量删除 Action
     try {
@@ -761,23 +901,20 @@ export class DataService {
       throw new Error('数据库未连接，无法创建。请检查数据库配置和连接状态。');
     }
 
-    // 转换为 Entity 格式（不包含 id，让数据库自动生成）
-    const entityData = this.convertToEntity(data);
+    // 转换为 Entity 格式（新建时不允许设置 id，让数据库自动生成）
+    const entityData = this.convertToEntity(data, false);
     
-    // 移除 id，让数据库自动生成（新建时不应该有 id）
-    const { id, ...insertData } = entityData;
-    
-    // 确保没有 id 字段
-    delete (insertData as any).id;
+    // 确保没有 id 字段（双重保险）
+    delete (entityData as any).id;
     
     // 保存新记录
-    const saved = await this.functionRepository.save(insertData);
+    const saved = await this.functionRepository.save(entityData);
 
-    console.log(`✅ 已创建新记录，ID: ${saved.id}`);
+    this.log(`✅ 已创建新记录，ID: ${saved.id}`);
     
     // 返回前端格式的数据（包含 deletedAt 字段）
     const frontendData = this.convertToFrontendFormat(saved);
-    console.log('创建后返回的前端数据:', frontendData);
+    // this.log('创建后返回的前端数据:', frontendData);
     
     // 记录创建 Action
     try {
@@ -931,7 +1068,7 @@ export class DataService {
       throw new Error('数据库未连接，无法更新。请检查数据库配置和连接状态。');
     }
 
-    console.log(`🔵 updateFunction 调用: id=${id}, author=${author}, data keys=${Object.keys(data).join(', ')}`);
+    this.log(`🔵 updateFunction 调用: id=${id}, author=${author}, data keys=${Object.keys(data).join(', ')}`);
 
     // 检查记录是否存在
     const existing = await this.functionRepository.findOne({
@@ -945,11 +1082,11 @@ export class DataService {
     // 只转换传入的字段（不设置默认值）
     const updateData = this.convertPartialToEntity(data);
     
-    console.log(`🟡 转换后的 updateData keys: ${Object.keys(updateData).join(', ')}`);
+    this.log(`🟡 转换后的 updateData keys: ${Object.keys(updateData).join(', ')}`);
     
     // 如果没有要更新的字段，直接返回现有数据
     if (Object.keys(updateData).length === 0) {
-      console.log(`⚠️ ID ${id} 没有需要更新的字段`);
+      this.log(`⚠️ ID ${id} 没有需要更新的字段`);
       return this.convertToFrontendFormat(existing);
     }
     
@@ -958,8 +1095,8 @@ export class DataService {
     const frontendExisting = this.convertToFrontendFormat(existing);
     const frontendUpdateData = this.convertPartialToFrontendFormat(updateData);
     
-    console.log(`🟢 前端现有数据 keys: ${Object.keys(frontendExisting).join(', ')}`);
-    console.log(`🟢 前端更新数据 keys: ${Object.keys(frontendUpdateData).join(', ')}`);
+    this.log(`🟢 前端现有数据 keys: ${Object.keys(frontendExisting).join(', ')}`);
+    this.log(`🟢 前端更新数据 keys: ${Object.keys(frontendUpdateData).join(', ')}`);
     
     // 深度比较函数，用于判断值是否真正改变
     const deepEqual = (a: any, b: any): boolean => {
@@ -1004,13 +1141,13 @@ export class DataService {
       // 只记录实际变更的字段（使用深度比较）
       if (!deepEqual(oldValue, newValue)) {
         changes[frontendKey] = [oldValue ?? null, newValue ?? null];
-        console.log(`📝 检测到变更: ${frontendKey} = [${JSON.stringify(oldValue)}, ${JSON.stringify(newValue)}]`);
+        this.log(`📝 检测到变更: ${frontendKey} = [${JSON.stringify(oldValue)}, ${JSON.stringify(newValue)}]`);
       }
     }
     
-    console.log(`🔍 变更记录统计: 共 ${Object.keys(changes).length} 个字段变更`);
+    this.log(`🔍 变更记录统计: 共 ${Object.keys(changes).length} 个字段变更`);
     if (Object.keys(changes).length > 0) {
-      console.log(`📋 变更字段列表: ${Object.keys(changes).join(', ')}`);
+      this.log(`📋 变更字段列表: ${Object.keys(changes).join(', ')}`);
     }
     
     // 只更新传入的字段
@@ -1025,13 +1162,13 @@ export class DataService {
       throw new Error('更新后无法获取数据');
     }
 
-    console.log(`✅ 已更新 ID ${id} 的记录，更新字段: ${Object.keys(updateData).join(', ')}`);
+    this.log(`✅ 已更新 ID ${id} 的记录，更新字段: ${Object.keys(updateData).join(', ')}`);
     
     // 记录 Action（如果有变更）
     if (Object.keys(changes).length > 0) {
       try {
         const frontendUpdated = this.convertToFrontendFormat(updated);
-        console.log(`📤 准备记录 Action: module=function, targetId=${id}, changes=${JSON.stringify(changes)}`);
+        this.log(`📤 准备记录 Action: module=function, targetId=${id}, changes=${JSON.stringify(changes)}`);
         const action = await this.actionService.logAction({
           module: 'function',
           targetId: id,
@@ -1040,13 +1177,13 @@ export class DataService {
           author,
           description: `编辑功能：${frontendUpdated.function || '未知功能'}`,
         });
-        console.log(`✅ Action 记录成功: ID=${action.id}`);
+        this.log(`✅ Action 记录成功: ID=${action.id}`);
       } catch (error) {
-        console.error('❌ 记录 Action 失败:', error);
+        this.logError('❌ 记录 Action 失败:', error);
         // 不抛出错误，避免影响主流程
       }
     } else {
-      console.log(`⚠️ 没有检测到变更，跳过 Action 记录`);
+      this.log(`⚠️ 没有检测到变更，跳过 Action 记录`);
     }
     
     // 返回前端格式的数据

@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { DatabaseModule } from './database/database.module';
 import { ActionModule } from './action/action.module';
 import { EvaluationModule } from './evaluation/evaluation.module';
+import { CommonModule } from './common/common.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { EvaluationModule } from './evaluation/evaluation.module';
       isGlobal: true,
       envFilePath: '.env',
     }),
+    CommonModule, // 公共模块（提供全局日志服务等）
     DatabaseModule,
     ExcelModule,
     DataModule,

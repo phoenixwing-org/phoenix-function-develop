@@ -54,7 +54,7 @@ export const dataApi = {
   importExcel: (file: File) => {
     const formData = new FormData();
     formData.append('file', file);
-    return api.post<{ code: number; message: string; data: FunctionItem[] }>('/api/excel/import', formData, {
+    return api.post<{ code: number; message: string; data: { total: number; inserted: number; updated: number; errors?: string[] } | FunctionItem[] }>('/api/excel/import', formData, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });
   },
@@ -82,10 +82,6 @@ export const dataApi = {
   resetConfig: (configKey?: string) =>
     api.post<{ code: number; message: string; data: null }>('/api/config/reset', { configKey }),
   
-  // 获取已保存的文件列表
-  getSavedFiles: () =>
-    api.get<{ code: number; message: string; data: Array<{ name: string; type: 'json' | 'xlsx'; date: string; size: number }> }>('/api/data/files'),
-  
   // 加载指定的数据文件（已废弃，改用 importFromJson）
   loadSavedFile: (filename: string) =>
     api.get<{ code: number; message: string; data: FunctionItem[] }>('/api/data/load', { params: { filename } }),
@@ -93,6 +89,10 @@ export const dataApi = {
   // 从 JSON 文件导入到数据库（更新/插入模式）
   importFromJson: (filename: string) =>
     api.post<{ code: number; message: string; data: { total: number; inserted: number; updated: number } }>('/api/data/import', { filename }),
+  
+  // 从数据数组导入到数据库（统一导入接口）
+  importFromData: (data: any[]) =>
+    api.post<{ code: number; message: string; data: { total: number; inserted: number; updated: number; errors?: string[] } }>('/api/data/import', { data }),
   
   // 删除功能（标记删除）
   deleteFunction: (id: number, author?: string) =>

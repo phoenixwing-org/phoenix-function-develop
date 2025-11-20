@@ -67,16 +67,6 @@ export class DataController {
     }
   }
 
-  @Get('files')
-  async getFiles() {
-    const files = await this.dataService.getSavedFiles();
-    return {
-      code: 200,
-      message: 'success',
-      data: files,
-    };
-  }
-
   @Get('load')
   async loadFile(@Query('filename') filename: string) {
     if (!filename) {

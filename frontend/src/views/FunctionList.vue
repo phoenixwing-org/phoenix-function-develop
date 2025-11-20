@@ -333,6 +333,7 @@ import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore, type ColumnConfig } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { useAuthStore } from '../stores/authStore';
+import { useOutputStore } from '../stores/outputStore';
 import { DEFAULT_FUNCTION_LIST_COLUMNS } from '../config/columnConfig';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import FunctionDetailView from '../components/FunctionDetailView.vue';
@@ -854,7 +855,9 @@ const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
       res = await dataApi.createFunction(data, authStore.username || undefined);
       if (res.data.code === 200 && res.data.data) {
         const newItem = res.data.data;
-        console.log('新建功能返回的数据:', newItem);
+        // 输出新建功能信息到 output
+        const outputStore = useOutputStore();
+        outputStore.addOutput(`新建功能成功: ID ${newItem.id}, 名称: ${newItem.function}`, 'success');
         // 添加到前端缓存
         (functionStore as any).updateFunctionInCache(newItem);
         // 更新当前功能引用
@@ -891,15 +894,15 @@ const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
         refresh();
       } else {
         // 这是部分更新数据，调用 API
-        console.log('📤 前端发送更新数据:', {
-          id: currentFunction.value.id,
-          data: data,
-          author: authStore.username || undefined,
-        });
+        // 输出更新数据信息到 output
+        const outputStore = useOutputStore();
+        const updateFields = Object.keys(data).join(', ');
+        outputStore.addOutput(`发送更新数据: ${updateFields}`, 'info');
+        
         res = await dataApi.updateFunction(currentFunction.value.id, data, authStore.username || undefined);
         if (res.data.code === 200 && res.data.data) {
           const updatedItem = res.data.data;
-          console.log('更新功能返回的数据:', updatedItem);
+          outputStore.addOutput(`更新功能成功: ID ${updatedItem.id}, 名称: ${updatedItem.function}`, 'success');
           // 更新前端缓存
           (functionStore as any).updateFunctionInCache(updatedItem);
           // 更新当前功能引用

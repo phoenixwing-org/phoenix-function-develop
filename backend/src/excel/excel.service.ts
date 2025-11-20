@@ -228,10 +228,11 @@ export class ExcelService {
     }
 
     // 提取表头和属性名
-    const headers = columns.map((col: any) => col.label || col.prop);
+    // 使用英文字段名（prop）作为表头，与 JSON 格式一致，便于导入时匹配
+    const headers = columns.map((col: any) => col.prop);
     const props = columns.map((col: any) => col.prop);
 
-    // 设置表头
+    // 设置表头（使用英文字段名）
     worksheet.addRow(headers);
 
     // 设置表头样式

@@ -69,6 +69,9 @@ LOGIN_PASSWORD=your_login_password_here
 # 数据导入权限控制（可选，仅在安装时需要）
 # CAN_IMPORT_DATA=true  # 设置为 true 允许导入数据，安装完成后建议设置为 false 或删除
 
+# DataService 日志控制（可选，用于调试）
+# BACKEND_LOG=true  # 设置为 true 启用后端详细日志输出（所有服务），默认 false
+
 # 环境配置
 NODE_ENV=development
 
