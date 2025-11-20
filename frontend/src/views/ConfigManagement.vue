@@ -351,13 +351,6 @@
             <span>导入 JSON</span>
           </el-button>
 
-          <el-button v-if="canImportData" type="warning" @click="handleRestore" class="action-button" size="default"
-            title="从 config.default.json 恢复为默认配置">
-            <el-icon>
-              <FolderOpened />
-            </el-icon>
-            <span>恢复默认</span>
-          </el-button>
         </div>
 
         <el-divider />
@@ -392,13 +385,11 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue';
-import { ElMessageBox, ElMessage } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
-import { Refresh, Document, Download, FolderOpened, Plus, Upload } from '@element-plus/icons-vue';
+import { Refresh, Document, Download, Plus, Upload } from '@element-plus/icons-vue';
 import { dataApi } from '../api/data';
-import { authApi } from '../api/auth';
 import { useConfigStore } from '../stores/configStore';
-import { useOutputStore } from '../stores/outputStore';
 import { DEFAULT_FUNCTION_LIST_COLUMNS } from '../config/columnConfig';
 import { YEAR_OPTIONS, DEFAULT_YEAR_COLORS } from '../config/defaultConfig';
 import PhoenixPage from '../components/PhoenixPage.vue';
@@ -408,8 +399,6 @@ const syncing = ref(false);
 const saving = ref(false);
 const fileInput = ref<HTMLInputElement>();
 
-// 是否允许导入数据（用于控制恢复按钮显示）
-const canImportData = ref(false);
 
 // 本地配置数据（从数据库加载，初始为空）
 const localConfig = reactive({
@@ -709,73 +698,6 @@ const handleFileChange = async (e: Event) => {
   target.value = '';
 };
 
-// 恢复为默认配置（从 config.default.json）
-const handleRestore = async () => {
-  try {
-    // 检查是否有未保存的更改
-    if (hasChanges.value) {
-      try {
-        await ElMessageBox.confirm(
-          '有未保存的更改，是否用默认配置覆盖？此操作不可恢复！',
-          '确认恢复',
-          {
-            type: 'warning',
-            confirmButtonText: '确认覆盖',
-            cancelButtonText: '取消',
-          }
-        );
-      } catch {
-        return;
-      }
-    }
-
-    // 确认恢复操作
-    try {
-      await ElMessageBox.confirm(
-        '确定要从 config.default.json 恢复为默认配置吗？此操作将覆盖当前所有配置，不可恢复！',
-        '确认恢复为默认配置',
-        {
-          type: 'warning',
-          confirmButtonText: '确认恢复',
-          cancelButtonText: '取消',
-        }
-      );
-    } catch {
-      return;
-    }
-
-    // 从后端获取默认配置并重置
-    const res = await dataApi.resetConfig();
-    if (res.data.code === 200) {
-      // 重新加载配置
-      await syncFromDatabase();
-      message.success('已恢复为默认配置（从 config.default.json）');
-    } else {
-      const errorMsg = res.data.message || '恢复失败';
-      // 检查是否是权限问题
-      if (errorMsg.includes('不存在') || errorMsg.includes('权限')) {
-        const outputStore = useOutputStore();
-        const fullMsg = '恢复失败：' + errorMsg + '。请确认您有管理员权限访问配置文件。';
-        outputStore.addOutput(fullMsg, 'error');
-        ElMessage.error(fullMsg, { duration: 5000 } as any);
-      } else {
-        message.error(errorMsg);
-      }
-    }
-  } catch (error: any) {
-    console.error('恢复失败:', error);
-    const errorMsg = error.response?.data?.message || error.message || '恢复失败';
-    // 检查是否是权限问题
-    if (errorMsg.includes('不存在') || errorMsg.includes('权限')) {
-      const outputStore = useOutputStore();
-      const fullMsg = '恢复失败：' + errorMsg + '。请确认您有管理员权限访问配置文件。';
-      outputStore.addOutput(fullMsg, 'error');
-      ElMessage.error(fullMsg, { duration: 5000 } as any);
-    } else {
-      message.error(errorMsg);
-    }
-  }
-};
 
 
 // 添加数组项
@@ -944,23 +866,6 @@ defineExpose({
   loadConfig,
 });
 
-// 初始化
-// 检查是否允许导入数据
-const checkCanImportData = async () => {
-  try {
-    const res = await authApi.canImportData();
-    if (res.data.code === 200 && res.data.data) {
-      canImportData.value = res.data.data.canImport || false;
-    }
-  } catch (error) {
-    // 静默处理，默认不允许导入
-    canImportData.value = false;
-    if (import.meta.env.DEV) {
-      console.warn('检查导入权限失败:', error);
-    }
-  }
-};
-
 // 获取配置修改项列表
 const getConfigChanges = () => {
   // 如果 databaseConfig 为 null，说明还没有从数据库拉取过配置
@@ -1070,7 +975,6 @@ const formatConfigValue = (_key: string, value: any): string => {
 
 onMounted(() => {
   loadConfig();
-  checkCanImportData();
 });
 </script>
 

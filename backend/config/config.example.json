@@ -113,14 +113,20 @@
       "visible": true
     },
     {
-      "prop": "targetYear",
-      "label": "目标年份",
-      "width": 100,
+      "prop": "competitor",
+      "label": "对标软件",
+      "width": 150,
       "visible": true
     },
     {
-      "prop": "phase",
-      "label": "阶段",
+      "prop": "competitorMore",
+      "label": "多个竞争方",
+      "width": 180,
+      "visible": true
+    },
+    {
+      "prop": "targetYear",
+      "label": "目标年份",
       "width": 100,
       "visible": true
     },
@@ -137,18 +143,6 @@
       "visible": true
     },
     {
-      "prop": "competitor",
-      "label": "对标软件",
-      "width": 150,
-      "visible": true
-    },
-    {
-      "prop": "developGroup",
-      "label": "开发分组",
-      "width": 120,
-      "visible": true
-    },
-    {
       "prop": "clientGroup",
       "label": "自定义分组",
       "width": 120,
@@ -161,9 +155,21 @@
       "visible": true
     },
     {
-      "prop": "competitorMore",
-      "label": "多个竞争方",
-      "width": 180,
+      "prop": "developGroup",
+      "label": "开发分组",
+      "width": 120,
+      "visible": true
+    },
+    {
+      "prop": "phase",
+      "label": "阶段",
+      "width": 100,
+      "visible": true
+    },
+    {
+      "prop": "fatherFunction",
+      "label": "父功能",
+      "width": 150,
       "visible": false
     },
     {
@@ -173,9 +179,21 @@
       "visible": false
     },
     {
-      "prop": "fatherFunction",
-      "label": "父功能",
-      "width": 150,
+      "prop": "updatedAt",
+      "label": "更新时间",
+      "width": 160,
+      "visible": true
+    },
+    {
+      "prop": "adoptedEvaluationId",
+      "label": "采纳评估ID",
+      "width": 120,
+      "visible": true
+    },
+    {
+      "prop": "attributes",
+      "label": "扩展属性",
+      "width": 120,
       "visible": false
     }
   ]

@@ -74,14 +74,6 @@ export const dataApi = {
   saveConfig: (config: any) =>
     api.post<{ code: number; message: string; data: null }>('/api/config', { data: config }),
   
-  // 获取默认配置（从 config.default.json）
-  getDefaultConfig: () =>
-    api.get<{ code: number; message: string; data: any }>('/api/config/default'),
-  
-  // 重置配置为默认值（从 config.default.json，可选：只重置某个配置项）
-  resetConfig: (configKey?: string) =>
-    api.post<{ code: number; message: string; data: null }>('/api/config/reset', { configKey }),
-  
   // 加载指定的数据文件（已废弃，改用 importFromJson）
   loadSavedFile: (filename: string) =>
     api.get<{ code: number; message: string; data: FunctionItem[] }>('/api/data/load', { params: { filename } }),

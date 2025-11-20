@@ -64,6 +64,19 @@
                 <template #default="{ row }" v-else-if="col && col.prop === 'outsourceCost'">
                   <span style="text-align: right; display: block;">{{ formatOutsourceCost(row.outsourceCost) }}</span>
                 </template>
+                <template #default="{ row }" v-else-if="col && col.prop === 'updatedAt'">
+                  {{ formatDateTime(row.updatedAt) }}
+                </template>
+                <template #default="{ row }" v-else-if="col && col.prop === 'adoptedEvaluationId'">
+                  {{ row.adoptedEvaluationId && row.adoptedEvaluationId > 0 ? row.adoptedEvaluationId : '-' }}
+                </template>
+                <template #default="{ row }" v-else-if="col && col.prop === 'attributes'">
+                  <span v-if="row.attributes && Object.keys(row.attributes).length > 0"
+                    style="font-size: 12px; color: #606266;">
+                    {{ Object.keys(row.attributes).length }} 个属性
+                  </span>
+                  <span v-else style="color: #c0c4cc;">-</span>
+                </template>
               </el-table-column>
             </template>
             <el-table-column label="操作" width="80" fixed="right" align="center">
@@ -99,10 +112,28 @@
 
             <!-- 有外包筛选 -->
             <div class="filter-control-group filter-control-group-inline">
-              <div class="filter-control-label">有外包：</div>
-              <el-checkbox-group v-model="filters.hasOutsource" @change="handleFilterChange">
-                <el-checkbox :value="true">有外包费用</el-checkbox>
-                <el-checkbox :value="false">无外包费用</el-checkbox>
+              <div class="filter-control-label">外包：</div>
+              <el-checkbox-group v-model="filters.hasOutsource" @change="handleOutsourceFilterChange">
+                <el-checkbox :value="true">有费用</el-checkbox>
+                <el-checkbox :value="false">无费用</el-checkbox>
+              </el-checkbox-group>
+            </div>
+
+            <!-- 评估筛选 -->
+            <div class="filter-control-group filter-control-group-inline">
+              <div class="filter-control-label">评估：</div>
+              <el-checkbox-group v-model="filters.hasEvaluated" @change="handleEvaluatedFilterChange">
+                <el-checkbox :value="true">已评估</el-checkbox>
+                <el-checkbox :value="false">未评估</el-checkbox>
+              </el-checkbox-group>
+            </div>
+
+            <!-- 需求筛选 -->
+            <div class="filter-control-group filter-control-group-inline">
+              <div class="filter-control-label">需求：</div>
+              <el-checkbox-group v-model="filters.hasRequirement" @change="handleRequirementFilterChange">
+                <el-checkbox :value="true">有需求</el-checkbox>
+                <el-checkbox :value="false">无需求</el-checkbox>
               </el-checkbox-group>
             </div>
 
@@ -158,11 +189,27 @@
                 <el-tag size="small" closable @close="filters.competitor = ''">{{ filters.competitor }}</el-tag>
               </div>
               <div class="filter-item" v-if="filters.hasOutsource.length > 0">
-                <span class="filter-label">有外包：</span>
+                <span class="filter-label">外包：</span>
                 <el-tag v-for="(val, idx) in filters.hasOutsource" :key="idx" size="small" closable
                   @close="filters.hasOutsource = filters.hasOutsource.filter((v: boolean) => v !== val)"
                   style="margin-right: 5px;">
-                  {{ val ? '有外包费用' : '无外包费用' }}
+                  {{ val ? '有费用' : '无费用' }}
+                </el-tag>
+              </div>
+              <div class="filter-item" v-if="filters.hasEvaluated.length > 0">
+                <span class="filter-label">评估：</span>
+                <el-tag v-for="(val, idx) in filters.hasEvaluated" :key="idx" size="small" closable
+                  @close="filters.hasEvaluated = filters.hasEvaluated.filter((v: boolean) => v !== val)"
+                  style="margin-right: 5px;">
+                  {{ val ? '已评估' : '未评估' }}
+                </el-tag>
+              </div>
+              <div class="filter-item" v-if="filters.hasRequirement.length > 0">
+                <span class="filter-label">需求：</span>
+                <el-tag v-for="(val, idx) in filters.hasRequirement" :key="idx" size="small" closable
+                  @close="filters.hasRequirement = filters.hasRequirement.filter((v: boolean) => v !== val)"
+                  style="margin-right: 5px;">
+                  {{ val ? '有需求' : '无需求' }}
                 </el-tag>
               </div>
               <div class="filter-item" v-if="filters.targetYears.length > 0">
@@ -237,16 +284,12 @@
             <h3>列显示配置</h3>
           </div>
           <div class="section-content">
-            <el-alert
-              type="info"
-              :closable="false"
-              show-icon
-            >
+            <el-alert type="info" :closable="false" show-icon>
               <template #default>
                 <div style="line-height: 1.6;">
                   <p>列显示和排序配置可在"配置管理"页面进行设置。</p>
                   <p style="margin-top: 8px; font-size: 12px; color: #909399;">
-                    • 可在列标题拖拽调整列顺序<br/>
+                    • 可在列标题拖拽调整列顺序<br />
                     • 点击列标题可进行排序
                   </p>
                 </div>
@@ -403,7 +446,8 @@ const initColumnConfigs = () => {
   const allPossibleProps = [
     'function', 'id', 'competitor', 'competitorMore', 'targetYear',
     'personMonths', 'outsourceCost', 'clientGroup', 'tag',
-    'developGroup', 'phase', 'fatherFunction', 'fatherFunctionId'
+    'developGroup', 'phase', 'fatherFunction', 'fatherFunctionId',
+    'updatedAt', 'adoptedEvaluationId', 'attributes'
   ];
 
   // 添加缺失的字段（使用默认配置）
@@ -602,6 +646,8 @@ const filters = ref({
   clientGroup: '',
   competitor: '',
   hasOutsource: [] as boolean[], // 有外包筛选：[true] 有外包, [false] 无外包, [] 全部
+  hasEvaluated: [] as boolean[], // 评估筛选：[true] 已评估, [false] 未评估, [] 全部
+  hasRequirement: [] as boolean[], // 需求筛选：[true] 有需求, [false] 无需求, [] 全部
   targetYears: [] as number[], // 年份筛选
   tags: [] as string[], // 类型筛选
   phases: [] as string[], // 阶段筛选
@@ -628,6 +674,23 @@ const formData = ref<Partial<FunctionItem>>({
   personMonths: undefined,
   outsourceCost: 0,
 });
+
+// 格式化日期时间
+const formatDateTime = (dateStr: string | null | undefined): string => {
+  if (!dateStr) return '-';
+  try {
+    const date = new Date(dateStr);
+    return date.toLocaleString('zh-CN', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  } catch {
+    return '-';
+  }
+};
 
 // 格式化外包费用显示（元转万元，保留1位小数）
 const formatOutsourceCost = (cost: number | null | undefined): string => {
@@ -672,6 +735,28 @@ const tableData = computed(() => {
     data = data.filter((item: FunctionItem) => {
       const hasOutsource = (item.outsourceCost ?? 0) > 0;
       return filters.value.hasOutsource.includes(hasOutsource);
+    });
+  }
+
+  // 评估筛选
+  if (filters.value.hasEvaluated.length > 0) {
+    data = data.filter((item: FunctionItem) => {
+      const hasEvaluated = (item.adoptedEvaluationId ?? 0) > 0;
+      return filters.value.hasEvaluated.includes(hasEvaluated);
+    });
+  }
+
+  // 需求筛选
+  if (filters.value.hasRequirement.length > 0) {
+    data = data.filter((item: FunctionItem) => {
+      // 判断是否有需求：requirementDetail 存在且 trim 后不为空
+      // 统一处理 null、undefined、空字符串：都视为无需求
+      const requirementDetail = item.requirementDetail;
+      let hasRequirement = false;
+      if (requirementDetail != null && typeof requirementDetail === 'string') {
+        hasRequirement = requirementDetail.trim() !== '';
+      }
+      return filters.value.hasRequirement.includes(hasRequirement);
     });
   }
 
@@ -781,6 +866,8 @@ const hasActiveFilters = computed(() => {
     filters.value.clientGroup ||
     filters.value.competitor ||
     filters.value.hasOutsource.length > 0 ||
+    filters.value.hasEvaluated.length > 0 ||
+    filters.value.hasRequirement.length > 0 ||
     filters.value.targetYears.length > 0 ||
     filters.value.tags.length > 0 ||
     filters.value.phases.length > 0 ||
@@ -791,6 +878,45 @@ const hasActiveFilters = computed(() => {
 // 筛选条件变化时重置分页
 const handleFilterChange = () => {
   pagination.value.page = 1;
+};
+
+// 外包筛选变化处理（互斥）
+const handleOutsourceFilterChange = (values: boolean[]) => {
+  // 如果选中了一个选项，清空另一个选项
+  if (values.length > 1) {
+    // 保留最后选中的选项
+    const lastValue = values[values.length - 1];
+    if (lastValue !== undefined) {
+      filters.value.hasOutsource = [lastValue];
+    }
+  }
+  handleFilterChange();
+};
+
+// 评估筛选变化处理（互斥）
+const handleEvaluatedFilterChange = (values: boolean[]) => {
+  // 如果选中了一个选项，清空另一个选项
+  if (values.length > 1) {
+    // 保留最后选中的选项
+    const lastValue = values[values.length - 1];
+    if (lastValue !== undefined) {
+      filters.value.hasEvaluated = [lastValue];
+    }
+  }
+  handleFilterChange();
+};
+
+// 需求筛选变化处理（互斥）
+const handleRequirementFilterChange = (values: boolean[]) => {
+  // 如果选中了一个选项，清空另一个选项
+  if (values.length > 1) {
+    // 保留最后选中的选项
+    const lastValue = values[values.length - 1];
+    if (lastValue !== undefined) {
+      filters.value.hasRequirement = [lastValue];
+    }
+  }
+  handleFilterChange();
 };
 
 // 加载数据（从后端）
@@ -899,11 +1025,11 @@ const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
         const outputStore = useOutputStore();
         const updateFields = Object.keys(data).join(', ');
         outputStore.addOutput(`发送更新数据: ${updateFields}`, 'info');
-        
+
         res = await dataApi.updateFunction(currentFunction.value.id, data, authStore.username || undefined);
         if (res.data.code === 200 && res.data.data) {
           const updatedItem = res.data.data;
-          
+
           // 检查后端返回的 _noChange 标记（前后端双保险）
           if ((updatedItem as any)?._noChange) {
             outputStore.addOutput(`数据与数据库一致，无需更新`, 'info');
@@ -913,7 +1039,7 @@ const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
             drawerIsNew.value = false;
             return;
           }
-          
+
           outputStore.addOutput(`更新功能成功: ID ${updatedItem.id}, 名称: ${updatedItem.function}`, 'success');
           // 更新前端缓存
           (functionStore as any).updateFunctionInCache(updatedItem);
@@ -930,14 +1056,14 @@ const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
         }
       }
     }
-    } catch (error: any) {
-      const outputStore = useOutputStore();
-      const errorMessage = error.response?.data?.message || error.message || (drawerIsNew.value ? '创建失败' : '更新失败');
-      outputStore.addOutput(`❌ [功能列表编辑] ${drawerIsNew.value ? '创建' : '更新'}失败: ${errorMessage}`, 'error');
-      message.error(errorMessage);
-      console.error(`${drawerIsNew.value ? '创建' : '更新'}功能失败:`, error);
-    }
-  };
+  } catch (error: any) {
+    const outputStore = useOutputStore();
+    const errorMessage = error.response?.data?.message || error.message || (drawerIsNew.value ? '创建失败' : '更新失败');
+    outputStore.addOutput(`❌ [功能列表编辑] ${drawerIsNew.value ? '创建' : '更新'}失败: ${errorMessage}`, 'error');
+    message.error(errorMessage);
+    console.error(`${drawerIsNew.value ? '创建' : '更新'}功能失败:`, error);
+  }
+};
 
 // 详情取消
 const handleDetailCancel = () => {

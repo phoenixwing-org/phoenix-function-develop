@@ -33,7 +33,7 @@ cd frontend && pnpm install # 前端依赖
 ```
 
 ### config
-把 backend/config/config.default.json 为默认值的json
+把 backend/config/config.example.json 为默认值的json
 这个用于导入默认配置，用户可以根据需要修改。
 
 ### 启动项目

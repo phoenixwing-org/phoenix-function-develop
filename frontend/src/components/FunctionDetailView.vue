@@ -225,15 +225,32 @@
           </div>
         </div>
 
+        <el-divider v-if="functionData?.adoptedEvaluationId" />
+
+        <!-- 采纳评估 -->
+        <div class="attributes-section" v-if="functionData?.adoptedEvaluationId">
+          <div class="info-item-row">
+            <span class="info-label">采纳评估ID：</span>
+            <span class="info-value">{{ functionData.adoptedEvaluationId }}</span>
+          </div>
+        </div>
+
         <el-divider v-if="functionData?.attributes && Object.keys(functionData.attributes).length > 0" />
 
         <!-- 扩展属性 -->
-        <div class="attributes-section" v-if="functionData?.attributes && Object.keys(functionData.attributes).length > 0">
-          <el-collapse>
-            <el-collapse-item title="扩展属性" name="attributes">
-              <pre class="json-content">{{ JSON.stringify(functionData.attributes, null, 2) }}</pre>
-            </el-collapse-item>
-          </el-collapse>
+        <div class="attributes-section">
+          <div class="card-header" style="margin-bottom: 12px;">
+            <span class="card-title">扩展属性</span>
+          </div>
+          <div v-if="!functionData?.attributes || Object.keys(functionData.attributes).length === 0" class="empty-content" style="padding: 20px 0; text-align: center; color: #909399;">
+            暂无扩展属性
+          </div>
+          <div v-else class="attributes-list">
+            <div v-for="(value, key) in functionData.attributes" :key="key" class="attribute-item">
+              <span class="attribute-key">{{ key }}：</span>
+              <span class="attribute-value">{{ typeof value === 'object' ? JSON.stringify(value) : String(value) }}</span>
+            </div>
+          </div>
         </div>
 
         <el-divider />
@@ -381,6 +398,44 @@
               <el-input v-model="formData.fatherFunction" placeholder="父功能名称" size="small" :class="{ 'input-changed': isFieldChanged('fatherFunction') }" />
             </el-form-item>
           </div>
+
+          <el-divider />
+
+          <!-- 扩展属性编辑 -->
+          <div class="attributes-section">
+            <div class="card-header" style="margin-bottom: 12px;">
+              <span class="card-title">扩展属性</span>
+              <el-button type="primary" size="small" @click="handleAddAttribute" :icon="Plus">添加属性</el-button>
+            </div>
+            <div v-if="attributeKeys.length === 0" class="empty-content" style="padding: 20px 0; text-align: center; color: #909399;">
+              暂无扩展属性，点击"添加属性"按钮添加
+            </div>
+            <div v-else class="attributes-edit-list">
+              <div v-for="(key, index) in attributeKeys" :key="`attr-${index}-${key}`" class="attribute-edit-item">
+                <el-input
+                  v-model="attributeKeys[index]"
+                  placeholder="属性名"
+                  size="small"
+                  style="width: 150px; margin-right: 8px;"
+                  @blur="handleAttributeKeyChange(key, index)"
+                />
+                <el-input
+                  v-model="attributeValues[index]"
+                  placeholder="属性值"
+                  size="small"
+                  style="flex: 1; margin-right: 8px;"
+                  @input="handleAttributeValueChange(key, index)"
+                />
+                <el-button
+                  type="danger"
+                  size="small"
+                  :icon="Delete"
+                  @click="handleRemoveAttributeByIndex(index)"
+                  circle
+                />
+              </div>
+            </div>
+          </div>
         </el-form>
       </template>
     </template>
@@ -483,7 +538,7 @@
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
 import { ElForm, ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
-import { Edit, Close, Check, Plus, ArrowRight, Refresh } from '@element-plus/icons-vue';
+import { Edit, Close, Check, Plus, ArrowRight, Refresh, Delete } from '@element-plus/icons-vue';
 import type { FunctionItem } from '../api/data';
 import { dataApi } from '../api/data';
 import { useConfigStore } from '../stores/configStore';
@@ -592,6 +647,41 @@ const formData = ref<Partial<FunctionItem>>({
 // 保存进入编辑模式时的原始数据副本（用于比较是否有修改）
 const originalFormData = ref<Partial<FunctionItem> | null>(null);
 
+// 扩展属性编辑相关
+const attributeKeys = ref<string[]>([]);
+const attributeValues = ref<string[]>([]);
+
+// 同步 attributes 到编辑数组
+const syncAttributesToEditArrays = () => {
+  if (formData.value.attributes && typeof formData.value.attributes === 'object') {
+    attributeKeys.value = Object.keys(formData.value.attributes);
+    attributeValues.value = attributeKeys.value.map(key => {
+      const value = (formData.value.attributes as any)[key];
+      return typeof value === 'object' ? JSON.stringify(value) : String(value ?? '');
+    });
+  } else {
+    attributeKeys.value = [];
+    attributeValues.value = [];
+  }
+};
+
+// 同步编辑数组到 attributes
+const syncEditArraysToAttributes = () => {
+  const attrs: Record<string, any> = {};
+  attributeKeys.value.forEach((key, index) => {
+    if (key && key.trim()) {
+      const value = attributeValues.value[index] ?? '';
+      // 尝试解析为 JSON，如果失败则作为字符串
+      try {
+        attrs[key.trim()] = JSON.parse(value);
+      } catch {
+        attrs[key.trim()] = value;
+      }
+    }
+  });
+  formData.value.attributes = Object.keys(attrs).length > 0 ? attrs : undefined;
+};
+
 // 表单验证规则
 const formRules = {
   function: [
@@ -657,6 +747,17 @@ const initFormData = () => {
       // 这样可以正确比较 null/undefined 和空字符串的区别
       (originalFormData.value as any).remark = props.function.remark ?? null;
       (originalFormData.value as any).requirementDetail = props.function.requirementDetail ?? null;
+      // 深拷贝 attributes
+      if (props.function.attributes) {
+        (originalFormData.value as any).attributes = JSON.parse(JSON.stringify(props.function.attributes));
+      } else {
+        (originalFormData.value as any).attributes = undefined;
+      }
+    }
+    
+    // 同步 attributes 到编辑数组
+    if (props.editMode) {
+      syncAttributesToEditArrays();
     }
   } else {
     // 新建时设置默认值
@@ -1257,6 +1358,42 @@ const evaluationFormRules = {
 };
 
 // 编辑
+// 扩展属性编辑处理函数
+const handleAddAttribute = () => {
+  // 添加新的属性项（使用临时键名，避免重复）
+  const tempKey = `__temp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  attributeKeys.value.push(tempKey);
+  attributeValues.value.push('');
+  // 同步到 formData
+  syncEditArraysToAttributes();
+};
+
+const handleRemoveAttributeByIndex = (index: number) => {
+  if (index >= 0 && index < attributeKeys.value.length) {
+    attributeKeys.value.splice(index, 1);
+    attributeValues.value.splice(index, 1);
+    syncEditArraysToAttributes();
+  }
+};
+
+const handleAttributeKeyChange = (oldKey: string, index: number) => {
+  const newKey = attributeKeys.value[index]?.trim();
+  if (newKey && newKey !== oldKey) {
+    // 如果键名改变，更新 attributes
+    syncEditArraysToAttributes();
+  } else if (!newKey && oldKey && !oldKey.startsWith('__temp_')) {
+    // 如果键名为空且原键名不是临时键，移除该项
+    handleRemoveAttributeByIndex(index);
+  } else if (!newKey) {
+    // 如果键名为空，同步更新（保留临时键）
+    syncEditArraysToAttributes();
+  }
+};
+
+const handleAttributeValueChange = (_key: string, _index: number) => {
+  syncEditArraysToAttributes();
+};
+
 const handleEdit = () => {
   // 进入编辑模式时，保存原始数据副本（深拷贝所有字段，排除只读字段）
   if (props.function && !props.isNew) {
@@ -1278,13 +1415,21 @@ const handleEdit = () => {
         }
       }
     }
-    // 确保 remark 和 requirementDetail 的原始值被正确保存（从 props.function 获取，而不是 formData）
-    // 这样可以正确比较 null/undefined 和空字符串的区别
-    (originalFormData.value as any).remark = props.function.remark ?? null;
-    (originalFormData.value as any).requirementDetail = props.function.requirementDetail ?? null;
-  }
-  emit('update:editMode', true);
-};
+      // 确保 remark 和 requirementDetail 的原始值被正确保存（从 props.function 获取，而不是 formData）
+      // 这样可以正确比较 null/undefined 和空字符串的区别
+      (originalFormData.value as any).remark = props.function.remark ?? null;
+      (originalFormData.value as any).requirementDetail = props.function.requirementDetail ?? null;
+      // 深拷贝 attributes
+      if (props.function.attributes) {
+        (originalFormData.value as any).attributes = JSON.parse(JSON.stringify(props.function.attributes));
+      } else {
+        (originalFormData.value as any).attributes = undefined;
+      }
+    }
+    // 同步 attributes 到编辑数组
+    syncAttributesToEditArrays();
+    emit('update:editMode', true);
+  };
 
 // 导入修改工具函数
 import { calculateModifiedFields, isValueChanged } from '../utils/modification';
@@ -1366,6 +1511,8 @@ const handleSave = async () => {
   
   try {
     await formRef.value.validate();
+    // 同步 attributes 编辑数组到 formData
+    syncEditArraysToAttributes();
     
     // 排除只读字段：id, createdAt, updatedAt, deletedAt, personMonths, outsourceCost（通过评估设置）
     const excludeFields = ['id', 'createdAt', 'updatedAt', 'deletedAt', 'personMonths', 'outsourceCost', 'adoptedEvaluationId'];
@@ -1439,6 +1586,7 @@ const handleSave = async () => {
 // 取消
 const handleCancel = () => {
   initFormData(); // 恢复原数据
+  syncAttributesToEditArrays(); // 重置 attributes 编辑数组
   emit('update:editMode', false);
 };
 
@@ -1700,11 +1848,58 @@ onMounted(() => {
 .json-content {
   background-color: #f5f5f5;
   padding: 12px;
+}
+
+.attributes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.attribute-item {
+  display: flex;
+  align-items: flex-start;
+  padding: 8px;
+  background-color: #f5f7fa;
   border-radius: 4px;
+  gap: 8px;
+}
+
+.attribute-key {
+  font-weight: 500;
+  color: #606266;
+  min-width: 100px;
+  flex-shrink: 0;
+}
+
+.attribute-value {
+  color: #303133;
+  word-break: break-word;
+  flex: 1;
+}
+
+.attributes-edit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.attribute-edit-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.card-title {
   font-size: 14px;
-  line-height: 1.6;
-  overflow-x: auto;
-  margin: 0;
+  font-weight: 500;
+  color: #303133;
 }
 
 .function-detail-page {
