@@ -1273,12 +1273,13 @@ const handleEdit = () => {
   emit('update:editMode', true);
 };
 
+// 导入修改工具函数
+import { calculateModifiedFields, isValueChanged } from '../utils/modification';
+
 // 比较两个值是否相等（处理 null/undefined/空字符串）
+// 注意：保留此函数用于向后兼容，但建议使用工具函数 isValueChanged
 const isValueEqual = (a: any, b: any): boolean => {
-  // 处理 null 和 undefined
-  const valA = a === null || a === undefined ? '' : String(a).trim();
-  const valB = b === null || b === undefined ? '' : String(b).trim();
-  return valA === valB;
+  return !isValueChanged(a, b);
 };
 
 // 计算是否有修改（用于禁用确定按钮）
@@ -1353,14 +1354,13 @@ const handleSave = async () => {
   try {
     await formRef.value.validate();
     
-    // 只发送实际修改的字段
-    const updateData: Partial<FunctionItem> = {};
-    
     // 排除只读字段：id, createdAt, updatedAt, deletedAt, personMonths, outsourceCost（通过评估设置）
     const excludeFields = ['id', 'createdAt', 'updatedAt', 'deletedAt', 'personMonths', 'outsourceCost', 'adoptedEvaluationId'];
     
     // 对于可清空的字符串字段（tag, clientGroup, developGroup, phase, competitor, competitorMore），即使为空字符串也要传递
     const clearableStringFields = ['tag', 'clientGroup', 'developGroup', 'phase', 'competitor', 'competitorMore'];
+    
+    let updateData: Partial<FunctionItem> = {};
     
     if (props.isNew) {
       // 新建模式：传递所有非排除字段
@@ -1382,66 +1382,18 @@ const handleSave = async () => {
         }
       }
     } else if (originalFormData.value) {
-      // 编辑模式：只传递有变更的字段
-      const changes: Record<string, boolean> = {};
-      let hasAnyChange = false;
-      
-      // 遍历原始数据的所有字段，找出有变更的字段
-      for (const field in originalFormData.value) {
-        if (excludeFields.includes(field)) {
-          continue; // 跳过只读字段
-        }
-        
-        const originalValue = originalFormData.value[field as keyof typeof originalFormData.value];
-        const currentValue = formData.value[field as keyof typeof formData.value];
-        const hasChange = !isValueEqual(originalValue, currentValue);
-        changes[field] = hasChange;
-        
-        if (hasChange) {
-          hasAnyChange = true;
-          // 只添加有变更的字段到 updateData
-          if (clearableStringFields.includes(field)) {
-            // 对于可清空的字符串字段，即使值为 undefined、null 或空字符串，也要传递
-            if (currentValue === null || currentValue === undefined || currentValue === '') {
-              updateData[field as keyof FunctionItem] = '' as any;
-            } else {
-              updateData[field as keyof FunctionItem] = currentValue as any;
-            }
-          } else {
-            updateData[field as keyof FunctionItem] = currentValue as any;
-          }
-        }
-      }
-      
-      // 检查是否有新增的字段（在 formData 中但不在 originalFormData 中）
-      for (const field in formData.value) {
-        if (excludeFields.includes(field)) {
-          continue; // 跳过只读字段
-        }
-        
-        if (!(field in originalFormData.value)) {
-          // 新增的字段，需要传递
-          const currentValue = formData.value[field as keyof typeof formData.value];
-          if (currentValue !== undefined) {
-            hasAnyChange = true;
-            if (clearableStringFields.includes(field)) {
-              if (currentValue === null || currentValue === undefined || currentValue === '') {
-                updateData[field as keyof FunctionItem] = '' as any;
-              } else {
-                updateData[field as keyof FunctionItem] = currentValue as any;
-              }
-            } else {
-              updateData[field as keyof FunctionItem] = currentValue as any;
-            }
-          }
-        }
-      }
+      // 编辑模式：使用工具函数计算实际修改的字段
+      updateData = calculateModifiedFields(originalFormData.value as FunctionItem, formData.value, {
+        excludeFields,
+        clearableStringFields,
+      });
       
       const outputStore = useOutputStore();
-      outputStore.addOutput(`🔍 修改检测: ${Object.keys(changes).filter(k => changes[k]).join(', ')}`, 'info');
+      const changedFields = Object.keys(updateData);
+      outputStore.addOutput(`🔍 修改检测: ${changedFields.join(', ')}`, 'info');
       
       // 如果没有任何变更，提示并返回
-      if (!hasAnyChange) {
+      if (changedFields.length === 0) {
         message.info('没有修改任何内容');
         // 退出编辑模式，保持在详情视图
         emit('update:editMode', false);

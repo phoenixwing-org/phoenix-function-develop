@@ -176,49 +176,6 @@
 
     <template #attributes>
       <div class="attributes-panel">
-        <!-- 修改状态（放在最前面） -->
-        <h3>修改状态</h3>
-        <div v-if="(modificationStore as any).hasUnsavedChanges" class="modification-status">
-          <el-alert type="warning" :closable="false" show-icon>
-            <template #title>
-              <div style="display: flex; flex-direction: column; gap: 8px;">
-                <span>有 {{ (modificationStore as any).modificationCount }} 条未保存的修改</span>
-                <div style="display: flex; gap: 8px;">
-                  <el-button type="primary" size="small" @click="handleSaveAllChanges" style="flex: 1;">
-                    保存所有修改
-                  </el-button>
-                  <el-button type="danger" size="small" @click="handleRevertAllChanges" style="flex: 1;">
-                    撤销修改
-                  </el-button>
-                </div>
-              </div>
-            </template>
-          </el-alert>
-          <div class="modified-items-list" style="margin-top: 10px;">
-            <div v-for="[id, updateData] in (modificationStore as any).modifiedItemsArray" :key="id"
-              class="modified-item">
-              <el-tag size="small" type="warning" style="margin-right: 8px;">
-                ID: {{ id }}
-                <span v-if="getFunctionName(id)" style="margin-left: 4px;">{{ getFunctionName(id) }}</span>
-              </el-tag>
-              <span class="modified-fields">
-                <span v-for="change in getFieldChanges(id, updateData)" :key="change.key" class="field-change">
-                  {{ change.label }}:
-                  <span style="text-decoration: line-through; color: #909399; margin-right: 4px;">{{ change.oldValue
-                    }}</span>
-                  <span style="margin: 0 4px;">→</span>
-                  <span style="color: #67c23a; font-weight: bold;">{{ change.newValue }}</span>
-                </span>
-              </span>
-            </div>
-          </div>
-        </div>
-        <div v-else class="no-modifications">
-          <span style="color: #909399; font-size: 12px;">暂无修改</span>
-        </div>
-
-        <el-divider />
-
         <h3>分组设置</h3>
         <div class="setting-item">
           <span class="setting-label">行分类：</span>
@@ -269,6 +226,48 @@
           <span class="stat-value">{{ columns.length }}</span>
         </div>
       </div>
+      <!-- 修改状态（放在最后面） -->
+      <h3>修改状态</h3>
+      <div v-if="(modificationStore as any).hasUnsavedChanges" class="modification-status">
+        <el-alert type="warning" :closable="false" show-icon>
+          <template #title>
+            <div style="display: flex; flex-direction: column; gap: 8px;">
+              <span>有 {{ (modificationStore as any).modificationCount }} 条未保存的修改</span>
+              <div style="display: flex; gap: 8px;">
+                <el-button type="primary" size="small" @click="handleSaveAllChanges" style="flex: 1;">
+                  保存所有修改
+                </el-button>
+                <el-button type="danger" size="small" @click="handleRevertAllChanges" style="flex: 1;">
+                  撤销修改
+                </el-button>
+              </div>
+            </div>
+          </template>
+        </el-alert>
+        <div class="modified-items-list" style="margin-top: 10px;">
+          <div v-for="[id, updateData] in (modificationStore as any).modifiedItemsArray" :key="id"
+            class="modified-item">
+            <el-tag size="small" type="warning" style="margin-right: 8px;">
+              ID: {{ id }}
+              <span v-if="getFunctionName(id)" style="margin-left: 4px;">{{ getFunctionName(id) }}</span>
+            </el-tag>
+            <span class="modified-fields">
+              <span v-for="change in getFieldChanges(id, updateData)" :key="change.key" class="field-change">
+                {{ change.label }}:
+                <span style="text-decoration: line-through; color: #909399; margin-right: 4px;">{{ change.oldValue
+                }}</span>
+                <span style="margin: 0 4px;">→</span>
+                <span style="color: #67c23a; font-weight: bold;">{{ change.newValue }}</span>
+              </span>
+            </span>
+          </div>
+        </div>
+      </div>
+      <div v-else class="no-modifications">
+        <span style="color: #909399; font-size: 12px;">暂无修改</span>
+      </div>
+
+      <el-divider />
     </template>
   </PhoenixPage>
 
@@ -343,9 +342,9 @@
 
     <el-divider />
 
-    <div style="max-height: 300px; overflow-y: auto;">
+    <div>
       <h4 style="margin-bottom: 10px;">修改记录预览：</h4>
-      <el-table :data="evaluationModifications" border size="small" max-height="250">
+      <el-table :data="evaluationModifications" border size="small">
         <el-table-column prop="functionName" label="功能名称" min-width="150" show-overflow-tooltip />
         <el-table-column label="人月数" width="120">
           <template #default="{ row }">
@@ -392,9 +391,9 @@ import { useConfigStore, type ConfigData } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { useModificationStore } from '../stores/modificationStore';
 import { useAuthStore } from '../stores/authStore';
-import { useOutputStore } from '../stores/outputStore';
 import { getYearColor, getPanoramaConfig } from '../config/year-color.config';
 import { getContrastColor } from '../utils/color';
+import { calculateModifiedFields, calculateChanges } from '../utils/modification';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import { dataApi } from '../api/data';
 import { evaluationApi } from '../api/evaluation';
@@ -1126,7 +1125,7 @@ const handleTagClick = (item: FunctionItem) => {
   dialogVisible.value = true;
 };
 
-// 提交编辑 - 先记录到 modificationStore，然后根据是否有评估相关字段决定是否弹出评估对话框
+// 提交编辑 - 只记录到 modificationStore，不直接保存到数据库（和拖动一样）
 const handleSubmit = async () => {
   if (!formData.value.function) {
     message.warning('功能名称不能为空');
@@ -1138,79 +1137,43 @@ const handleSubmit = async () => {
     return;
   }
 
-  // 检查是否有 personMonths 或 outsourceCost 的修改
-  const originalItem = functionStore.functionList.find(item => item.id === editingId.value);
-  if (originalItem) {
-    const hasPersonMonthsChange = formData.value.personMonths !== undefined &&
-      (originalItem.personMonths ?? 0) !== (formData.value.personMonths ?? 0);
-    const hasOutsourceCostChange = formData.value.outsourceCost !== undefined &&
-      (originalItem.outsourceCost ?? 0) !== (formData.value.outsourceCost ?? 0);
-
-    if (hasPersonMonthsChange || hasOutsourceCostChange) {
-      // 如果有评估相关的修改，先记录所有字段的修改到 modificationStore，然后弹出评估对话框
-      (modificationStore as any).addModification(editingId.value, formData.value);
-
-      // 关闭编辑对话框
-      dialogVisible.value = false;
-
-      // 弹出批量评估对话框
-      evaluationModifications.value = [{
-        id: editingId.value,
-        functionName: originalItem.function || `功能 ${editingId.value}`,
-        personMonthsChange: hasPersonMonthsChange,
-        oldPersonMonths: originalItem.personMonths ?? null,
-        newPersonMonths: formData.value.personMonths ?? null,
-        outsourceCostChange: hasOutsourceCostChange,
-        oldOutsourceCost: originalItem.outsourceCost ?? null,
-        newOutsourceCost: formData.value.outsourceCost ?? null,
-      }];
-      batchEvaluationForm.value = {
-        reason: '',
-        autoAdopt: true,
-      };
-      batchEvaluationDialogVisible.value = true;
-      return;
-    }
+  // 优先从 modificationStore 中获取原始值（第一次编辑前的值）
+  // 如果还没有记录过，才从 functionStore 中获取
+  let originalItem = (modificationStore as any).getOriginalItem(editingId.value);
+  if (!originalItem) {
+    originalItem = functionStore.functionList.find(item => item.id === editingId.value);
   }
 
-  // 没有评估相关的修改，直接保存
-  try {
-    const outputStore = useOutputStore();
-    const updateFields = Object.keys(formData.value).filter(key => 
-      !['id', 'createdAt', 'updatedAt', 'deletedAt'].includes(key)
-    ).join(', ');
-    outputStore.addOutput(`📤 [全景图编辑] 发送更新数据 (${updateFields.split(',').length} 个字段): ${updateFields}`, 'info');
-    
-    const res = await dataApi.updateFunction(editingId.value, formData.value, authStore.username || undefined);
-    if (res.data.code === 200 && res.data.data) {
-      const updatedItem = res.data.data;
-      
-      // 检查后端返回的 _noChange 标记（前后端双保险）
-      if ((updatedItem as any)?._noChange) {
-        outputStore.addOutput(`ℹ️ [全景图编辑] 数据与数据库一致，无需更新`, 'info');
-        message.info(res.data.message || '数据与数据库一致，无需更新');
-        dialogVisible.value = false;
-        return;
-      }
-      
-      // 更新前端缓存
-      (functionStore as any).updateFunctionInCache(updatedItem);
-      outputStore.addOutput(`✅ [全景图编辑] 更新功能成功: ID ${updatedItem.id}, 名称: ${updatedItem.function}`, 'success');
-      message.success(res.data.message || '更新成功');
-      dialogVisible.value = false;
-      // 刷新视图
-      handleRefresh();
-    } else {
-      outputStore.addOutput(`❌ [全景图编辑] 更新失败: ${res.data.message || '未知错误'}`, 'error');
-      message.error(res.data.message || '更新失败');
-    }
-  } catch (error: any) {
-    const outputStore = useOutputStore();
-    const errorMessage = error.response?.data?.message || error.message || '更新失败';
-    outputStore.addOutput(`❌ [全景图编辑] 更新失败: ${errorMessage}`, 'error');
-    message.error(errorMessage);
-    console.error('更新功能失败:', error);
+  if (!originalItem) {
+    message.error('无法获取原始数据');
+    return;
   }
+
+  // 使用工具函数计算实际修改的字段（只包含真正变化的字段）
+  const updateData = calculateModifiedFields(originalItem, formData.value);
+
+  // 如果没有实际修改，提示用户
+  if (Object.keys(updateData).length === 0) {
+    message.info('没有检测到任何修改');
+    dialogVisible.value = false;
+    return;
+  }
+
+  // 使用 modificationStore 记录修改，同时保存原始值（只在第一次时保存）
+  (modificationStore as any).addModification(editingId.value, updateData, originalItem);
+
+  // 更新前端缓存
+  const updatedItem = { ...originalItem, ...updateData };
+  (functionStore as any).updateFunctionInCache(updatedItem);
+
+  // 立即触发刷新（不调用 handleRefresh，避免触发保存提示）
+  refreshKey.value++;
+
+  // 关闭编辑对话框
+  dialogVisible.value = false;
+
+  // 提示用户记得保存（编辑时不弹出评估对话框，统一在保存时处理）
+  message.success('已记录修改，请记得保存');
 };
 
 // 保存所有拖拽修改
@@ -1418,107 +1381,7 @@ const saveAllModifications = async () => {
 // 获取字段变更列表（只显示实际修改的字段）
 const getFieldChanges = (id: number, updateData: Partial<FunctionItem>) => {
   const originalItem = (modificationStore as any).getOriginalItem(id);
-  if (!originalItem) {
-    // 如果没有原始值，显示所有修改的字段
-    return Object.entries(updateData).map(([key, value]) => ({
-      key,
-      label: getFieldLabel(key),
-      oldValue: '-',
-      newValue: formatFieldValue(key, value),
-    }));
-  }
-
-  const changes: Array<{
-    key: string;
-    label: string;
-    oldValue: string;
-    newValue: string;
-  }> = [];
-
-  // 字段名映射（中文标签）
-  const fieldLabels: Record<string, string> = {
-    function: '功能名称',
-    competitor: '对标软件',
-    targetYear: '目标年份',
-    clientGroup: '自定义分组',
-    tag: '标签',
-    developGroup: '开发分组',
-    phase: '阶段',
-    personMonths: '人月数',
-    outsourceCost: '外包费用（万元）',
-    fatherFunctionId: '父功能ID',
-    fatherFunction: '父功能',
-    adoptedEvaluationId: '采纳评估ID',
-  };
-
-  // 遍历所有修改的字段，只显示实际有变化的
-  for (const [key, newValue] of Object.entries(updateData)) {
-    const oldValue = (originalItem as any)[key];
-
-    // 比较值是否真的改变了
-    const hasChanged = (() => {
-      if (oldValue === undefined && newValue === undefined) return false;
-      if (oldValue === null && newValue === null) return false;
-      if (oldValue === newValue) return false;
-
-      // 对于数字类型，进行数值比较
-      if (typeof oldValue === 'number' && typeof newValue === 'number') {
-        return oldValue !== newValue;
-      }
-
-      // 对于字符串，进行字符串比较
-      return String(oldValue ?? '') !== String(newValue ?? '');
-    })();
-
-    if (hasChanged) {
-      changes.push({
-        key,
-        label: fieldLabels[key] || key,
-        oldValue: formatFieldValue(key, oldValue),
-        newValue: formatFieldValue(key, newValue),
-      });
-    }
-  }
-
-  return changes;
-};
-
-// 格式化字段值用于显示
-const formatFieldValue = (key: string, value: any): string => {
-  if (value === null || value === undefined) {
-    return '-';
-  }
-
-  // 外包费用转换为万元
-  if (key === 'outsourceCost' && typeof value === 'number') {
-    return (value / 10000).toFixed(2);
-  }
-
-  // 人月数显示
-  if (key === 'personMonths' && typeof value === 'number') {
-    return value.toString();
-  }
-
-  return String(value);
-};
-
-// 获取字段标签
-const getFieldLabel = (key: string): string => {
-  const fieldLabels: Record<string, string> = {
-    function: '功能名称',
-    competitor: '对标软件',
-    targetYear: '目标年份',
-    clientGroup: '自定义分组',
-    tag: '标签',
-    developGroup: '开发分组',
-    phase: '阶段',
-    personMonths: '人月数',
-    outsourceCost: '外包费用（万元）',
-    fatherFunctionId: '父功能ID',
-    fatherFunction: '父功能',
-    adoptedEvaluationId: '采纳评估ID',
-  };
-  return fieldLabels[key] || key;
+  return calculateChanges(originalItem, updateData);
 };
 
 // 获取功能名称（优先从原始值获取，如果没有则从当前列表获取）
@@ -2165,8 +2028,6 @@ defineExpose({
 }
 
 .modified-items-list {
-  max-height: 200px;
-  overflow-y: auto;
   padding: 8px;
   background-color: #f5f7fa;
   border-radius: 4px;
