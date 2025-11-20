@@ -69,38 +69,70 @@ const handleClear = () => {
 
 <style scoped>
 .output-content {
-  padding: 10px;
+  padding: 12px;
   font-family: 'Courier New', monospace;
   font-size: 13px;
-  line-height: 1.6;
+  line-height: 1.8;
+  background-color: #f5f7fa;
 }
 
 .output-line {
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   word-break: break-all;
   white-space: pre-wrap;
+  padding: 6px 10px;
+  border-radius: 4px;
+  background-color: #ffffff;
+  border-left: 3px solid transparent;
+}
+
+.output-line:hover {
+  background-color: #f9fafb;
 }
 
 .output-time {
-  color: #909399;
-  margin-right: 10px;
+  color: #606266;
+  margin-right: 12px;
   font-size: 12px;
+  font-weight: 600;
+  min-width: 70px;
+  display: inline-block;
+}
+
+.output-success {
+  border-left-color: #67c23a;
 }
 
 .output-success .output-message {
-  color: #67c23a;
+  color: #2d5016;
+  font-weight: 500;
+}
+
+.output-error {
+  border-left-color: #f56c6c;
 }
 
 .output-error .output-message {
-  color: #f56c6c;
+  color: #8b0000;
+  font-weight: 500;
+}
+
+.output-warning {
+  border-left-color: #e6a23c;
 }
 
 .output-warning .output-message {
-  color: #e6a23c;
+  color: #8b5a00;
+  font-weight: 500;
+}
+
+.output-info {
+  border-left-color: #409eff;
 }
 
 .output-info .output-message {
-  color: #409eff;
+  color: #1a4480;
+  font-weight: 500;
 }
 
 .output-empty {

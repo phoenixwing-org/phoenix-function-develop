@@ -272,6 +272,16 @@ export class DataController {
         };
       }
       const updated = await this.dataService.updateFunction(id, data, author);
+      
+      // 检查是否无变更
+      if ((updated as any)?._noChange) {
+        return {
+          code: 200,
+          message: '数据与数据库一致，无需更新',
+          data: updated,
+        };
+      }
+      
       return {
         code: 200,
         message: '更新成功',

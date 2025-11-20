@@ -973,7 +973,12 @@ export class DataService {
       updateData.clientGroup = data.clientGroup || '';
     }
     if (data.tag !== undefined) {
-      updateData.tag = data.tag || '';
+      // 允许设置为空字符串来清空标签
+      // 如果 tag 是 null、undefined 或空字符串，都转换为空字符串
+      const tagValue = (data.tag === null || data.tag === undefined || data.tag === '') ? '' : String(data.tag);
+      updateData.tag = tagValue;
+      // 标签字段处理（只在启用日志时输出详细信息）
+      // this.log(`🏷️ 标签字段: ${JSON.stringify(data.tag)} -> ${JSON.stringify(tagValue)}`);
     }
     if (data.developGroup !== undefined) {
       updateData.developGroup = data.developGroup || '';
@@ -1068,6 +1073,7 @@ export class DataService {
       throw new Error('数据库未连接，无法更新。请检查数据库配置和连接状态。');
     }
 
+    // 只记录关键信息（不输出详细数据）
     this.log(`🔵 updateFunction 调用: id=${id}, author=${author}, data keys=${Object.keys(data).join(', ')}`);
 
     // 检查记录是否存在
@@ -1082,6 +1088,7 @@ export class DataService {
     // 只转换传入的字段（不设置默认值）
     const updateData = this.convertPartialToEntity(data);
     
+    // 只记录字段列表，不输出详细数据
     this.log(`🟡 转换后的 updateData keys: ${Object.keys(updateData).join(', ')}`);
     
     // 如果没有要更新的字段，直接返回现有数据
@@ -1090,27 +1097,30 @@ export class DataService {
       return this.convertToFrontendFormat(existing);
     }
     
-    // 计算变更记录（只记录实际变更的字段）
-    const changes: Record<string, [any | null, any | null]> = {};
+    // 检查数据是否一致（在转换后比较）
     const frontendExisting = this.convertToFrontendFormat(existing);
     const frontendUpdateData = this.convertPartialToFrontendFormat(updateData);
     
-    this.log(`🟢 前端现有数据 keys: ${Object.keys(frontendExisting).join(', ')}`);
-    this.log(`🟢 前端更新数据 keys: ${Object.keys(frontendUpdateData).join(', ')}`);
-    
-    // 深度比较函数，用于判断值是否真正改变
+    // 深度比较函数
     const deepEqual = (a: any, b: any): boolean => {
       // 处理 null 和 undefined
       if (a === null || a === undefined) {
-        return b === null || b === undefined;
+        return b === null || b === undefined || b === '';
       }
       if (b === null || b === undefined) {
-        return false;
+        return a === null || a === undefined || a === '';
+      }
+      
+      // 处理空字符串
+      if (a === '' && (b === null || b === undefined)) {
+        return true;
+      }
+      if (b === '' && (a === null || a === undefined)) {
+        return true;
       }
       
       // 处理数字类型（考虑精度问题）
       if (typeof a === 'number' && typeof b === 'number') {
-        // 对于小数，使用较小的精度比较（避免浮点数精度问题）
         return Math.abs(a - b) < 0.0001;
       }
       
@@ -1135,23 +1145,59 @@ export class DataService {
       return a === b;
     };
     
+    // 检查所有要更新的字段是否与现有数据一致
+    let allFieldsMatch = true;
+    const mismatchedFields: string[] = [];
+    
+    for (const [frontendKey, newValue] of Object.entries(frontendUpdateData)) {
+      const oldValue = frontendExisting[frontendKey];
+      if (!deepEqual(oldValue, newValue)) {
+        allFieldsMatch = false;
+        mismatchedFields.push(frontendKey);
+      }
+    }
+    
+    // 如果所有字段都一致，返回提示
+    if (allFieldsMatch) {
+      this.log(`ℹ️ ID ${id} 所有字段与数据库一致，无需更新 (${Object.keys(frontendUpdateData).join(', ')})`);
+      return {
+        ...this.convertToFrontendFormat(existing),
+        _noChange: true, // 标记为无变更
+      };
+    }
+    
+    // 计算变更记录（只记录实际变更的字段）
+    // 注意：frontendExisting、frontendUpdateData 和 deepEqual 已在上面定义，这里直接复用
+    const changes: Record<string, [any | null, any | null]> = {};
+    
+    this.log(`🟢 前端现有数据 keys: ${Object.keys(frontendExisting).join(', ')}`);
+    this.log(`🟢 前端更新数据 keys: ${Object.keys(frontendUpdateData).join(', ')}`);
+    
+    // 计算变更记录（只记录实际变更的字段）
     for (const [frontendKey, newValue] of Object.entries(frontendUpdateData)) {
       const oldValue = frontendExisting[frontendKey];
       
       // 只记录实际变更的字段（使用深度比较）
       if (!deepEqual(oldValue, newValue)) {
         changes[frontendKey] = [oldValue ?? null, newValue ?? null];
-        this.log(`📝 检测到变更: ${frontendKey} = [${JSON.stringify(oldValue)}, ${JSON.stringify(newValue)}]`);
       }
     }
     
-    this.log(`🔍 变更记录统计: 共 ${Object.keys(changes).length} 个字段变更`);
+    // 只在有变更时记录统计信息
     if (Object.keys(changes).length > 0) {
-      this.log(`📋 变更字段列表: ${Object.keys(changes).join(', ')}`);
+      this.log(`🔍 检测到 ${Object.keys(changes).length} 个字段变更: ${Object.keys(changes).join(', ')}`);
     }
     
     // 只更新传入的字段
-    await this.functionRepository.update(id, updateData);
+    // 使用 save 方法而不是 update，确保空字符串能正确保存
+    const existingEntity = await this.functionRepository.findOne({ where: { id } });
+    if (existingEntity) {
+      Object.assign(existingEntity, updateData);
+      await this.functionRepository.save(existingEntity);
+      this.log(`✅ 已更新 ID ${id} 的记录，更新字段: ${Object.keys(updateData).join(', ')}`);
+    } else {
+      throw new Error(`未找到 ID 为 ${id} 的记录`);
+    }
     
     // 重新查询更新后的数据
     const updated = await this.functionRepository.findOne({
@@ -1161,14 +1207,13 @@ export class DataService {
     if (!updated) {
       throw new Error('更新后无法获取数据');
     }
-
-    this.log(`✅ 已更新 ID ${id} 的记录，更新字段: ${Object.keys(updateData).join(', ')}`);
     
     // 记录 Action（如果有变更）
     if (Object.keys(changes).length > 0) {
       try {
         const frontendUpdated = this.convertToFrontendFormat(updated);
-        this.log(`📤 准备记录 Action: module=function, targetId=${id}, changes=${JSON.stringify(changes)}`);
+        // 只在启用日志时输出详细变更信息
+        // this.log(`📤 准备记录 Action: module=function, targetId=${id}, changes=${JSON.stringify(changes)}`);
         const action = await this.actionService.logAction({
           module: 'function',
           targetId: id,

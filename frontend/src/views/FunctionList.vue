@@ -297,7 +297,7 @@
         </el-select>
       </el-form-item>
       <el-form-item label="标签">
-        <el-select v-model="formData.tag" filterable allow-create placeholder="请选择或输入">
+        <el-select v-model="formData.tag" filterable allow-create clearable placeholder="请选择或输入">
           <el-option v-for="item in configOptions.tags" :key="item" :label="item" :value="item" />
         </el-select>
       </el-form-item>
@@ -327,7 +327,8 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { message } from '../utils/message';
 import { Plus, Refresh, ArrowDown, Document, Edit } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore, type ColumnConfig } from '../stores/configStore';
@@ -813,7 +814,7 @@ const refresh = async () => {
 // 处理刷新按钮点击
 const handleRefresh = () => {
   refresh();
-  ElMessage.success('已刷新');
+  message.success('已刷新');
 };
 
 // 暴露方法供父组件调用
@@ -862,19 +863,19 @@ const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
         (functionStore as any).updateFunctionInCache(newItem);
         // 更新当前功能引用
         currentFunction.value = newItem;
-        ElMessage.success(`创建成功，ID: ${newItem.id}`);
+        message.success(`创建成功，ID: ${newItem.id}`);
         drawerVisible.value = false;
         drawerEditMode.value = false;
         drawerIsNew.value = false;
         // 触发视图刷新
         refresh();
       } else {
-        ElMessage.error(res.data.message || '创建失败');
+        message.error(res.data.message || '创建失败');
       }
     } else {
       // 更新功能（可能是采纳操作，data 可能是完整的功能数据）
       if (!currentFunction.value?.id) {
-        ElMessage.error('无法获取功能ID');
+        message.error('无法获取功能ID');
         return;
       }
 
@@ -902,28 +903,41 @@ const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
         res = await dataApi.updateFunction(currentFunction.value.id, data, authStore.username || undefined);
         if (res.data.code === 200 && res.data.data) {
           const updatedItem = res.data.data;
+          
+          // 检查后端返回的 _noChange 标记（前后端双保险）
+          if ((updatedItem as any)?._noChange) {
+            outputStore.addOutput(`数据与数据库一致，无需更新`, 'info');
+            message.info(res.data.message || '数据与数据库一致，无需更新');
+            // 退出编辑模式，保持在详情视图（不关闭抽屉）
+            drawerEditMode.value = false;
+            drawerIsNew.value = false;
+            return;
+          }
+          
           outputStore.addOutput(`更新功能成功: ID ${updatedItem.id}, 名称: ${updatedItem.function}`, 'success');
           // 更新前端缓存
           (functionStore as any).updateFunctionInCache(updatedItem);
           // 更新当前功能引用
           currentFunction.value = updatedItem;
-          ElMessage.success('更新成功');
+          message.success(res.data.message || '更新成功');
           // 退出编辑模式，保持在详情视图（不关闭抽屉）
           drawerEditMode.value = false;
           drawerIsNew.value = false;
           // 触发视图刷新
           refresh();
         } else {
-          ElMessage.error(res.data.message || '更新失败');
+          message.error(res.data.message || '更新失败');
         }
       }
     }
-  } catch (error: any) {
-    const errorMessage = error.response?.data?.message || error.message || (drawerIsNew.value ? '创建失败' : '更新失败');
-    ElMessage.error(errorMessage);
-    console.error(`${drawerIsNew.value ? '创建' : '更新'}功能失败:`, error);
-  }
-};
+    } catch (error: any) {
+      const outputStore = useOutputStore();
+      const errorMessage = error.response?.data?.message || error.message || (drawerIsNew.value ? '创建失败' : '更新失败');
+      outputStore.addOutput(`❌ [功能列表编辑] ${drawerIsNew.value ? '创建' : '更新'}失败: ${errorMessage}`, 'error');
+      message.error(errorMessage);
+      console.error(`${drawerIsNew.value ? '创建' : '更新'}功能失败:`, error);
+    }
+  };
 
 // 详情取消
 const handleDetailCancel = () => {
@@ -967,7 +981,7 @@ const handleSubmit = async () => {
   try {
     // 验证必填字段
     if (!formData.value.function) {
-      ElMessage.warning('请输入功能名称');
+      message.warning('请输入功能名称');
       return;
     }
 
@@ -981,7 +995,7 @@ const handleSubmit = async () => {
         const newItem = res.data.data;
         // 添加到前端缓存
         (functionStore as any).updateFunctionInCache(newItem);
-        ElMessage.success(`创建成功，ID: ${newItem.id}`);
+        message.success(`创建成功，ID: ${newItem.id}`);
         dialogVisible.value = false;
         // 重置表单
         formData.value = {
@@ -1001,12 +1015,12 @@ const handleSubmit = async () => {
         // 触发视图刷新
         refresh();
       } else {
-        ElMessage.error(res.data.message || '创建失败');
+        message.error(res.data.message || '创建失败');
       }
     } else {
       // 更新功能
       if (!formData.value.id) {
-        ElMessage.error('无法获取功能ID');
+        message.error('无法获取功能ID');
         return;
       }
       res = await dataApi.updateFunction(formData.value.id, formData.value, authStore.username || undefined);
@@ -1014,17 +1028,17 @@ const handleSubmit = async () => {
         const updatedItem = res.data.data;
         // 更新前端缓存
         (functionStore as any).updateFunctionInCache(updatedItem);
-        ElMessage.success('更新成功');
+        message.success('更新成功');
         dialogVisible.value = false;
         // 触发视图刷新
         refresh();
       } else {
-        ElMessage.error(res.data.message || '更新失败');
+        message.error(res.data.message || '更新失败');
       }
     }
   } catch (error: any) {
     const errorMessage = error.response?.data?.message || error.message || '操作失败';
-    ElMessage.error(errorMessage);
+    message.error(errorMessage);
     console.error('提交功能失败:', error);
   }
 };

@@ -1,6 +1,6 @@
 import axios, { AxiosError } from 'axios';
 import { useAuthStore } from '../stores/authStore';
-import { ElMessage } from 'element-plus';
+import { message } from '../utils/message';
 import router from '../router';
 
 // 创建 axios 实例
@@ -31,7 +31,7 @@ api.interceptors.response.use(
   (error: AxiosError<any>) => {
     if (error.response) {
       const status = error.response.status;
-      const message = error.response.data?.message || '请求失败';
+      const errorMessage = error.response.data?.message || '请求失败';
       const url = error.config?.url || '';
       
       // 登录接口的错误由登录页面自己处理，不在这里显示
@@ -44,17 +44,17 @@ api.interceptors.response.use(
         const authStore = useAuthStore();
         (authStore as any).clearToken();
         // 优先显示后端返回的错误消息，如果没有则显示默认消息
-        if (message && message !== '请求失败') {
-          ElMessage.error(message);
+        if (errorMessage && errorMessage !== '请求失败') {
+          message.error(errorMessage);
         } else {
-          ElMessage.error('登录已过期，请重新登录');
+          message.error('登录已过期，请重新登录');
         }
         router.push('/login');
       } else {
-        ElMessage.error(message);
+        message.error(errorMessage);
       }
     } else {
-      ElMessage.error('网络错误，请检查网络连接');
+      message.error('网络错误，请检查网络连接');
     }
     return Promise.reject(error);
   }

@@ -292,7 +292,7 @@
         </el-select>
       </el-form-item>
       <el-form-item label="标签">
-        <el-select v-model="formData.tag" filterable allow-create placeholder="请选择或输入" style="width: 100%;">
+        <el-select v-model="formData.tag" filterable allow-create clearable placeholder="请选择或输入" style="width: 100%;">
           <el-option v-for="item in configOptions.tags" :key="item" :label="item" :value="item" />
         </el-select>
       </el-form-item>
@@ -385,12 +385,14 @@
 import { ref, onMounted, onUpdated, nextTick, computed, watch } from 'vue';
 import { Refresh, Camera } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
+import { message } from '../utils/message';
 import html2canvas from 'html2canvas';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore, type ConfigData } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { useModificationStore } from '../stores/modificationStore';
 import { useAuthStore } from '../stores/authStore';
+import { useOutputStore } from '../stores/outputStore';
 import { getYearColor, getPanoramaConfig } from '../config/year-color.config';
 import { getContrastColor } from '../utils/color';
 import PhoenixPage from '../components/PhoenixPage.vue';
@@ -852,20 +854,20 @@ const handleRefresh = async () => {
       // 用户选择先保存
       await handleSaveAllChanges();
       refreshKey.value++; // 触发重新渲染
-      ElMessage.success('视图已刷新');
+      message.success('视图已刷新');
     } catch (error: any) {
       // 用户选择直接刷新或取消
       if (error === 'cancel') {
         // 用户选择直接刷新，清除未保存的修改
         (modificationStore as any).clearAllModifications();
         refreshKey.value++; // 触发重新渲染
-        ElMessage.success('视图已刷新');
+        message.success('视图已刷新');
       }
       // 如果是关闭对话框，不做任何操作
     }
   } else {
     refreshKey.value++; // 触发重新渲染
-    ElMessage.success('视图已刷新');
+    message.success('视图已刷新');
   }
 };
 
@@ -895,7 +897,7 @@ const handleScreenshot = async () => {
 
     if (!cardElement) {
       console.error('无法找到卡片元素');
-      ElMessage.error('无法找到表格元素，请刷新页面重试');
+      message.error('无法找到表格元素，请刷新页面重试');
       return;
     }
 
@@ -974,10 +976,10 @@ const handleScreenshot = async () => {
     link.href = dataURL;
     link.click();
 
-    ElMessage.success('截图已保存');
+    message.success('截图已保存');
   } catch (error) {
     console.error('截图失败:', error);
-    ElMessage.error('截图失败，请重试');
+    message.error('截图失败，请重试');
   } finally {
     screenshotLoading.value = false;
   }
@@ -1107,7 +1109,7 @@ const handleDrop = (targetRow: string | number, targetCol: string | number) => {
     // 立即触发刷新（因为 updateFunctionInCache 直接修改数组元素，不会触发响应式）
     refreshKey.value++;
 
-    ElMessage.success('已移动，请记得保存');
+    message.success('已移动，请记得保存');
   }
 
   draggedItem.value = null;
@@ -1127,12 +1129,12 @@ const handleTagClick = (item: FunctionItem) => {
 // 提交编辑 - 先记录到 modificationStore，然后根据是否有评估相关字段决定是否弹出评估对话框
 const handleSubmit = async () => {
   if (!formData.value.function) {
-    ElMessage.warning('功能名称不能为空');
+    message.warning('功能名称不能为空');
     return;
   }
 
   if (!editingId.value) {
-    ElMessage.error('无法获取功能ID');
+    message.error('无法获取功能ID');
     return;
   }
 
@@ -1173,20 +1175,40 @@ const handleSubmit = async () => {
 
   // 没有评估相关的修改，直接保存
   try {
+    const outputStore = useOutputStore();
+    const updateFields = Object.keys(formData.value).filter(key => 
+      !['id', 'createdAt', 'updatedAt', 'deletedAt'].includes(key)
+    ).join(', ');
+    outputStore.addOutput(`📤 [全景图编辑] 发送更新数据 (${updateFields.split(',').length} 个字段): ${updateFields}`, 'info');
+    
     const res = await dataApi.updateFunction(editingId.value, formData.value, authStore.username || undefined);
     if (res.data.code === 200 && res.data.data) {
+      const updatedItem = res.data.data;
+      
+      // 检查后端返回的 _noChange 标记（前后端双保险）
+      if ((updatedItem as any)?._noChange) {
+        outputStore.addOutput(`ℹ️ [全景图编辑] 数据与数据库一致，无需更新`, 'info');
+        message.info(res.data.message || '数据与数据库一致，无需更新');
+        dialogVisible.value = false;
+        return;
+      }
+      
       // 更新前端缓存
-      (functionStore as any).updateFunctionInCache(res.data.data);
-      ElMessage.success('更新成功');
+      (functionStore as any).updateFunctionInCache(updatedItem);
+      outputStore.addOutput(`✅ [全景图编辑] 更新功能成功: ID ${updatedItem.id}, 名称: ${updatedItem.function}`, 'success');
+      message.success(res.data.message || '更新成功');
       dialogVisible.value = false;
       // 刷新视图
       handleRefresh();
     } else {
-      ElMessage.error(res.data.message || '更新失败');
+      outputStore.addOutput(`❌ [全景图编辑] 更新失败: ${res.data.message || '未知错误'}`, 'error');
+      message.error(res.data.message || '更新失败');
     }
   } catch (error: any) {
+    const outputStore = useOutputStore();
     const errorMessage = error.response?.data?.message || error.message || '更新失败';
-    ElMessage.error(errorMessage);
+    outputStore.addOutput(`❌ [全景图编辑] 更新失败: ${errorMessage}`, 'error');
+    message.error(errorMessage);
     console.error('更新功能失败:', error);
   }
 };
@@ -1194,7 +1216,7 @@ const handleSubmit = async () => {
 // 保存所有拖拽修改
 const handleSaveAllChanges = async () => {
   if (!(modificationStore as any).hasUnsavedChanges) {
-    ElMessage.info('没有需要保存的修改');
+    message.info('没有需要保存的修改');
     return;
   }
 
@@ -1257,12 +1279,12 @@ const handleSaveAllChanges = async () => {
 // 执行批量评估并保存
 const handleBatchEvaluation = async () => {
   if (!batchEvaluationForm.value.reason?.trim()) {
-    ElMessage.warning('请填写评估理由');
+    message.warning('请填写评估理由');
     return;
   }
 
   if (!authStore.username) {
-    ElMessage.error('请先登录');
+    message.error('请先登录');
     return;
   }
 
@@ -1318,20 +1340,20 @@ const handleBatchEvaluation = async () => {
     loadingMessage.close();
 
     if (evaluationSuccessCount === 0) {
-      ElMessage.error('创建评估记录失败，请重试');
+      message.error('创建评估记录失败，请重试');
       return;
     }
 
     if (evaluationSuccessCount < evaluationModifications.value.length) {
-      ElMessage.warning(`成功创建 ${evaluationSuccessCount} 条评估记录，${evaluationModifications.value.length - evaluationSuccessCount} 条失败`);
+      message.warning(`成功创建 ${evaluationSuccessCount} 条评估记录，${evaluationModifications.value.length - evaluationSuccessCount} 条失败`);
     } else {
-      ElMessage.success(`成功创建 ${evaluationSuccessCount} 条评估记录`);
+      message.success(`成功创建 ${evaluationSuccessCount} 条评估记录`);
     }
 
     // 评估完成后，继续保存所有修改（包括评估相关的和其他修改）
     await saveAllModifications();
   } catch (error: any) {
-    ElMessage.error('批量评估失败：' + (error.message || '未知错误'));
+    message.error('批量评估失败：' + (error.message || '未知错误'));
     console.error('批量评估失败:', error);
   }
 };
@@ -1371,11 +1393,11 @@ const saveAllModifications = async () => {
     if (failCount === 0) {
       // 全部成功
       (modificationStore as any).clearAllModifications();
-      ElMessage.success(`成功保存 ${successCount} 条修改`);
+      message.success(`成功保存 ${successCount} 条修改`);
       handleRefresh();
     } else {
       // 部分失败
-      ElMessage.warning(`保存完成：成功 ${successCount} 条，失败 ${failCount} 条`);
+      message.warning(`保存完成：成功 ${successCount} 条，失败 ${failCount} 条`);
       if (successCount > 0) {
         // 清除成功的记录
         results.forEach((r: any) => {
@@ -1388,7 +1410,7 @@ const saveAllModifications = async () => {
       console.error('保存失败的项目:', errors);
     }
   } catch (error: any) {
-    ElMessage.error('保存失败：' + (error.message || '未知错误'));
+    message.error('保存失败：' + (error.message || '未知错误'));
     console.error('保存所有修改失败:', error);
   }
 };
@@ -1515,7 +1537,7 @@ const getFunctionName = (id: number): string => {
 // 撤销所有修改
 const handleRevertAllChanges = async () => {
   if (!(modificationStore as any).hasUnsavedChanges) {
-    ElMessage.info('没有需要撤销的修改');
+    message.info('没有需要撤销的修改');
     return;
   }
 
@@ -1539,14 +1561,14 @@ const handleRevertAllChanges = async () => {
     // 刷新视图
     handleRefresh();
 
-    ElMessage.success('已撤销所有修改，数据已恢复为原始状态');
+    message.success('已撤销所有修改，数据已恢复为原始状态');
   } catch (error: any) {
     // 用户取消操作
     if (error === 'cancel') {
       return;
     }
     // 其他错误
-    ElMessage.error('撤销失败：' + (error.message || '未知错误'));
+    message.error('撤销失败：' + (error.message || '未知错误'));
     console.error('撤销所有修改失败:', error);
   }
 };

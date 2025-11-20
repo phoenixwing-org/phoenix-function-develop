@@ -55,7 +55,8 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage, FormInstance, FormRules } from 'element-plus';
+import { FormInstance, FormRules } from 'element-plus';
+import { message } from '../utils/message';
 import { Lock, User } from '@element-plus/icons-vue';
 import { useAuthStore } from '../stores/authStore';
 import { useConfigStore } from '../stores/configStore';
@@ -106,7 +107,7 @@ const handleLogin = async () => {
       try {
         // 验证姓名不能为空
         if (!loginForm.username.trim()) {
-          ElMessage.error('请输入姓名');
+          message.error('请输入姓名');
           return;
         }
         
@@ -115,15 +116,15 @@ const handleLogin = async () => {
           // 保存token和用户名
           authStore.setToken(res.data.data.token);
           authStore.setUsername(loginForm.username.trim());
-          ElMessage.success('登录成功');
+          message.success('登录成功');
           // 跳转到主页面
           router.push('/');
         } else {
-          ElMessage.error(res.data.message || '登录失败');
+          message.error(res.data.message || '登录失败');
         }
       } catch (error: any) {
         const errorMessage = error.response?.data?.message || error.message || '登录失败';
-        ElMessage.error(errorMessage);
+        message.error(errorMessage);
       } finally {
         loading.value = false;
       }

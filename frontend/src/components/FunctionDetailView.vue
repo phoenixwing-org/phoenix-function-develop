@@ -23,7 +23,7 @@
         </el-button>
       </template>
       <template v-else>
-        <el-button type="primary" @click="handleSave">
+        <el-button type="primary" @click="handleSave" :disabled="!hasChanges">
           <el-icon><Check /></el-icon>
           确定
         </el-button>
@@ -112,23 +112,25 @@
       <!-- 编辑模式 -->
       <div v-else class="edit-view">
         <el-form :model="formData" label-width="120px" :rules="formRules" ref="formRef">
-          <el-form-item label="功能名称" prop="function">
-            <el-input v-model="formData.function" placeholder="请输入功能名称" />
+          <el-form-item label="功能名称" prop="function" :class="{ 'field-changed': isFieldChanged('function') }">
+            <el-input v-model="formData.function" placeholder="请输入功能名称" :class="{ 'input-changed': isFieldChanged('function') }" />
           </el-form-item>
-          <el-form-item label="备注">
+          <el-form-item label="备注" :class="{ 'field-changed': isFieldChanged('remark') }">
             <el-input
               v-model="formData.remark"
               type="textarea"
               :rows="6"
               placeholder="请输入备注信息"
+              :class="{ 'input-changed': isFieldChanged('remark') }"
             />
           </el-form-item>
-          <el-form-item label="需求详情（Markdown 格式）">
+          <el-form-item label="需求详情（Markdown 格式）" :class="{ 'field-changed': isFieldChanged('requirementDetail') }">
             <el-input
               v-model="formData.requirementDetail"
               type="textarea"
               :rows="15"
               placeholder="请输入需求详情（Markdown格式）"
+              :class="{ 'input-changed': isFieldChanged('requirementDetail') }"
             />
           </el-form-item>
         </el-form>
@@ -301,16 +303,16 @@
           <el-divider />
 
           <div class="attributes-section">
-            <el-form-item label="目标年份：" class="edit-form-item-row">
-              <el-input-number v-model="formData.targetYear" :min="2000" :max="2100" style="width: 100%;" size="small" />
+            <el-form-item label="目标年份：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('targetYear') }">
+              <el-input-number v-model="formData.targetYear" :min="2000" :max="2100" style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('targetYear') }" />
             </el-form-item>
           </div>
 
           <el-divider />
 
           <div class="attributes-section">
-            <el-form-item label="标签：" class="edit-form-item-row">
-              <el-select v-model="formData.tag" filterable allow-create placeholder="请选择或输入" style="width: 100%;" size="small">
+            <el-form-item label="标签：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('tag') }">
+              <el-select v-model="formData.tag" filterable allow-create clearable placeholder="请选择或输入" style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('tag') }">
                 <el-option
                   v-for="item in configOptions.tags"
                   :key="item"
@@ -320,8 +322,8 @@
               </el-select>
             </el-form-item>
 
-            <el-form-item label="自定义分组：" class="edit-form-item-row">
-              <el-select v-model="formData.clientGroup" filterable allow-create placeholder="请选择或输入" style="width: 100%;" size="small">
+            <el-form-item label="自定义分组：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('clientGroup') }">
+              <el-select v-model="formData.clientGroup" filterable allow-create placeholder="请选择或输入" style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('clientGroup') }">
                 <el-option
                   v-for="item in configOptions.clientGroups"
                   :key="item"
@@ -331,8 +333,8 @@
               </el-select>
             </el-form-item>
 
-            <el-form-item label="开发分组：" class="edit-form-item-row">
-              <el-select v-model="formData.developGroup" filterable allow-create placeholder="请选择或输入" style="width: 100%;" size="small">
+            <el-form-item label="开发分组：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('developGroup') }">
+              <el-select v-model="formData.developGroup" filterable allow-create placeholder="请选择或输入" style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('developGroup') }">
                 <el-option
                   v-for="item in configOptions.developGroups"
                   :key="item"
@@ -342,8 +344,8 @@
               </el-select>
             </el-form-item>
 
-            <el-form-item label="阶段：" class="edit-form-item-row">
-              <el-select v-model="formData.phase" filterable allow-create placeholder="请选择或输入" style="width: 100%;" size="small">
+            <el-form-item label="阶段：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('phase') }">
+              <el-select v-model="formData.phase" filterable allow-create placeholder="请选择或输入" style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('phase') }">
                 <el-option
                   v-for="item in configOptions.phases"
                   :key="item"
@@ -371,12 +373,12 @@
           <el-divider v-if="formData.fatherFunctionId || formData.fatherFunction" />
 
           <div class="attributes-section" v-if="formData.fatherFunctionId || formData.fatherFunction">
-            <el-form-item label="父功能ID：" class="edit-form-item-row">
-              <el-input-number v-model="formData.fatherFunctionId" :min="0" placeholder="父功能ID" style="width: 100%;" size="small" />
+            <el-form-item label="父功能ID：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('fatherFunctionId') }">
+              <el-input-number v-model="formData.fatherFunctionId" :min="0" placeholder="父功能ID" style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('fatherFunctionId') }" />
             </el-form-item>
 
-            <el-form-item label="父功能名称：" class="edit-form-item-row">
-              <el-input v-model="formData.fatherFunction" placeholder="父功能名称" size="small" />
+            <el-form-item label="父功能名称：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('fatherFunction') }">
+              <el-input v-model="formData.fatherFunction" placeholder="父功能名称" size="small" :class="{ 'input-changed': isFieldChanged('fatherFunction') }" />
             </el-form-item>
           </div>
         </el-form>
@@ -479,7 +481,8 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
-import { ElMessage, ElForm, ElMessageBox } from 'element-plus';
+import { ElForm, ElMessageBox } from 'element-plus';
+import { message } from '../utils/message';
 import { Edit, Close, Check, Plus, ArrowRight, Refresh } from '@element-plus/icons-vue';
 import type { FunctionItem } from '../api/data';
 import { dataApi } from '../api/data';
@@ -772,7 +775,7 @@ watch(() => props.function, (newFunction, oldFunction) => {
 // 显示评估对话框
 const showEvaluationDialog = () => {
   if (!props.function?.id) {
-    ElMessage.warning('功能ID不存在');
+    message.warning('功能ID不存在');
     return;
   }
   editingEvaluationId.value = null;
@@ -792,7 +795,7 @@ const showEvaluationDialog = () => {
 const handleEditEvaluation = (evaluation: Evaluation) => {
   // 检查是否已归档
   if (evaluation.status === 'archived') {
-    ElMessage.warning('已归档的评估记录不可编辑');
+    message.warning('已归档的评估记录不可编辑');
     return;
   }
   
@@ -827,11 +830,11 @@ const handleSaveEvaluation = async () => {
     // 验证人月数范围
     if (evaluationForm.value.personMonths !== undefined && evaluationForm.value.personMonths !== null) {
       if (evaluationForm.value.personMonths < 0) {
-        ElMessage.error('人月数不能小于0');
+        message.error('人月数不能小于0');
         return;
       }
       if (evaluationForm.value.personMonths > 10000) {
-        ElMessage.error('人月数不能超过10000');
+        message.error('人月数不能超过10000');
         return;
       }
     }
@@ -839,17 +842,17 @@ const handleSaveEvaluation = async () => {
     // 验证外包费用范围（单位：元）
     if (evaluationForm.value.outsourceCost !== undefined && evaluationForm.value.outsourceCost !== null) {
       if (evaluationForm.value.outsourceCost < 0) {
-        ElMessage.error('外包费用不能小于0');
+        message.error('外包费用不能小于0');
         return;
       }
       if (evaluationForm.value.outsourceCost > 10000000000) { // 100亿元
-        ElMessage.error('外包费用不能超过1000000万元（100亿元）');
+        message.error('外包费用不能超过1000000万元（100亿元）');
         return;
       }
     }
     
     if (!evaluationForm.value.personMonths && !evaluationForm.value.outsourceCost) {
-      ElMessage.warning('请至少填写人月数或外包费用');
+      message.warning('请至少填写人月数或外包费用');
       return;
     }
 
@@ -857,7 +860,7 @@ const handleSaveEvaluation = async () => {
       // 检查是否已归档
       const editingEvaluation = evaluations.value.find(e => e.id === editingEvaluationId.value);
       if (editingEvaluation?.status === 'archived') {
-        ElMessage.warning('已归档的评估记录不可修改');
+        message.warning('已归档的评估记录不可修改');
         return;
       }
       
@@ -870,7 +873,7 @@ const handleSaveEvaluation = async () => {
         reason: evaluationForm.value.reason,
       });
       if (res.data.code === 200) {
-        ElMessage.success('更新成功');
+        message.success('更新成功');
         evaluationDialogVisible.value = false;
         await Promise.all([
           loadEvaluations(),
@@ -881,7 +884,7 @@ const handleSaveEvaluation = async () => {
       // 创建
       const res = await evaluationApi.createEvaluation(evaluationForm.value);
       if (res.data.code === 200) {
-        ElMessage.success('创建成功');
+        message.success('创建成功');
         evaluationDialogVisible.value = false;
         await Promise.all([
           loadEvaluations(),
@@ -891,7 +894,7 @@ const handleSaveEvaluation = async () => {
     }
   } catch (error: any) {
     if (error.message !== 'validation failed') {
-      ElMessage.error(error.response?.data?.message || '保存失败');
+      message.error(error.response?.data?.message || '保存失败');
     }
   }
 };
@@ -902,7 +905,7 @@ const handleDeleteEvaluation = async (id: number) => {
     // 检查是否已归档
     const evaluation = evaluations.value.find(e => e.id === id);
     if (evaluation?.status === 'archived') {
-      ElMessage.warning('已归档的评估记录不可删除');
+      message.warning('已归档的评估记录不可删除');
       return;
     }
     
@@ -911,7 +914,7 @@ const handleDeleteEvaluation = async (id: number) => {
     });
     const res = await evaluationApi.deleteEvaluation(id);
     if (res.data.code === 200) {
-      ElMessage.success('删除成功');
+      message.success('删除成功');
       await Promise.all([
         loadEvaluations(),
         loadActions(),
@@ -919,7 +922,7 @@ const handleDeleteEvaluation = async (id: number) => {
     }
   } catch (error: any) {
     if (error !== 'cancel') {
-      ElMessage.error(error.response?.data?.message || '删除失败');
+      message.error(error.response?.data?.message || '删除失败');
     }
   }
 };
@@ -928,7 +931,7 @@ const handleDeleteEvaluation = async (id: number) => {
 const handleAdoptEvaluation = async (evaluation: Evaluation) => {
   try {
     if (!props.function?.id) {
-      ElMessage.warning('功能ID不存在');
+      message.warning('功能ID不存在');
       return;
     }
 
@@ -971,13 +974,13 @@ const handleAdoptEvaluation = async (evaluation: Evaluation) => {
         });
       } catch (error) {
         console.error('更新评估记录失败:', error);
-        ElMessage.error('更新评估记录状态失败');
+        message.error('更新评估记录状态失败');
         return;
       }
 
       // 注意：Action 记录已由后端 updateFunction 自动完成，无需手动记录
 
-      ElMessage.success('采纳成功');
+      message.success('采纳成功');
       
       // 触发父组件更新，传递完整的功能数据
       emit('save', updatedFunction);
@@ -988,11 +991,11 @@ const handleAdoptEvaluation = async (evaluation: Evaluation) => {
         loadActions(),
       ]);
     } else {
-      ElMessage.error(res.data.message || '采纳失败');
+      message.error(res.data.message || '采纳失败');
     }
   } catch (error: any) {
     if (error !== 'cancel') {
-      ElMessage.error(error.response?.data?.message || '采纳失败');
+      message.error(error.response?.data?.message || '采纳失败');
     }
   }
 };
@@ -1001,12 +1004,12 @@ const handleAdoptEvaluation = async (evaluation: Evaluation) => {
 const handleArchiveEvaluation = async (evaluation: Evaluation) => {
   try {
     if (!props.function?.id) {
-      ElMessage.warning('功能ID不存在');
+      message.warning('功能ID不存在');
       return;
     }
 
     if (evaluation.status === 'archived') {
-      ElMessage.warning('该评估记录已归档');
+      message.warning('该评估记录已归档');
       return;
     }
 
@@ -1040,7 +1043,7 @@ const handleArchiveEvaluation = async (evaluation: Evaluation) => {
         console.error('记录Action失败:', error);
       }
 
-      ElMessage.success('归档成功');
+      message.success('归档成功');
       
       // 重新加载评估和Action记录
       await Promise.all([
@@ -1048,11 +1051,11 @@ const handleArchiveEvaluation = async (evaluation: Evaluation) => {
         loadActions(),
       ]);
     } catch (error: any) {
-      ElMessage.error(error.response?.data?.message || '归档失败');
+      message.error(error.response?.data?.message || '归档失败');
     }
   } catch (error: any) {
     if (error !== 'cancel') {
-      ElMessage.error(error.response?.data?.message || '归档失败');
+      message.error(error.response?.data?.message || '归档失败');
     }
   }
 };
@@ -1098,17 +1101,17 @@ const outsourceCostCount = computed(() => calculateOutsourceCostAverage().count)
 // 显示采纳平均值对话框
 const showAdoptAverageDialog = () => {
   if (!props.function?.id) {
-    ElMessage.warning('功能ID不存在');
+    message.warning('功能ID不存在');
     return;
   }
 
   if (evaluations.value.length === 0) {
-    ElMessage.warning('没有评估记录');
+    message.warning('没有评估记录');
     return;
   }
 
   if (evaluations.value.length <= 1) {
-    ElMessage.warning('至少需要2条评估记录才能计算平均值');
+    message.warning('至少需要2条评估记录才能计算平均值');
     return;
   }
 
@@ -1116,7 +1119,7 @@ const showAdoptAverageDialog = () => {
   const outsourceCostResult = calculateOutsourceCostAverage();
 
   if (personMonthsResult.average === null && outsourceCostResult.average === null) {
-    ElMessage.warning('没有可用的评估数据');
+    message.warning('没有可用的评估数据');
     return;
   }
 
@@ -1127,7 +1130,7 @@ const showAdoptAverageDialog = () => {
 const handleCreateAverageEvaluation = async () => {
   try {
     if (!props.function?.id) {
-      ElMessage.warning('功能ID不存在');
+      message.warning('功能ID不存在');
       return;
     }
 
@@ -1135,7 +1138,7 @@ const handleCreateAverageEvaluation = async () => {
     const outsourceCostResult = calculateOutsourceCostAverage();
 
     if (personMonthsResult.average === null && outsourceCostResult.average === null) {
-      ElMessage.warning('没有可用的评估数据');
+      message.warning('没有可用的评估数据');
       return;
     }
 
@@ -1150,14 +1153,14 @@ const handleCreateAverageEvaluation = async () => {
     });
 
     if (res.data.code === 200) {
-      ElMessage.success('平均值评估记录创建成功，可以继续采纳');
+      message.success('平均值评估记录创建成功，可以继续采纳');
       adoptAverageDialogVisible.value = false;
       await loadEvaluations();
     } else {
-      ElMessage.error(res.data.message || '创建失败');
+      message.error(res.data.message || '创建失败');
     }
   } catch (error: any) {
-    ElMessage.error(error.response?.data?.message || '创建失败');
+    message.error(error.response?.data?.message || '创建失败');
   }
 };
 
@@ -1278,6 +1281,71 @@ const isValueEqual = (a: any, b: any): boolean => {
   return valA === valB;
 };
 
+// 计算是否有修改（用于禁用确定按钮）
+const hasChanges = computed(() => {
+  // 新建模式：始终允许保存
+  if (props.isNew) {
+    return true;
+  }
+  
+  // 编辑模式：检查是否有修改
+  if (!originalFormData.value || !props.editMode) {
+    return false;
+  }
+  
+  // 排除只读字段
+  const excludeFields = ['id', 'createdAt', 'updatedAt', 'deletedAt', 'personMonths', 'outsourceCost', 'adoptedEvaluationId'];
+  
+  // 检查原始数据中的所有字段
+  for (const field in originalFormData.value) {
+    if (excludeFields.includes(field)) {
+      continue;
+    }
+    
+    const originalValue = originalFormData.value[field as keyof typeof originalFormData.value];
+    const currentValue = formData.value[field as keyof typeof formData.value];
+    
+    if (!isValueEqual(originalValue, currentValue)) {
+      return true; // 有修改
+    }
+  }
+  
+  // 检查是否有新增的字段（在 formData 中但不在 originalFormData 中）
+  for (const field in formData.value) {
+    if (excludeFields.includes(field)) {
+      continue;
+    }
+    
+    if (!(field in originalFormData.value)) {
+      const currentValue = formData.value[field as keyof typeof formData.value];
+      if (currentValue !== undefined && currentValue !== null && currentValue !== '') {
+        return true; // 有新增字段
+      }
+    }
+  }
+  
+  return false; // 没有修改
+});
+
+// 检查单个字段是否有修改
+const isFieldChanged = (fieldName: string): boolean => {
+  // 新建模式：不标记
+  if (props.isNew || !originalFormData.value || !props.editMode) {
+    return false;
+  }
+  
+  // 排除只读字段
+  const excludeFields = ['id', 'createdAt', 'updatedAt', 'deletedAt', 'personMonths', 'outsourceCost', 'adoptedEvaluationId'];
+  if (excludeFields.includes(fieldName)) {
+    return false;
+  }
+  
+  const originalValue = originalFormData.value[fieldName as keyof typeof originalFormData.value];
+  const currentValue = formData.value[fieldName as keyof typeof formData.value];
+  
+  return !isValueEqual(originalValue, currentValue);
+};
+
 // 保存
 const handleSave = async () => {
   if (!formRef.value) return;
@@ -1285,60 +1353,111 @@ const handleSave = async () => {
   try {
     await formRef.value.validate();
     
-    // 检查是否有修改（使用保存的原始数据副本自动遍历所有字段进行比较）
-    if (!props.isNew && originalFormData.value) {
-      // 自动遍历所有原始字段，检查是否有变更
+    // 只发送实际修改的字段
+    const updateData: Partial<FunctionItem> = {};
+    
+    // 排除只读字段：id, createdAt, updatedAt, deletedAt, personMonths, outsourceCost（通过评估设置）
+    const excludeFields = ['id', 'createdAt', 'updatedAt', 'deletedAt', 'personMonths', 'outsourceCost', 'adoptedEvaluationId'];
+    
+    // 对于可清空的字符串字段（tag, clientGroup, developGroup, phase, competitor, competitorMore），即使为空字符串也要传递
+    const clearableStringFields = ['tag', 'clientGroup', 'developGroup', 'phase', 'competitor', 'competitorMore'];
+    
+    if (props.isNew) {
+      // 新建模式：传递所有非排除字段
+      for (const key in formData.value) {
+        if (!excludeFields.includes(key)) {
+          const value = formData.value[key as keyof typeof formData.value];
+          
+          // 对于可清空的字符串字段，即使值为 undefined、null 或空字符串，也要传递（用于清空数据库中的值）
+          if (clearableStringFields.includes(key)) {
+            if (value === null || value === undefined || value === '') {
+              updateData[key as keyof FunctionItem] = '' as any;
+            } else {
+              updateData[key as keyof FunctionItem] = value as any;
+            }
+          } else if (value !== undefined) {
+            // 其他字段：只有非 undefined 时才传递
+            updateData[key as keyof FunctionItem] = value as any;
+          }
+        }
+      }
+    } else if (originalFormData.value) {
+      // 编辑模式：只传递有变更的字段
       const changes: Record<string, boolean> = {};
       let hasAnyChange = false;
       
-      // 遍历原始数据的所有字段
+      // 遍历原始数据的所有字段，找出有变更的字段
       for (const field in originalFormData.value) {
+        if (excludeFields.includes(field)) {
+          continue; // 跳过只读字段
+        }
+        
         const originalValue = originalFormData.value[field as keyof typeof originalFormData.value];
         const currentValue = formData.value[field as keyof typeof formData.value];
         const hasChange = !isValueEqual(originalValue, currentValue);
         changes[field] = hasChange;
+        
         if (hasChange) {
           hasAnyChange = true;
+          // 只添加有变更的字段到 updateData
+          if (clearableStringFields.includes(field)) {
+            // 对于可清空的字符串字段，即使值为 undefined、null 或空字符串，也要传递
+            if (currentValue === null || currentValue === undefined || currentValue === '') {
+              updateData[field as keyof FunctionItem] = '' as any;
+            } else {
+              updateData[field as keyof FunctionItem] = currentValue as any;
+            }
+          } else {
+            updateData[field as keyof FunctionItem] = currentValue as any;
+          }
         }
       }
       
-      console.log('🔍 修改检测:', {
-        original: originalFormData.value,
-        current: formData.value,
-        changes,
-      });
+      // 检查是否有新增的字段（在 formData 中但不在 originalFormData 中）
+      for (const field in formData.value) {
+        if (excludeFields.includes(field)) {
+          continue; // 跳过只读字段
+        }
+        
+        if (!(field in originalFormData.value)) {
+          // 新增的字段，需要传递
+          const currentValue = formData.value[field as keyof typeof formData.value];
+          if (currentValue !== undefined) {
+            hasAnyChange = true;
+            if (clearableStringFields.includes(field)) {
+              if (currentValue === null || currentValue === undefined || currentValue === '') {
+                updateData[field as keyof FunctionItem] = '' as any;
+              } else {
+                updateData[field as keyof FunctionItem] = currentValue as any;
+              }
+            } else {
+              updateData[field as keyof FunctionItem] = currentValue as any;
+            }
+          }
+        }
+      }
+      
+      const outputStore = useOutputStore();
+      outputStore.addOutput(`🔍 修改检测: ${Object.keys(changes).filter(k => changes[k]).join(', ')}`, 'info');
       
       // 如果没有任何变更，提示并返回
       if (!hasAnyChange) {
-        ElMessage.info('没有修改任何内容');
+        message.info('没有修改任何内容');
         // 退出编辑模式，保持在详情视图
         emit('update:editMode', false);
         return;
       }
     }
     
-    // 只发送实际编辑的字段（自动遍历，排除只读字段）
-    const updateData: Partial<FunctionItem> = {};
-    
-    // 排除只读字段：id, createdAt, updatedAt, deletedAt, personMonths, outsourceCost（通过评估设置）
-    const excludeFields = ['id', 'createdAt', 'updatedAt', 'deletedAt', 'personMonths', 'outsourceCost', 'adoptedEvaluationId'];
-    
-    // 自动遍历 formData 的所有字段，只包含可编辑字段
-    for (const key in formData.value) {
-      if (!excludeFields.includes(key) && formData.value[key as keyof typeof formData.value] !== undefined) {
-        updateData[key as keyof FunctionItem] = formData.value[key as keyof typeof formData.value] as any;
-      }
-    }
-    
     // 输出更新数据信息到 output
     const outputStore = useOutputStore();
     const updateFields = Object.keys(updateData).join(', ');
-    outputStore.addOutput(`发送更新数据: ${updateFields}`, 'info');
+    outputStore.addOutput(`📤 发送更新数据 (${updateFields.length} 个字段): ${updateFields}`, 'info');
     
     // 只发送 save 事件，由父组件处理成功消息
     emit('save', updateData);
   } catch (error) {
-    ElMessage.warning('请填写必填项');
+    message.warning('请填写必填项');
   }
 };
 
@@ -1360,7 +1479,7 @@ const handleRefresh = async () => {
       loadEvaluations(),
       loadActions(),
     ]);
-    ElMessage.success('刷新成功');
+    message.success('刷新成功');
   }
 };
 
@@ -1547,6 +1666,39 @@ onMounted(() => {
   padding: 0;
   line-height: 32px;
   min-width: 100px;
+}
+
+/* 标记已修改的字段 */
+.field-changed {
+  position: relative;
+}
+
+.field-changed::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background-color: #409eff;
+  border-radius: 2px;
+}
+
+/* 标记已修改的输入框 */
+:deep(.input-changed) {
+  border-color: #409eff !important;
+  box-shadow: 0 0 0 1px rgba(64, 158, 255, 0.2) !important;
+}
+
+:deep(.input-changed .el-input__inner),
+:deep(.input-changed .el-textarea__inner),
+:deep(.input-changed .el-input__wrapper) {
+  border-color: #409eff !important;
+}
+
+:deep(.input-changed.el-input-number),
+:deep(.input-changed.el-select) {
+  border-color: #409eff !important;
 }
 
 .edit-form-item-row :deep(.el-form-item__content) {

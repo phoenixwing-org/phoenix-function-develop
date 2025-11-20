@@ -415,7 +415,8 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { message } from '../utils/message';
 import { Refresh, Document, Download, FolderOpened, Plus } from '@element-plus/icons-vue';
 import { dataApi } from '../api/data';
 import { authApi } from '../api/auth';
@@ -469,7 +470,7 @@ const hasChanges = computed(() => {
 // 刷新配置
 const handleRefresh = async () => {
   await loadConfig();
-  ElMessage.success('配置已刷新');
+  message.success('配置已刷新');
 };
 
 // 从数据库同步配置
@@ -483,11 +484,11 @@ const syncFromDatabase = async () => {
       // 同时更新 Pinia store
       const configStore = useConfigStore();
       configStore.setConfig(config);
-      ElMessage.success('拉取配置成功');
+      message.success('拉取配置成功');
     }
   } catch (error) {
     console.error('拉取配置失败:', error);
-    ElMessage.error('拉取配置失败');
+    message.error('拉取配置失败');
   }
 };
 
@@ -536,13 +537,13 @@ const handleSave = async () => {
       configStore.setConfig(configToSave as any);
       // 更新 localConfig
       localConfig.functionListColumns = configToSave.functionListColumns;
-      ElMessage.success('保存成功');
+      message.success('保存成功');
     } else {
-      ElMessage.error(res.data.message || '保存失败');
+      message.error(res.data.message || '保存失败');
     }
   } catch (error: any) {
     console.error('保存失败:', error);
-    ElMessage.error(error.response?.data?.message || '保存失败');
+    message.error(error.response?.data?.message || '保存失败');
   } finally {
     saving.value = false;
   }
@@ -570,10 +571,10 @@ const handleBackup = () => {
     link.click();
 
     window.URL.revokeObjectURL(url);
-    ElMessage.success('备份成功');
+    message.success('备份成功');
   } catch (error) {
     console.error('备份失败:', error);
-    ElMessage.error('备份失败');
+    message.error('备份失败');
   }
 };
 
@@ -617,17 +618,17 @@ const handleRestore = async () => {
     if (res.data.code === 200) {
       // 重新加载配置
       await syncFromDatabase();
-      ElMessage.success('已恢复为默认配置（从 config.default.json）');
+      message.success('已恢复为默认配置（从 config.default.json）');
     } else {
       const errorMsg = res.data.message || '恢复失败';
       // 检查是否是权限问题
       if (errorMsg.includes('不存在') || errorMsg.includes('权限')) {
-        ElMessage.error({
+        message.error({
           message: '恢复失败：' + errorMsg + '。请确认您有管理员权限访问配置文件。',
           duration: 5000,
         });
       } else {
-        ElMessage.error(errorMsg);
+        message.error(errorMsg);
       }
     }
   } catch (error: any) {
@@ -635,12 +636,12 @@ const handleRestore = async () => {
     const errorMsg = error.response?.data?.message || error.message || '恢复失败';
     // 检查是否是权限问题
     if (errorMsg.includes('不存在') || errorMsg.includes('权限')) {
-      ElMessage.error({
+      message.error({
         message: '恢复失败：' + errorMsg + '。请确认您有管理员权限访问配置文件。',
         duration: 5000,
       });
     } else {
-      ElMessage.error(errorMsg);
+      message.error(errorMsg);
     }
   }
 };
@@ -658,7 +659,7 @@ const handleDeleteItem = (key: string, index: number) => {
       type: 'warning',
     }).then(() => {
       (localConfig[key as keyof typeof localConfig] as any[]).splice(index, 1);
-      ElMessage.success('删除成功');
+      message.success('删除成功');
     });
   } catch {
     // 用户取消
@@ -690,7 +691,7 @@ const handleResetColumnConfig = () => {
       // 使用公共的默认列配置（移除 sortable 属性，因为配置管理页面不需要）
       const defaultColumns = DEFAULT_FUNCTION_LIST_COLUMNS.map(({ sortable, ...col }) => col);
       localConfig.functionListColumns = defaultColumns;
-      ElMessage.success('重置成功');
+      message.success('重置成功');
     });
   } catch {
     // 用户取消
@@ -704,7 +705,7 @@ const handleDeleteColumnConfig = (index: number) => {
   const col = localConfig.functionListColumns[index];
   // 不允许删除功能名称列
   if (col && col.prop === 'function') {
-    ElMessage.warning('功能名称列不能删除');
+    message.warning('功能名称列不能删除');
     return;
   }
   
@@ -713,7 +714,7 @@ const handleDeleteColumnConfig = (index: number) => {
       type: 'warning',
     }).then(() => {
       localConfig.functionListColumns?.splice(index, 1);
-      ElMessage.success('删除成功');
+      message.success('删除成功');
     });
   } catch {
     // 用户取消
@@ -757,7 +758,7 @@ const loadConfig = async () => {
     ensureColumnConfig();
   } catch (error) {
     console.error('加载配置失败:', error);
-    ElMessage.error('加载配置失败');
+    message.error('加载配置失败');
   }
 };
 

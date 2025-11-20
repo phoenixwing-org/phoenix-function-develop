@@ -137,7 +137,8 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { message } from '../utils/message';
 import { Grid, ArrowLeft, ArrowRight, DataAnalysis, User, SwitchButton, FolderOpened, Setting, Document } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
@@ -283,11 +284,11 @@ const loadDataFromBackend = async () => {
   try {
     await (functionStore as any).loadFromBackend();
     // 不显示成功消息，避免每次刷新都弹窗
-    // ElMessage.success('数据加载成功');
+    // message.success('数据加载成功');
   } catch (error: any) {
     console.error('加载数据失败', error);
     const errorMessage = error.message || error.response?.data?.message || '加载数据失败';
-    ElMessage.error(errorMessage);
+    message.error(errorMessage);
     // 如果后端服务不可用，使用缓存的数据
     if (functionStore.functionList.length > 0) {
       console.warn('使用缓存的数据');
@@ -335,7 +336,7 @@ const handleLogout = async () => {
       type: 'warning',
     });
     (authStore as any).logout();
-    ElMessage.success('已退出登录');
+    message.success('已退出登录');
     router.push('/login');
   } catch {
     // 用户取消
