@@ -3,55 +3,51 @@
     config-key="data-management" @update:attributes-expanded="attributesExpanded = $event">
     <template #main>
       <div class="data-management">
-        <el-card>
-          <template #header>
-            <div class="card-header">
-              <span>数据操作</span>
-            </div>
-          </template>
-
-          <div class="data-actions">
-            <el-button v-if="canImportData" type="primary" @click="handleImport" size="large"
-              class="data-action-button">
-              <el-icon>
-                <Upload />
-              </el-icon>
-              <span>导入数据（Excel/JSON）</span>
-            </el-button>
-
-            <el-button type="warning" @click="handleExport" size="large" class="data-action-button">
-              <el-icon>
-                <Download />
-              </el-icon>
-              <span>导出Excel</span>
-            </el-button>
-
-            <el-button type="success" @click="handleSave" size="large" class="data-action-button">
-              <el-icon>
-                <Document />
-              </el-icon>
-              <span>保存数据 到后台/data目录的json文件</span>
-            </el-button>
-
-            <!-- 初始化数据库按钮（当表不存在时显示） -->
-            <el-button v-if="!dbStatus.tableExists" type="primary" @click="handleInitDatabase" size="large"
-              class="data-action-button" :disabled="!dbStatus.connected">
-              <el-icon>
-                <Setting />
-              </el-icon>
-              <span>初始化数据库{{ !dbStatus.connected ? '（需要先连接数据库）' : '' }}</span>
-            </el-button>
-
-          </div>
-        </el-card>
-
         <!-- 操作输出信息 -->
-        <OutputPanel style="margin-top: 20px;" height="400px" />
+        <OutputPanel class="output-panel" />
       </div>
     </template>
 
     <template #attributes>
       <div class="attributes-panel">
+        <h3>数据操作</h3>
+        <div class="data-actions">
+          <el-button v-if="canImportData" type="primary" @click="handleImport" size="default" class="data-action-button"
+            style="width: 100%; margin-bottom: 10px;">
+            <el-icon>
+              <Upload />
+            </el-icon>
+            <span>导入数据（Excel/JSON）</span>
+          </el-button>
+
+          <el-button type="warning" @click="handleExport" size="default" class="data-action-button"
+            style="width: 100%; margin-bottom: 10px;">
+            <el-icon>
+              <Download />
+            </el-icon>
+            <span>导出Excel</span>
+          </el-button>
+
+          <el-button type="success" @click="handleSave" size="default" class="data-action-button"
+            style="width: 100%; margin-bottom: 10px;">
+            <el-icon>
+              <Document />
+            </el-icon>
+            <span>保存数据到JSON文件</span>
+          </el-button>
+
+          <!-- 初始化数据库按钮（当表不存在时显示） -->
+          <el-button v-if="!dbStatus.tableExists" type="primary" @click="handleInitDatabase" size="default"
+            class="data-action-button" style="width: 100%; margin-bottom: 10px;" :disabled="!dbStatus.connected">
+            <el-icon>
+              <Setting />
+            </el-icon>
+            <span>初始化数据库{{ !dbStatus.connected ? '（需要先连接数据库）' : '' }}</span>
+          </el-button>
+        </div>
+
+        <el-divider />
+
         <h3>数据统计</h3>
         <div class="stat-item">
           <span class="stat-label">总记录数：</span>
@@ -91,19 +87,6 @@
         </div>
 
         <el-divider />
-
-        <el-button v-if="!dbStatus.tableExists" type="primary" @click="handleInitDatabase"
-          style="width: 100%;" :disabled="!dbStatus.connected">
-          <el-icon>
-            <Setting />
-          </el-icon>
-          <span>初始化数据库</span>
-        </el-button>
-        
-        <!-- 如果按钮不显示，显示提示信息 -->
-        <div v-if="dbStatus.connected && !dbStatus.tableExists" style="color: #f56c6c; font-size: 12px; margin-top: 10px;">
-          提示：如果看不到"初始化数据库"按钮，请检查属性面板是否已展开
-        </div>
       </div>
     </template>
   </PhoenixPage>
@@ -265,7 +248,7 @@ const handleSave = async () => {
       const result = res.data.data as any;
       const filePath = result.jsonPath || `backend/data/${result.jsonFile}` || '未知路径';
       const dataCount = result.count || functionStore.functionList.length;
-      
+
       // 检查是否有错误
       if (result.errors && result.errors.length > 0) {
         addOutput(`保存完成，但有部分错误：`, 'warning');
@@ -352,7 +335,7 @@ const loadDbStatus = async () => {
         error: (res.data.data as any).error,
         message: (res.data.data as any).message,
       };
-      
+
       // 调试信息
       if (isDev) {
         console.log('数据库状态:', {
@@ -361,7 +344,7 @@ const loadDbStatus = async () => {
           rawTableExists: res.data.data.tableExists,
         });
       }
-      
+
       // 输出数据库状态信息
       if (dbStatus.value.connected) {
         if (dbStatus.value.tableExists) {
@@ -510,7 +493,14 @@ onMounted(() => {
 .data-management {
   padding: 20px;
   height: 100%;
-  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.output-panel {
+  flex: 1;
+  min-height: 0;
 }
 
 .data-actions {
@@ -596,5 +586,4 @@ onMounted(() => {
   flex: 1;
   text-align: left;
 }
-
 </style>

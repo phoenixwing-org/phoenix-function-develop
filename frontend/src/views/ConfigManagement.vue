@@ -1,11 +1,6 @@
 <template>
-  <PhoenixPage 
-    title="配置管理" 
-    :attributes-expanded="attributesExpanded"
-    :attributes-width="420"
-    config-key="config-management"
-    @update:attributes-expanded="attributesExpanded = $event"
-  >
+  <PhoenixPage title="配置管理" :attributes-expanded="attributesExpanded" :attributes-width="420"
+    config-key="config-management" @update:attributes-expanded="attributesExpanded = $event">
     <template #titleActions>
       <el-button type="default" size="small" @click="handleRefresh" title="刷新配置">
         <el-icon>
@@ -18,9 +13,9 @@
     <!-- 主内容区 -->
     <template #main>
       <div class="config-grid">
-        <el-row :gutter="20" class="config-row">
+        <div class="config-row">
           <!-- 公司信息 -->
-          <el-col :xs="24" :sm="24" :md="12" :lg="12" :xl="12">
+          <div class="config-col">
             <el-card class="config-card">
               <template #header>
                 <span>公司信息</span>
@@ -37,10 +32,10 @@
                 </el-form-item>
               </el-form>
             </el-card>
-          </el-col>
+          </div>
 
           <!-- 全景图配置 -->
-          <el-col :xs="24" :sm="24" :md="12" :lg="12" :xl="12">
+          <div class="config-col">
             <el-card class="config-card">
               <template #header>
                 <span>全景图配置</span>
@@ -56,174 +51,18 @@
                   <el-input-number v-model="localConfig.panorama.width" :min="800" :max="5000" :step="100" />
                 </el-form-item>
                 <el-form-item label="对比度阈值">
-                  <el-input-number 
-                    v-model="localConfig.panorama.contrastThreshold" 
-                    :min="0" 
-                    :max="1" 
-                    :step="0.1" 
-                    :precision="2"
-                    placeholder="默认0.4"
-                  />
+                  <el-input-number v-model="localConfig.panorama.contrastThreshold" :min="0" :max="1" :step="0.1"
+                    :precision="2" placeholder="默认0.4" />
                   <div style="font-size: 12px; color: #909399; margin-top: 5px;">
                     亮度小于此值使用白色文字，否则使用黑色文字（范围：0-1，默认：0.4）
                   </div>
                 </el-form-item>
               </el-form>
             </el-card>
-          </el-col>
-
-          <!-- 自定义分组 -->
-          <el-col :xs="24" :sm="24" :md="12" :lg="12" :xl="12">
-            <el-card class="config-card">
-              <template #header>
-                <div class="card-header">
-                  <span>自定义分组</span>
-                  <el-button type="primary" size="small" @click="handleAddItem('clientGroups')">
-                    <el-icon>
-                      <Plus />
-                    </el-icon>
-                    添加
-                  </el-button>
-                </div>
-              </template>
-              <el-table :data="localConfig.clientGroups" border>
-                <el-table-column type="index" label="序号" width="80" />
-                <el-table-column label="分组名称">
-                  <template #default="{ $index }">
-                    <el-input v-model="localConfig.clientGroups[$index]" />
-                  </template>
-                </el-table-column>
-                <el-table-column label="操作" width="100">
-                  <template #default="{ $index }">
-                    <el-button link type="danger" @click="handleDeleteItem('clientGroups', $index)">删除</el-button>
-                  </template>
-                </el-table-column>
-              </el-table>
-            </el-card>
-          </el-col>
-
-          <!-- 对标软件 -->
-          <el-col :xs="24" :sm="24" :md="12" :lg="12" :xl="12">
-            <el-card class="config-card">
-              <template #header>
-                <div class="card-header">
-                  <span>对标软件</span>
-                  <el-button type="primary" size="small" @click="handleAddItem('competitors')">
-                    <el-icon>
-                      <Plus />
-                    </el-icon>
-                    添加
-                  </el-button>
-                </div>
-              </template>
-              <el-table :data="localConfig.competitors" border>
-                <el-table-column type="index" label="序号" width="80" />
-                <el-table-column label="软件名称">
-                  <template #default="{ $index }">
-                    <el-input v-model="localConfig.competitors[$index]" />
-                  </template>
-                </el-table-column>
-                <el-table-column label="操作" width="100">
-                  <template #default="{ $index }">
-                    <el-button link type="danger" @click="handleDeleteItem('competitors', $index)">删除</el-button>
-                  </template>
-                </el-table-column>
-              </el-table>
-            </el-card>
-          </el-col>
-
-          <!-- 标签 -->
-          <el-col :xs="24" :sm="24" :md="12" :lg="12" :xl="12">
-            <el-card class="config-card">
-              <template #header>
-                <div class="card-header">
-                  <span>标签</span>
-                  <el-button type="primary" size="small" @click="handleAddItem('tags')">
-                    <el-icon>
-                      <Plus />
-                    </el-icon>
-                    添加
-                  </el-button>
-                </div>
-              </template>
-              <el-table :data="localConfig.tags" border>
-                <el-table-column type="index" label="序号" width="80" />
-                <el-table-column label="标签名称">
-                  <template #default="{ $index }">
-                    <el-input v-model="localConfig.tags[$index]" />
-                  </template>
-                </el-table-column>
-                <el-table-column label="操作" width="100">
-                  <template #default="{ $index }">
-                    <el-button link type="danger" @click="handleDeleteItem('tags', $index)">删除</el-button>
-                  </template>
-                </el-table-column>
-              </el-table>
-            </el-card>
-          </el-col>
-
-          <!-- 开发分组 -->
-          <el-col :xs="24" :sm="24" :md="12" :lg="12" :xl="12">
-            <el-card class="config-card">
-              <template #header>
-                <div class="card-header">
-                  <span>开发分组</span>
-                  <el-button type="primary" size="small" @click="handleAddItem('developGroups')">
-                    <el-icon>
-                      <Plus />
-                    </el-icon>
-                    添加
-                  </el-button>
-                </div>
-              </template>
-              <el-table :data="localConfig.developGroups" border>
-                <el-table-column type="index" label="序号" width="80" />
-                <el-table-column label="分组名称">
-                  <template #default="{ $index }">
-                    <el-input v-model="localConfig.developGroups[$index]" />
-                  </template>
-                </el-table-column>
-                <el-table-column label="操作" width="100">
-                  <template #default="{ $index }">
-                    <el-button link type="danger" @click="handleDeleteItem('developGroups', $index)">删除</el-button>
-                  </template>
-                </el-table-column>
-              </el-table>
-            </el-card>
-          </el-col>
-
-          <!-- 阶段 -->
-          <el-col :xs="24" :sm="24" :md="12" :lg="12" :xl="12">
-            <el-card class="config-card">
-              <template #header>
-                <div class="card-header">
-                  <span>阶段</span>
-                  <el-button type="primary" size="small" @click="handleAddItem('phases')">
-                    <el-icon>
-                      <Plus />
-                    </el-icon>
-                    添加
-                  </el-button>
-                </div>
-              </template>
-              <el-table :data="localConfig.phases" border>
-                <el-table-column type="index" label="序号" width="80" />
-                <el-table-column label="阶段名称">
-                  <template #default="{ $index }">
-                    <el-input v-model="localConfig.phases[$index]" />
-                  </template>
-                </el-table-column>
-                <el-table-column label="操作" width="100">
-                  <template #default="{ $index }">
-                    <el-button link type="danger" @click="handleDeleteItem('phases', $index)">删除</el-button>
-                  </template>
-                </el-table-column>
-              </el-table>
-            </el-card>
-          </el-col>
+          </div>
 
           <!-- 标签图标 -->
-          <el-col :xs="24" :sm="24" :md="12" :lg="12" :xl="12">
+          <div class="config-col">
             <el-card class="config-card">
               <template #header>
                 <div class="card-header">
@@ -255,10 +94,131 @@
                 </el-table-column>
               </el-table>
             </el-card>
-          </el-col>
+          </div>
+
+          <!-- 对标软件 -->
+          <div class="config-col">
+            <el-card class="config-card">
+              <template #header>
+                <div class="card-header">
+                  <span>对标软件</span>
+                  <el-button type="primary" size="small" @click="handleAddItem('competitors')">
+                    <el-icon>
+                      <Plus />
+                    </el-icon>
+                    添加
+                  </el-button>
+                </div>
+              </template>
+              <el-table :data="localConfig.competitors" border>
+                <el-table-column type="index" label="序号" width="80" />
+                <el-table-column label="软件名称">
+                  <template #default="{ $index }">
+                    <el-input v-model="localConfig.competitors[$index]" />
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" width="100">
+                  <template #default="{ $index }">
+                    <el-button link type="danger" @click="handleDeleteItem('competitors', $index)">删除</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </el-card>
+          </div>
+
+          <!-- 自定义分组 -->
+          <div class="config-col">
+            <el-card class="config-card">
+              <template #header>
+                <div class="card-header">
+                  <span>自定义分组</span>
+                  <el-button type="primary" size="small" @click="handleAddItem('clientGroups')">
+                    <el-icon>
+                      <Plus />
+                    </el-icon>
+                    添加
+                  </el-button>
+                </div>
+              </template>
+              <el-table :data="localConfig.clientGroups" border>
+                <el-table-column type="index" label="序号" width="80" />
+                <el-table-column label="分组名称">
+                  <template #default="{ $index }">
+                    <el-input v-model="localConfig.clientGroups[$index]" />
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" width="100">
+                  <template #default="{ $index }">
+                    <el-button link type="danger" @click="handleDeleteItem('clientGroups', $index)">删除</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </el-card>
+          </div>
+
+          <!-- 开发分组 -->
+          <div class="config-col">
+            <el-card class="config-card">
+              <template #header>
+                <div class="card-header">
+                  <span>开发分组</span>
+                  <el-button type="primary" size="small" @click="handleAddItem('developGroups')">
+                    <el-icon>
+                      <Plus />
+                    </el-icon>
+                    添加
+                  </el-button>
+                </div>
+              </template>
+              <el-table :data="localConfig.developGroups" border>
+                <el-table-column type="index" label="序号" width="80" />
+                <el-table-column label="分组名称">
+                  <template #default="{ $index }">
+                    <el-input v-model="localConfig.developGroups[$index]" />
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" width="100">
+                  <template #default="{ $index }">
+                    <el-button link type="danger" @click="handleDeleteItem('developGroups', $index)">删除</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </el-card>
+          </div>
+
+          <!-- 阶段 -->
+          <div class="config-col">
+            <el-card class="config-card">
+              <template #header>
+                <div class="card-header">
+                  <span>阶段</span>
+                  <el-button type="primary" size="small" @click="handleAddItem('phases')">
+                    <el-icon>
+                      <Plus />
+                    </el-icon>
+                    添加
+                  </el-button>
+                </div>
+              </template>
+              <el-table :data="localConfig.phases" border>
+                <el-table-column type="index" label="序号" width="80" />
+                <el-table-column label="阶段名称">
+                  <template #default="{ $index }">
+                    <el-input v-model="localConfig.phases[$index]" />
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" width="100">
+                  <template #default="{ $index }">
+                    <el-button link type="danger" @click="handleDeleteItem('phases', $index)">删除</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </el-card>
+          </div>
+
 
           <!-- 年份颜色 -->
-          <el-col :xs="24" :sm="24" :md="12" :lg="12" :xl="12">
+          <div class="config-col">
             <el-card class="config-card">
               <template #header>
                 <div class="card-header">
@@ -299,10 +259,10 @@
                 </el-table-column>
               </el-table>
             </el-card>
-          </el-col>
+          </div>
 
           <!-- 列显示配置 -->
-          <el-col :xs="24" :sm="24" :md="24" :lg="24" :xl="24">
+          <div class="config-col config-col-full">
             <el-card class="config-card">
               <template #header>
                 <div class="card-header">
@@ -313,12 +273,7 @@
                 </div>
               </template>
               <div class="column-config-editor">
-                <el-alert
-                  type="info"
-                  :closable="false"
-                  show-icon
-                  style="margin-bottom: 15px;"
-                >
+                <el-alert type="info" :closable="false" show-icon style="margin-bottom: 15px;">
                   <template #title>
                     <span style="font-size: 12px;">提示：功能名称列固定在第一列，不可移动。其他列可在功能列表页面通过拖拽列标题调整顺序。</span>
                   </template>
@@ -334,11 +289,8 @@
                   </el-table-column>
                   <el-table-column label="显示" width="80" align="center">
                     <template #default="{ row }">
-                      <el-checkbox 
-                        v-model="row.visible" 
-                        :disabled="row.prop === 'function'"
-                        @change="handleColumnConfigChange"
-                      />
+                      <el-checkbox v-model="row.visible" :disabled="row.prop === 'function'"
+                        @change="handleColumnConfigChange" />
                     </template>
                   </el-table-column>
                   <el-table-column label="固定" width="100">
@@ -351,12 +303,8 @@
                   </el-table-column>
                   <el-table-column label="操作" width="100">
                     <template #default="{ $index }">
-                      <el-button 
-                        link 
-                        type="danger" 
-                        @click="handleDeleteColumnConfig($index)"
-                        :disabled="$index === 0 && localConfig.functionListColumns?.[0]?.prop === 'function'"
-                      >
+                      <el-button link type="danger" @click="handleDeleteColumnConfig($index)"
+                        :disabled="$index === 0 && localConfig.functionListColumns?.[0]?.prop === 'function'">
                         删除
                       </el-button>
                     </template>
@@ -364,8 +312,8 @@
                 </el-table>
               </div>
             </el-card>
-          </el-col>
-        </el-row>
+          </div>
+        </div>
       </div>
     </template>
 
@@ -375,39 +323,39 @@
         <h4 class="attributes-title">操作</h4>
         <div class="action-buttons">
           <el-button type="primary" @click="handleSync" class="action-button" :loading="syncing" size="default">
-            <el-icon><Refresh /></el-icon>
+            <el-icon>
+              <Refresh />
+            </el-icon>
             <span>拉取配置</span>
           </el-button>
 
-          <el-button 
-            type="success" 
-            @click="handleSave" 
-            class="action-button" 
-            :loading="saving" 
-            :disabled="!hasChanges"
+          <el-button type="success" @click="handleSave" class="action-button" :loading="saving" :disabled="!hasChanges"
             size="default">
-            <el-icon><Document /></el-icon>
+            <el-icon>
+              <Document />
+            </el-icon>
             <span>保存配置</span>
           </el-button>
 
           <el-button type="info" @click="handleBackup" class="action-button" size="default">
-            <el-icon><Download /></el-icon>
+            <el-icon>
+              <Download />
+            </el-icon>
             <span>备份</span>
           </el-button>
 
           <el-button type="primary" @click="handleImportJson" class="action-button" size="default">
-            <el-icon><Upload /></el-icon>
+            <el-icon>
+              <Upload />
+            </el-icon>
             <span>导入 JSON</span>
           </el-button>
 
-          <el-button 
-            v-if="canImportData"
-            type="warning" 
-            @click="handleRestore" 
-            class="action-button" 
-            size="default" 
+          <el-button v-if="canImportData" type="warning" @click="handleRestore" class="action-button" size="default"
             title="从 config.default.json 恢复为默认配置">
-            <el-icon><FolderOpened /></el-icon>
+            <el-icon>
+              <FolderOpened />
+            </el-icon>
             <span>恢复默认</span>
           </el-button>
         </div>
@@ -444,12 +392,13 @@
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue';
-import { ElMessageBox } from 'element-plus';
+import { ElMessageBox, ElMessage } from 'element-plus';
 import { message } from '../utils/message';
 import { Refresh, Document, Download, FolderOpened, Plus, Upload } from '@element-plus/icons-vue';
 import { dataApi } from '../api/data';
 import { authApi } from '../api/auth';
-import { useConfigStore, type ColumnConfig } from '../stores/configStore';
+import { useConfigStore } from '../stores/configStore';
+import { useOutputStore } from '../stores/outputStore';
 import { DEFAULT_FUNCTION_LIST_COLUMNS } from '../config/columnConfig';
 import { YEAR_OPTIONS, DEFAULT_YEAR_COLORS } from '../config/defaultConfig';
 import PhoenixPage from '../components/PhoenixPage.vue';
@@ -496,7 +445,7 @@ const hasChanges = computed(() => {
   // 如果 databaseConfig 为 null，检查 localConfig 是否有非默认值
   if (!databaseConfig.value) {
     // 检查是否有任何非空或非默认的配置
-    const hasNonDefaultValue = 
+    const hasNonDefaultValue =
       localConfig.company.name !== '' ||
       localConfig.company.author !== '' ||
       localConfig.company.owner !== '' ||
@@ -530,11 +479,11 @@ const syncFromDatabase = async () => {
       const config = res.data.data;
       // 先保存数据库的状态到 databaseConfig（深拷贝）
       databaseConfig.value = JSON.parse(JSON.stringify(config));
-      
+
       // 检查是否与当前 localConfig 一致
       const currentLocalConfig = JSON.parse(JSON.stringify(localConfig));
       const isConsistent = JSON.stringify(currentLocalConfig) === JSON.stringify(config);
-      
+
       if (!isConsistent) {
         // 不一致，用数据库配置覆盖 localConfig
         Object.assign(localConfig, config);
@@ -549,7 +498,7 @@ const syncFromDatabase = async () => {
         ensureColumnConfig();
         message.success('拉取配置成功，配置已同步');
       }
-      
+
       // 同时更新 Pinia store
       const configStore = useConfigStore();
       configStore.setConfig(config);
@@ -597,7 +546,7 @@ const handleSave = async () => {
       ...localConfig,
       functionListColumns: configStore.config?.functionListColumns || localConfig.functionListColumns,
     };
-    
+
     const res = await dataApi.saveConfig(configToSave);
     if (res.data.code === 200) {
       // 更新 localConfig（确保包含所有字段）
@@ -671,7 +620,7 @@ const handleFileChange = async (e: Event) => {
     // 读取文件内容
     const fileContent = await file.text();
     let jsonData: any;
-    
+
     try {
       jsonData = JSON.parse(fileContent);
     } catch (parseError) {
@@ -728,7 +677,7 @@ const handleFileChange = async (e: Event) => {
     let hasModifications = false;
     if (!databaseConfig.value) {
       // 数据库没有数据，检查导入的配置是否有非默认值
-      hasModifications = 
+      hasModifications =
         importedConfig.company.name !== '' ||
         importedConfig.company.author !== '' ||
         importedConfig.company.owner !== '' ||
@@ -746,7 +695,7 @@ const handleFileChange = async (e: Event) => {
       // 数据库有数据，比较导入的配置与数据库配置
       hasModifications = JSON.stringify(localConfig) !== JSON.stringify(databaseConfig.value);
     }
-    
+
     if (hasModifications) {
       message.success('配置文件导入成功，检测到有修改，可以点击"保存配置"按钮保存到数据库');
     } else {
@@ -805,10 +754,10 @@ const handleRestore = async () => {
       const errorMsg = res.data.message || '恢复失败';
       // 检查是否是权限问题
       if (errorMsg.includes('不存在') || errorMsg.includes('权限')) {
-        message.error({
-          message: '恢复失败：' + errorMsg + '。请确认您有管理员权限访问配置文件。',
-          duration: 5000,
-        });
+        const outputStore = useOutputStore();
+        const fullMsg = '恢复失败：' + errorMsg + '。请确认您有管理员权限访问配置文件。';
+        outputStore.addOutput(fullMsg, 'error');
+        ElMessage.error(fullMsg, { duration: 5000 } as any);
       } else {
         message.error(errorMsg);
       }
@@ -818,10 +767,10 @@ const handleRestore = async () => {
     const errorMsg = error.response?.data?.message || error.message || '恢复失败';
     // 检查是否是权限问题
     if (errorMsg.includes('不存在') || errorMsg.includes('权限')) {
-      message.error({
-        message: '恢复失败：' + errorMsg + '。请确认您有管理员权限访问配置文件。',
-        duration: 5000,
-      });
+      const outputStore = useOutputStore();
+      const fullMsg = '恢复失败：' + errorMsg + '。请确认您有管理员权限访问配置文件。';
+      outputStore.addOutput(fullMsg, 'error');
+      ElMessage.error(fullMsg, { duration: 5000 } as any);
     } else {
       message.error(errorMsg);
     }
@@ -857,10 +806,10 @@ const handleAddTagIcon = () => {
 const handleAddYearColor = () => {
   // 使用默认年份颜色配置中的第一个非 'before'/'after' 年份作为默认值
   const defaultYear = DEFAULT_YEAR_COLORS.find(c => typeof c.year === 'number');
-  localConfig.yearColors.push({ 
-    year: defaultYear?.year || 2025, 
-    label: defaultYear?.label || '', 
-    color: defaultYear?.color || '#409EFF' 
+  localConfig.yearColors.push({
+    year: defaultYear?.year || 2025,
+    label: defaultYear?.label || '',
+    color: defaultYear?.color || '#409EFF'
   });
 };
 
@@ -883,14 +832,14 @@ const handleResetColumnConfig = () => {
 // 删除列配置
 const handleDeleteColumnConfig = (index: number) => {
   if (!localConfig.functionListColumns) return;
-  
+
   const col = localConfig.functionListColumns[index];
   // 不允许删除功能名称列
   if (col && col.prop === 'function') {
     message.warning('功能名称列不能删除');
     return;
   }
-  
+
   try {
     ElMessageBox.confirm('确定要删除此列配置吗？', '确认删除', {
       type: 'warning',
@@ -912,7 +861,7 @@ const handleColumnConfigChange = () => {
 const loadConfig = async () => {
   try {
     const configStore = useConfigStore();
-    
+
     // 先尝试从 Pinia store 加载（优先）
     if (configStore.loaded && configStore.config.clientGroups.length > 0) {
       Object.assign(localConfig, configStore.config);
@@ -924,7 +873,7 @@ const loadConfig = async () => {
       }
       return;
     }
-    
+
     // 如果 Pinia 没有，尝试从 localStorage 加载
     const savedConfig = localStorage.getItem('config-management');
     if (savedConfig) {
@@ -955,20 +904,20 @@ const loadConfig = async () => {
 const ensureColumnConfig = () => {
   // 使用公共的默认列配置（移除 sortable 属性，因为配置管理页面不需要）
   const defaultColumns = DEFAULT_FUNCTION_LIST_COLUMNS.map(({ sortable, ...col }) => col);
-  
+
   if (!localConfig.functionListColumns || localConfig.functionListColumns.length === 0) {
     localConfig.functionListColumns = [...defaultColumns];
     return;
   }
-  
+
   // 检查是否有缺失的字段，自动添加
   const existingProps = new Set(localConfig.functionListColumns.map((col: any) => col.prop));
   const allPossibleProps = [
-    'function', 'id', 'competitor', 'competitorMore', 'targetYear', 
-    'personMonths', 'outsourceCost', 'clientGroup', 'tag', 
+    'function', 'id', 'competitor', 'competitorMore', 'targetYear',
+    'personMonths', 'outsourceCost', 'clientGroup', 'tag',
     'developGroup', 'phase', 'fatherFunction', 'fatherFunctionId'
   ];
-  
+
   // 添加缺失的字段
   allPossibleProps.forEach(prop => {
     if (!existingProps.has(prop)) {
@@ -1018,7 +967,7 @@ const getConfigChanges = () => {
   // 此时应该提示用户先拉取配置，或者显示当前配置与默认值的差异
   if (!databaseConfig.value) {
     // 检查 localConfig 是否有非默认值，如果有，提示需要先拉取配置
-    const hasNonDefaultValue = 
+    const hasNonDefaultValue =
       localConfig.company.name !== '' ||
       localConfig.company.author !== '' ||
       localConfig.company.owner !== '' ||
@@ -1032,7 +981,7 @@ const getConfigChanges = () => {
       localConfig.tagIcons.length > 0 ||
       localConfig.yearColors.length > 0 ||
       (localConfig.functionListColumns && localConfig.functionListColumns.length > 0);
-    
+
     if (hasNonDefaultValue) {
       return [{
         key: 'hint',
@@ -1043,7 +992,7 @@ const getConfigChanges = () => {
     }
     return [];
   }
-  
+
   const changes: Array<{
     key: string;
     label: string;
@@ -1069,12 +1018,13 @@ const getConfigChanges = () => {
   for (const key of Object.keys(configLabels)) {
     const oldValue = (databaseConfig.value as any)[key];
     const newValue = (localConfig as any)[key];
+    const label = configLabels[key];
 
     // 深度比较
-    if (JSON.stringify(oldValue) !== JSON.stringify(newValue)) {
+    if (JSON.stringify(oldValue) !== JSON.stringify(newValue) && label) {
       changes.push({
         key,
-        label: configLabels[key],
+        label,
         oldValue: formatConfigValue(key, oldValue),
         newValue: formatConfigValue(key, newValue),
       });
@@ -1085,7 +1035,7 @@ const getConfigChanges = () => {
 };
 
 // 格式化配置值用于显示
-const formatConfigValue = (key: string, value: any): string => {
+const formatConfigValue = (_key: string, value: any): string => {
   if (value === null || value === undefined) {
     return '空';
   }
@@ -1130,17 +1080,32 @@ onMounted(() => {
 }
 
 .config-row {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px;
   margin-bottom: 0 !important;
 }
 
+
+.config-col-full {
+  grid-column: 1 / -1;
+  /* 独占整行 */
+}
+
 .config-card {
-  margin-bottom: 20px;
+  margin-bottom: 0;
   height: fit-content;
 }
 
-/* 确保每行的最后一个卡片也有底部间距 */
-.config-row:last-child .config-card {
-  margin-bottom: 20px;
+/* 响应式：小屏幕时改为1列 */
+@media (max-width: 768px) {
+  .config-row {
+    grid-template-columns: 1fr;
+  }
+
+  .config-col-full {
+    grid-column: 1;
+  }
 }
 
 .card-header {
