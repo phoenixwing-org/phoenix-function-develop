@@ -123,6 +123,7 @@ export class ConfigService {
       'phases',
       'tagIcons',
       'yearColors',
+      'functionListColumns',
     ];
 
     for (const key of configKeys) {

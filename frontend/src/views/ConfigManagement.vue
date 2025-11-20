@@ -379,7 +379,13 @@
             <span>拉取配置</span>
           </el-button>
 
-          <el-button type="success" @click="handleSave" class="action-button" :loading="saving" size="default">
+          <el-button 
+            type="success" 
+            @click="handleSave" 
+            class="action-button" 
+            :loading="saving" 
+            :disabled="!hasChanges"
+            size="default">
             <el-icon><Document /></el-icon>
             <span>保存配置</span>
           </el-button>
@@ -387,6 +393,11 @@
           <el-button type="info" @click="handleBackup" class="action-button" size="default">
             <el-icon><Download /></el-icon>
             <span>备份</span>
+          </el-button>
+
+          <el-button type="primary" @click="handleImportJson" class="action-button" size="default">
+            <el-icon><Upload /></el-icon>
+            <span>导入 JSON</span>
           </el-button>
 
           <el-button 
@@ -408,16 +419,34 @@
           <p v-if="hasChanges" style="color: #E6A23C;">⚠️ 有未保存的更改</p>
           <p v-else style="color: #67C23A;">✅ 配置已同步</p>
         </div>
+
+        <!-- 显示修改的配置项 -->
+        <div v-if="hasChanges && databaseConfig" class="config-changes" style="margin-top: 15px;">
+          <h5 style="font-size: 13px; margin-bottom: 10px; color: #606266;">修改项：</h5>
+          <div class="changes-list">
+            <div v-for="change in getConfigChanges()" :key="change.key" class="change-item">
+              <div class="change-label">{{ change.label }}：</div>
+              <div class="change-values">
+                <span class="old-value">{{ change.oldValue }}</span>
+                <span class="arrow">→</span>
+                <span class="new-value">{{ change.newValue }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </template>
   </PhoenixPage>
+
+  <!-- 文件上传隐藏input -->
+  <input ref="fileInput" type="file" accept=".json" style="display: none" @change="handleFileChange" />
 </template>
 
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
-import { Refresh, Document, Download, FolderOpened, Plus } from '@element-plus/icons-vue';
+import { Refresh, Document, Download, FolderOpened, Plus, Upload } from '@element-plus/icons-vue';
 import { dataApi } from '../api/data';
 import { authApi } from '../api/auth';
 import { useConfigStore, type ColumnConfig } from '../stores/configStore';
@@ -428,6 +457,7 @@ import PhoenixPage from '../components/PhoenixPage.vue';
 const attributesExpanded = ref(true);
 const syncing = ref(false);
 const saving = ref(false);
+const fileInput = ref<HTMLInputElement>();
 
 // 是否允许导入数据（用于控制恢复按钮显示）
 const canImportData = ref(false);
@@ -461,15 +491,34 @@ const databaseConfig = ref<any>(null);
 // 年份选项（使用公共配置）
 const yearOptions = YEAR_OPTIONS;
 
-// 计算属性
+// 计算属性：检查是否有修改
 const hasChanges = computed(() => {
-  if (!databaseConfig.value) return false;
+  // 如果 databaseConfig 为 null，检查 localConfig 是否有非默认值
+  if (!databaseConfig.value) {
+    // 检查是否有任何非空或非默认的配置
+    const hasNonDefaultValue = 
+      localConfig.company.name !== '' ||
+      localConfig.company.author !== '' ||
+      localConfig.company.owner !== '' ||
+      localConfig.panorama.title !== '' ||
+      localConfig.panorama.subtitle !== '' ||
+      localConfig.clientGroups.length > 0 ||
+      localConfig.competitors.length > 0 ||
+      localConfig.tags.length > 0 ||
+      localConfig.developGroups.length > 0 ||
+      localConfig.phases.length > 0 ||
+      localConfig.tagIcons.length > 0 ||
+      localConfig.yearColors.length > 0 ||
+      (localConfig.functionListColumns && localConfig.functionListColumns.length > 0);
+    return hasNonDefaultValue;
+  }
   return JSON.stringify(localConfig) !== JSON.stringify(databaseConfig.value);
 });
 
 // 刷新配置
 const handleRefresh = async () => {
-  await loadConfig();
+  // 刷新时总是从数据库拉取最新配置，以获取真实的数据库状态
+  await syncFromDatabase();
   message.success('配置已刷新');
 };
 
@@ -479,12 +528,31 @@ const syncFromDatabase = async () => {
     const res = await dataApi.getConfig();
     if (res.data.code === 200) {
       const config = res.data.data;
+      // 先保存数据库的状态到 databaseConfig（深拷贝）
       databaseConfig.value = JSON.parse(JSON.stringify(config));
-      Object.assign(localConfig, config);
+      
+      // 检查是否与当前 localConfig 一致
+      const currentLocalConfig = JSON.parse(JSON.stringify(localConfig));
+      const isConsistent = JSON.stringify(currentLocalConfig) === JSON.stringify(config);
+      
+      if (!isConsistent) {
+        // 不一致，用数据库配置覆盖 localConfig
+        Object.assign(localConfig, config);
+        // 确保列配置存在
+        ensureColumnConfig();
+        // 更新 databaseConfig 为覆盖后的 localConfig（深拷贝），重置修改状态
+        databaseConfig.value = JSON.parse(JSON.stringify(localConfig));
+        message.success('拉取配置成功，已用数据库配置覆盖本地配置');
+      } else {
+        // 一致，只更新 databaseConfig，不修改 localConfig
+        // 确保列配置存在（以防万一）
+        ensureColumnConfig();
+        message.success('拉取配置成功，配置已同步');
+      }
+      
       // 同时更新 Pinia store
       const configStore = useConfigStore();
       configStore.setConfig(config);
-      message.success('拉取配置成功');
     }
   } catch (error) {
     console.error('拉取配置失败:', error);
@@ -532,11 +600,14 @@ const handleSave = async () => {
     
     const res = await dataApi.saveConfig(configToSave);
     if (res.data.code === 200) {
-      databaseConfig.value = JSON.parse(JSON.stringify(configToSave));
+      // 更新 localConfig（确保包含所有字段）
+      Object.assign(localConfig, configToSave);
+      // 确保列配置存在
+      ensureColumnConfig();
+      // 更新 databaseConfig 为当前配置（深拷贝），重置修改状态
+      databaseConfig.value = JSON.parse(JSON.stringify(localConfig));
       // 同时更新 Pinia store
       configStore.setConfig(configToSave as any);
-      // 更新 localConfig
-      localConfig.functionListColumns = configToSave.functionListColumns;
       message.success('保存成功');
     } else {
       message.error(res.data.message || '保存失败');
@@ -576,6 +647,117 @@ const handleBackup = () => {
     console.error('备份失败:', error);
     message.error('备份失败');
   }
+};
+
+// 导入 JSON 配置文件
+const handleImportJson = () => {
+  fileInput.value?.click();
+};
+
+// 处理文件选择
+const handleFileChange = async (e: Event) => {
+  const target = e.target as HTMLInputElement;
+  const file = target.files?.[0];
+  if (!file) return;
+
+  // 验证文件类型
+  if (!file.name.toLowerCase().endsWith('.json')) {
+    message.error('只支持 .json 格式的文件');
+    target.value = '';
+    return;
+  }
+
+  try {
+    // 读取文件内容
+    const fileContent = await file.text();
+    let jsonData: any;
+    
+    try {
+      jsonData = JSON.parse(fileContent);
+    } catch (parseError) {
+      message.error('JSON 文件格式错误，无法解析');
+      target.value = '';
+      return;
+    }
+
+    // 验证配置数据结构
+    if (!jsonData || typeof jsonData !== 'object') {
+      message.error('配置文件格式不正确');
+      target.value = '';
+      return;
+    }
+
+    // 确认导入操作
+    try {
+      await ElMessageBox.confirm(
+        '确定要导入此配置文件吗？此操作将覆盖当前所有配置，不可恢复！',
+        '确认导入',
+        {
+          type: 'warning',
+          confirmButtonText: '确认导入',
+          cancelButtonText: '取消',
+        }
+      );
+    } catch {
+      target.value = '';
+      return;
+    }
+
+    // 将导入的配置数据加载到 localConfig
+    // 确保所有必需的字段都存在
+    const importedConfig = {
+      company: jsonData.company || { name: '', author: '', owner: '' },
+      panorama: jsonData.panorama || { title: '', subtitle: '', width: 1400, contrastThreshold: 0.4 },
+      clientGroups: jsonData.clientGroups || [],
+      competitors: jsonData.competitors || [],
+      tags: jsonData.tags || [],
+      developGroups: jsonData.developGroups || [],
+      phases: jsonData.phases || [],
+      tagIcons: jsonData.tagIcons || [],
+      yearColors: jsonData.yearColors || [],
+      functionListColumns: jsonData.functionListColumns || undefined,
+    };
+
+    Object.assign(localConfig, importedConfig);
+
+    // 确保列配置存在
+    ensureColumnConfig();
+
+    // 检查是否有修改（与数据库状态比较）
+    // 如果 databaseConfig 为 null，说明数据库可能没有数据，应该显示为需要保存
+    let hasModifications = false;
+    if (!databaseConfig.value) {
+      // 数据库没有数据，检查导入的配置是否有非默认值
+      hasModifications = 
+        importedConfig.company.name !== '' ||
+        importedConfig.company.author !== '' ||
+        importedConfig.company.owner !== '' ||
+        importedConfig.panorama.title !== '' ||
+        importedConfig.panorama.subtitle !== '' ||
+        importedConfig.clientGroups.length > 0 ||
+        importedConfig.competitors.length > 0 ||
+        importedConfig.tags.length > 0 ||
+        importedConfig.developGroups.length > 0 ||
+        importedConfig.phases.length > 0 ||
+        importedConfig.tagIcons.length > 0 ||
+        importedConfig.yearColors.length > 0 ||
+        (importedConfig.functionListColumns && importedConfig.functionListColumns.length > 0);
+    } else {
+      // 数据库有数据，比较导入的配置与数据库配置
+      hasModifications = JSON.stringify(localConfig) !== JSON.stringify(databaseConfig.value);
+    }
+    
+    if (hasModifications) {
+      message.success('配置文件导入成功，检测到有修改，可以点击"保存配置"按钮保存到数据库');
+    } else {
+      message.info('配置文件导入成功，但数据与数据库一致，无需保存');
+    }
+  } catch (error: any) {
+    console.error('导入失败:', error);
+    message.error(error.message || '导入失败');
+  }
+
+  target.value = '';
 };
 
 // 恢复为默认配置（从 config.default.json）
@@ -723,8 +905,7 @@ const handleDeleteColumnConfig = (index: number) => {
 
 // 列配置变化处理
 const handleColumnConfigChange = () => {
-  // 列配置变化时自动保存到前端
-  handleSaveToFrontend();
+  // 列配置变化时，hasChanges 会自动更新（通过 computed）
 };
 
 // 加载配置
@@ -737,6 +918,10 @@ const loadConfig = async () => {
       Object.assign(localConfig, configStore.config);
       // 确保列配置存在，如果不存在则初始化
       ensureColumnConfig();
+      // 设置 databaseConfig 为当前配置（深拷贝），用于比较修改状态
+      if (!databaseConfig.value) {
+        databaseConfig.value = JSON.parse(JSON.stringify(localConfig));
+      }
       return;
     }
     
@@ -749,6 +934,10 @@ const loadConfig = async () => {
       ensureColumnConfig();
       // 同时更新 Pinia store
       (configStore as any).setConfig(parsed);
+      // 设置 databaseConfig 为当前配置（深拷贝），用于比较修改状态
+      if (!databaseConfig.value) {
+        databaseConfig.value = JSON.parse(JSON.stringify(localConfig));
+      }
       return;
     }
 
@@ -821,6 +1010,112 @@ const checkCanImportData = async () => {
       console.warn('检查导入权限失败:', error);
     }
   }
+};
+
+// 获取配置修改项列表
+const getConfigChanges = () => {
+  // 如果 databaseConfig 为 null，说明还没有从数据库拉取过配置
+  // 此时应该提示用户先拉取配置，或者显示当前配置与默认值的差异
+  if (!databaseConfig.value) {
+    // 检查 localConfig 是否有非默认值，如果有，提示需要先拉取配置
+    const hasNonDefaultValue = 
+      localConfig.company.name !== '' ||
+      localConfig.company.author !== '' ||
+      localConfig.company.owner !== '' ||
+      localConfig.panorama.title !== '' ||
+      localConfig.panorama.subtitle !== '' ||
+      localConfig.clientGroups.length > 0 ||
+      localConfig.competitors.length > 0 ||
+      localConfig.tags.length > 0 ||
+      localConfig.developGroups.length > 0 ||
+      localConfig.phases.length > 0 ||
+      localConfig.tagIcons.length > 0 ||
+      localConfig.yearColors.length > 0 ||
+      (localConfig.functionListColumns && localConfig.functionListColumns.length > 0);
+    
+    if (hasNonDefaultValue) {
+      return [{
+        key: 'hint',
+        label: '提示',
+        oldValue: '数据库状态未知',
+        newValue: '请先点击"拉取配置"获取数据库状态',
+      }];
+    }
+    return [];
+  }
+  
+  const changes: Array<{
+    key: string;
+    label: string;
+    oldValue: string;
+    newValue: string;
+  }> = [];
+
+  // 配置项标签映射
+  const configLabels: Record<string, string> = {
+    company: '公司信息',
+    panorama: '全景图配置',
+    clientGroups: '自定义分组',
+    competitors: '对标软件',
+    tags: '标签',
+    developGroups: '开发分组',
+    phases: '阶段',
+    tagIcons: '标签图标',
+    yearColors: '年份颜色',
+    functionListColumns: '列显示配置',
+  };
+
+  // 比较每个配置项
+  for (const key of Object.keys(configLabels)) {
+    const oldValue = (databaseConfig.value as any)[key];
+    const newValue = (localConfig as any)[key];
+
+    // 深度比较
+    if (JSON.stringify(oldValue) !== JSON.stringify(newValue)) {
+      changes.push({
+        key,
+        label: configLabels[key],
+        oldValue: formatConfigValue(key, oldValue),
+        newValue: formatConfigValue(key, newValue),
+      });
+    }
+  }
+
+  return changes;
+};
+
+// 格式化配置值用于显示
+const formatConfigValue = (key: string, value: any): string => {
+  if (value === null || value === undefined) {
+    return '空';
+  }
+
+  // 数组类型
+  if (Array.isArray(value)) {
+    if (value.length === 0) {
+      return '空数组';
+    }
+    // 对于对象数组（如 tagIcons, yearColors），显示数量
+    if (value.length > 0 && typeof value[0] === 'object') {
+      return `${value.length} 项`;
+    }
+    // 对于字符串数组，显示前几个
+    if (value.length <= 3) {
+      return value.join(', ');
+    }
+    return `${value.slice(0, 3).join(', ')}... (共 ${value.length} 项)`;
+  }
+
+  // 对象类型（company, panorama）
+  if (typeof value === 'object') {
+    const entries = Object.entries(value).filter(([_, v]) => v !== null && v !== undefined && v !== '');
+    if (entries.length === 0) {
+      return '空对象';
+    }
+    return entries.map(([k, v]) => `${k}: ${v}`).join(', ');
+  }
+
+  return String(value);
 };
 
 onMounted(() => {
@@ -905,5 +1200,58 @@ onMounted(() => {
 
 .status-label {
   color: #606266;
+}
+
+.config-changes {
+  padding: 10px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+  border: 1px solid #e4e7ed;
+}
+
+.changes-list {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.change-item {
+  margin-bottom: 10px;
+  padding: 8px;
+  background-color: #fff;
+  border-radius: 4px;
+  border-left: 3px solid #e6a23c;
+}
+
+.change-item:last-child {
+  margin-bottom: 0;
+}
+
+.change-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #606266;
+  margin-bottom: 4px;
+}
+
+.change-values {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+
+.old-value {
+  color: #909399;
+  text-decoration: line-through;
+}
+
+.arrow {
+  color: #606266;
+  font-weight: bold;
+}
+
+.new-value {
+  color: #67c23a;
+  font-weight: 500;
 }
 </style>

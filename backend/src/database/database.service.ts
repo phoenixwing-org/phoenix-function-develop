@@ -329,12 +329,63 @@ export class DatabaseService implements OnModuleInit {
         })
         .filter(line => line.length > 0 && !line.startsWith('--'));
       
-      // 重新组合并分割SQL语句
+      // 重新组合并分割SQL语句（正确处理 $$ 美元引号字符串）
       const cleanedSql = cleanedLines.join('\n');
-      const statements = cleanedSql
-        .split(';')
-        .map(s => s.trim())
-        .filter(s => s.length > 0);
+      const statements: string[] = [];
+      let currentStatement = '';
+      let inDollarQuote = false;
+      let dollarTag = '';
+      
+      for (let i = 0; i < cleanedSql.length; i++) {
+        const char = cleanedSql[i];
+        const nextChar = cleanedSql[i + 1];
+        
+        // 检查是否进入或退出美元引号字符串
+        if (char === '$' && nextChar === '$') {
+          // 查找美元引号标签（如 $$, $tag$, $function$ 等）
+          let tagEnd = i + 2;
+          while (tagEnd < cleanedSql.length && cleanedSql[tagEnd] !== '$') {
+            tagEnd++;
+          }
+          
+          if (tagEnd < cleanedSql.length && cleanedSql[tagEnd] === '$') {
+            const tag = cleanedSql.substring(i, tagEnd + 1);
+            
+            if (!inDollarQuote) {
+              // 进入美元引号字符串
+              inDollarQuote = true;
+              dollarTag = tag;
+              currentStatement += tag;
+              i = tagEnd; // 跳过标签
+            } else if (tag === dollarTag) {
+              // 退出美元引号字符串
+              inDollarQuote = false;
+              dollarTag = '';
+              currentStatement += tag;
+              i = tagEnd; // 跳过标签
+            } else {
+              currentStatement += char;
+            }
+          } else {
+            currentStatement += char;
+          }
+        } else if (char === ';' && !inDollarQuote) {
+          // 在美元引号字符串外遇到分号，结束当前语句
+          const trimmed = currentStatement.trim();
+          if (trimmed.length > 0) {
+            statements.push(trimmed);
+          }
+          currentStatement = '';
+        } else {
+          currentStatement += char;
+        }
+      }
+      
+      // 添加最后一条语句（如果有）
+      const trimmed = currentStatement.trim();
+      if (trimmed.length > 0) {
+        statements.push(trimmed);
+      }
 
       // console.log(`📝 开始执行数据库初始化，共 ${statements.length} 条SQL语句...`);
 

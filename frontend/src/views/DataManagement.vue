@@ -33,6 +33,15 @@
               <span>保存数据 到后台/data目录的json文件</span>
             </el-button>
 
+            <!-- 初始化数据库按钮（当表不存在时显示） -->
+            <el-button v-if="!dbStatus.tableExists" type="primary" @click="handleInitDatabase" size="large"
+              class="data-action-button" :disabled="!dbStatus.connected">
+              <el-icon>
+                <Setting />
+              </el-icon>
+              <span>初始化数据库{{ !dbStatus.connected ? '（需要先连接数据库）' : '' }}</span>
+            </el-button>
+
           </div>
         </el-card>
 
@@ -83,13 +92,18 @@
 
         <el-divider />
 
-        <el-button v-if="!dbStatus.tableExists && dbStatus.connected" type="primary" @click="handleInitDatabase"
-          style="width: 100%;">
+        <el-button v-if="!dbStatus.tableExists" type="primary" @click="handleInitDatabase"
+          style="width: 100%;" :disabled="!dbStatus.connected">
           <el-icon>
             <Setting />
           </el-icon>
           <span>初始化数据库</span>
         </el-button>
+        
+        <!-- 如果按钮不显示，显示提示信息 -->
+        <div v-if="dbStatus.connected && !dbStatus.tableExists" style="color: #f56c6c; font-size: 12px; margin-top: 10px;">
+          提示：如果看不到"初始化数据库"按钮，请检查属性面板是否已展开
+        </div>
       </div>
     </template>
   </PhoenixPage>
@@ -101,7 +115,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { message } from '../utils/message';
 import { Upload, Document, Download, Setting } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
@@ -116,6 +129,9 @@ const configStore = useConfigStore();
 const outputStore = useOutputStore();
 const attributesExpanded = ref(true);
 const fileInput = ref<HTMLInputElement>();
+
+// 开发环境标识
+const isDev = import.meta.env.DEV;
 
 // 最后更新时间
 const lastUpdateTime = ref<string>('暂无数据');
@@ -332,10 +348,19 @@ const loadDbStatus = async () => {
         database: res.data.data.database,
         host: res.data.data.host,
         totalRecords: res.data.data.totalRecords,
-        tableExists: res.data.data.tableExists || false,
+        tableExists: res.data.data.tableExists === true, // 明确转换为布尔值
         error: (res.data.data as any).error,
         message: (res.data.data as any).message,
       };
+      
+      // 调试信息
+      if (isDev) {
+        console.log('数据库状态:', {
+          connected: dbStatus.value.connected,
+          tableExists: dbStatus.value.tableExists,
+          rawTableExists: res.data.data.tableExists,
+        });
+      }
       
       // 输出数据库状态信息
       if (dbStatus.value.connected) {
@@ -356,7 +381,7 @@ const loadDbStatus = async () => {
           if (dbStatus.value.error) {
             statusMsg += `\n详情：${dbStatus.value.error}`;
           }
-          statusMsg += `\n请点击属性面板中的"初始化数据库"按钮创建数据表`;
+          statusMsg += `\n请点击“属性面板”的“初始化数据库”按钮创建数据表\n提示：如果看不到"初始化数据库"按钮，请检查属性面板是否已展开`;
           addOutput(statusMsg, 'warning');
         }
       } else {
