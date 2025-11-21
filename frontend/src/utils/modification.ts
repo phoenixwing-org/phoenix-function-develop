@@ -63,12 +63,49 @@ function normalizeEmptyValue(value: any, expectedType?: 'number' | 'string'): an
 }
 
 /**
- * 判断两个值是否相等（处理 null、undefined、0、空字符串等情况）
+ * 判断两个值是否相等（处理 null、undefined、0、空字符串、对象等情况）
  * 注意：
  * - 数字类型：null、undefined 和 0 被视为相同
  * - 字符串类型：null、undefined 和空字符串（trim 后）被视为相同（都是 ""）
+ * - 对象类型：使用 JSON.stringify 进行深度比较
  */
 export function isValueChanged(oldValue: any, newValue: any): boolean {
+  // 处理对象类型（包括数组）：使用 JSON.stringify 进行深度比较
+  const isObjectType = (val: any) => val !== null && typeof val === 'object' && !Array.isArray(val);
+  const isArrayType = Array.isArray;
+  
+  if (isObjectType(oldValue) || isObjectType(newValue)) {
+    // 如果一个是对象另一个不是，认为有变化
+    if (isObjectType(oldValue) !== isObjectType(newValue)) {
+      return true;
+    }
+    // 两个都是对象，使用 JSON.stringify 比较
+    try {
+      const oldStr = JSON.stringify(oldValue || {});
+      const newStr = JSON.stringify(newValue || {});
+      return oldStr !== newStr;
+    } catch {
+      // JSON.stringify 失败，回退到引用比较
+      return oldValue !== newValue;
+    }
+  }
+  
+  if (isArrayType(oldValue) || isArrayType(newValue)) {
+    // 如果一个是数组另一个不是，认为有变化
+    if (isArrayType(oldValue) !== isArrayType(newValue)) {
+      return true;
+    }
+    // 两个都是数组，使用 JSON.stringify 比较
+    try {
+      const oldStr = JSON.stringify(oldValue || []);
+      const newStr = JSON.stringify(newValue || []);
+      return oldStr !== newStr;
+    } catch {
+      // JSON.stringify 失败，回退到引用比较
+      return oldValue !== newValue;
+    }
+  }
+  
   // 判断期望的类型（如果原值或新值中有一个是数字，则按数字处理）
   const isNumberType = typeof oldValue === 'number' || typeof newValue === 'number';
   const isStringType = typeof oldValue === 'string' || typeof newValue === 'string';

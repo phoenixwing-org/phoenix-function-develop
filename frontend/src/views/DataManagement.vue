@@ -491,11 +491,23 @@ onMounted(() => {
 
 <style scoped>
 .data-management {
-  padding: 20px;
   height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* 减少卡片内边距 */
+.data-management :deep(.el-card) {
+  margin-bottom: 12px;
+}
+
+.data-management :deep(.el-card__header) {
+  padding: 12px 16px;
+}
+
+.data-management :deep(.el-card__body) {
+  padding: 6px;
 }
 
 .output-panel {

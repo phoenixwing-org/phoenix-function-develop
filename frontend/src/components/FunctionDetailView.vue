@@ -417,6 +417,7 @@
                   placeholder="属性名"
                   size="small"
                   style="width: 150px; margin-right: 8px;"
+                  @input="handleAttributeKeyInput(index)"
                   @blur="handleAttributeKeyChange(key, index)"
                 />
                 <el-input
@@ -1376,10 +1377,15 @@ const handleRemoveAttributeByIndex = (index: number) => {
   }
 };
 
+// 属性名输入时实时同步（用于触发修改检测）
+const handleAttributeKeyInput = (index: number) => {
+  syncEditArraysToAttributes();
+};
+
 const handleAttributeKeyChange = (oldKey: string, index: number) => {
   const newKey = attributeKeys.value[index]?.trim();
   if (newKey && newKey !== oldKey) {
-    // 如果键名改变，更新 attributes
+    // 如果键名改变，更新 attributes（blur 时再次同步确保数据正确）
     syncEditArraysToAttributes();
   } else if (!newKey && oldKey && !oldKey.startsWith('__temp_')) {
     // 如果键名为空且原键名不是临时键，移除该项

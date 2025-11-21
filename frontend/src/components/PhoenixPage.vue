@@ -230,6 +230,14 @@ onMounted(() => {
   box-sizing: border-box;
 }
 
+/* 注意：不在此处添加通用的 grid/flex 布局修复规则
+ * 原因：
+ * 1. 避免干扰其他不需要处理的子元素
+ * 2. 不同页面的布局结构不同，需要精确控制
+ * 3. 各页面可以根据自己的布局结构添加特定的修复规则
+ * 例如：ConfigManagement.vue 中的 .config-grid、.config-row 等
+ */
+
 /* 右侧属性面板样式 */
 .phoenix-attributes {
   position: relative;

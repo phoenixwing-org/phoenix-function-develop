@@ -38,7 +38,7 @@
               </div>
             </template>
 
-            <el-row :gutter="20">
+            <el-row :gutter="8">
               <!-- 开发类型人年柱状图 -->
               <el-col :span="12">
                 <div ref="developGroupChartRef" style="width: 100%; height: 400px;"></div>
@@ -78,7 +78,7 @@
 
           <!-- 图表区域 -->
           <div class="charts-section">
-            <el-row :gutter="20">
+            <el-row :gutter="12">
               <!-- 柱状图 -->
               <el-col :span="12">
                 <el-card>
@@ -873,8 +873,35 @@ onUnmounted(() => {
   overflow-x: hidden;
 }
 
-.analysis-content {
-  padding: 20px;
+/* .analysis-content 的 padding 已由 .phoenix-main 提供，不需要重复 */
+
+/* 减少卡片内边距 */
+.function-analysis :deep(.el-card) {
+  margin-bottom: 12px;
+}
+
+.function-analysis :deep(.el-card__header) {
+  padding: 12px 16px;
+}
+
+.function-analysis :deep(.el-card__body) {
+  padding: 16px;
+}
+
+/* 减少分隔线间距 */
+.function-analysis :deep(.el-divider) {
+  margin: 12px 0;
+}
+
+/* 减少行间距（gutter 已改为 12，这里对应调整） */
+.function-analysis :deep(.el-row) {
+  margin-left: -6px !important;
+  margin-right: -6px !important;
+}
+
+.function-analysis :deep(.el-col) {
+  padding-left: 6px !important;
+  padding-right: 6px !important;
 }
 
 .card-header {
@@ -884,19 +911,19 @@ onUnmounted(() => {
 }
 
 .summary-section {
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
 
 .charts-section {
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
 
 .table-section {
-  margin-top: 20px;
+  margin-top: 12px;
 }
 
 .develop-group-analysis-section {
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
 
 .chart-controls {

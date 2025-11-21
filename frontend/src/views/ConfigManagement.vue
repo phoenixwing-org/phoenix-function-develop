@@ -979,8 +979,15 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* Grid 布局修复：确保在 flex 容器（.phoenix-main）中能正确响应宽度变化
+ * 原因：Grid 布局在 flex 容器中默认有 min-width: auto，导致无法收缩
+ * 解决方案：显式设置 min-width: 0 和 box-sizing: border-box
+ * 参考：https://css-tricks.com/preventing-a-grid-blowout/
+ */
 .config-grid {
   width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .config-row {
@@ -988,8 +995,16 @@ onMounted(() => {
   grid-template-columns: repeat(2, 1fr);
   gap: 20px;
   margin-bottom: 0 !important;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
+
+/* Grid 子元素也需要设置 min-width: 0 才能正确收缩 */
+.config-col {
+  min-width: 0;
+  box-sizing: border-box;
+}
 
 .config-col-full {
   grid-column: 1 / -1;
@@ -999,6 +1014,8 @@ onMounted(() => {
 .config-card {
   margin-bottom: 0;
   height: fit-content;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 /* 响应式：小屏幕时改为1列 */
