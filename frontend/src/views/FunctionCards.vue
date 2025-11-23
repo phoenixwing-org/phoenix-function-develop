@@ -58,7 +58,8 @@
                     <el-tag v-if="row?.developGroup" size="small" type="success" style="margin-left: 6px;">{{ row.developGroup }}</el-tag>
                     <el-tag v-if="row?.personMonths" size="small" type="warning" style="margin-left: 6px;">{{ row.personMonths }}月</el-tag>
                     <el-tag v-if="row.outsourceCost && row.outsourceCost > 0" size="small" type="danger" style="margin-left: 6px;">{{ formatOutsourceCost(row.outsourceCost) }}</el-tag>
-                    <el-tag v-if="row.adoptedEvaluationId && row.adoptedEvaluationId > 0" size="small" style="margin-left: 6px;">评估ID: {{ row.adoptedEvaluationId }}</el-tag>
+                    <el-tag v-if="row.adoptedEvaluator" size="small" type="info" style="margin-left: 6px;">评估人: {{ row.adoptedEvaluator }}</el-tag>
+                    <el-tag v-else-if="row.adoptedEvaluationId && row.adoptedEvaluationId > 0" size="small" style="margin-left: 6px;">评估ID: {{ row.adoptedEvaluationId }}</el-tag>
                   </div>
                 </div>
               </template>
@@ -312,9 +313,9 @@
             <div class="filter-control-group" style="margin-top: 12px;">
               <div class="filter-control-label">排序方式：</div>
               <el-radio-group v-model="sortOrder" @change="handleSortOrderChange" style="width: 100%;">
-                <el-radio-button label="ascending">升序</el-radio-button>
-                <el-radio-button label="descending">降序</el-radio-button>
-                <el-radio-button :label="null">无排序</el-radio-button>
+                <el-radio-button value="ascending">升序</el-radio-button>
+                <el-radio-button value="descending">降序</el-radio-button>
+                <el-radio-button :value="null">无排序</el-radio-button>
               </el-radio-group>
             </div>
             <div v-if="sortConfig.prop && sortConfig.order" class="sort-info" style="margin-top: 12px; padding: 8px; background-color: #f5f7fa; border-radius: 4px;">

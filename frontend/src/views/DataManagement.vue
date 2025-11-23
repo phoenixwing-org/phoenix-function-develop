@@ -336,15 +336,6 @@ const loadDbStatus = async () => {
         message: (res.data.data as any).message,
       };
 
-      // 调试信息
-      if (isDev) {
-        console.log('数据库状态:', {
-          connected: dbStatus.value.connected,
-          tableExists: dbStatus.value.tableExists,
-          rawTableExists: res.data.data.tableExists,
-        });
-      }
-
       // 输出数据库状态信息
       if (dbStatus.value.connected) {
         if (dbStatus.value.tableExists) {

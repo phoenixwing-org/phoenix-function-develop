@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import type { FunctionItem } from '../api/data';
 import { dataApi } from '../api/data';
+import { evaluationApi } from '../api/evaluation';
 import { useOutputStore } from './outputStore';
 
 export const useFunctionStore = defineStore('function', {
@@ -30,6 +31,10 @@ export const useFunctionStore = defineStore('function', {
         if (res.data.code === 200 && res.data.data) {
           this.functionList = res.data.data;
           this.lastLoadTime = Date.now();
+          
+          // 批量加载评估人信息（前端缓存）
+          await this.loadEvaluatorsForFunctions();
+          
           const outputStore = useOutputStore();
           outputStore.addOutput(`从后端加载 ${this.functionList.length} 条数据`, 'success');
         } else {
@@ -107,6 +112,56 @@ export const useFunctionStore = defineStore('function', {
       } catch (error) {
         console.error(`重新加载功能 ${id} 失败:`, error);
         throw error;
+      }
+    },
+    
+    /**
+     * 批量加载评估人信息并缓存到function记录中
+     */
+    async loadEvaluatorsForFunctions(): Promise<void> {
+      // 收集所有需要加载评估人信息的function ID
+      const functionIdsWithEvaluation = this.functionList
+        .filter(item => item.adoptedEvaluationId && item.adoptedEvaluationId > 0)
+        .map(item => item.adoptedEvaluationId!);
+      
+      if (functionIdsWithEvaluation.length === 0) {
+        return;
+      }
+      
+      // 去重
+      const uniqueEvaluationIds = [...new Set(functionIdsWithEvaluation)];
+      
+      // 批量获取评估信息
+      try {
+        const evaluationPromises = uniqueEvaluationIds.map(id => 
+          evaluationApi.getEvaluationById(id).catch(() => null)
+        );
+        
+        const evaluationResults = await Promise.all(evaluationPromises);
+        
+        // 建立评估ID到评估人的映射
+        const evaluatorMap = new Map<number, string>();
+        evaluationResults.forEach((res, index) => {
+          if (res && res.data.code === 200 && res.data.data) {
+            const evaluation = res.data.data;
+            evaluatorMap.set(uniqueEvaluationIds[index], evaluation.evaluator);
+          }
+        });
+        
+        // 更新function记录中的评估人信息
+        this.functionList.forEach(item => {
+          if (item.adoptedEvaluationId && item.adoptedEvaluationId > 0) {
+            const evaluator = evaluatorMap.get(item.adoptedEvaluationId);
+            if (evaluator) {
+              item.adoptedEvaluator = evaluator;
+            }
+          }
+        });
+      } catch (error) {
+        // 静默处理错误，不影响主流程
+        if (import.meta.env.DEV) {
+          console.warn('加载评估人信息失败:', error);
+        }
       }
     },
   },

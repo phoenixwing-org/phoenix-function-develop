@@ -62,6 +62,14 @@
               <el-icon><Setting /></el-icon>
               <span>配置管理</span>
             </el-button>
+            <el-button 
+              :type="activeTab === 'plan' ? 'primary' : 'default'" 
+              @click="handleTabClick('plan')" 
+              class="tab-button"
+            >
+              <el-icon><Calendar /></el-icon>
+              <span>年度计划</span>
+            </el-button>
           </div>
           
           <el-divider />
@@ -138,6 +146,15 @@
             </template>
             <ConfigManagement ref="configRef" />
           </el-tab-pane>
+          <el-tab-pane name="plan">
+            <template #label>
+              <span class="tab-label">
+                <el-icon><Calendar /></el-icon>
+                <span>年度计划</span>
+              </span>
+            </template>
+            <PlanSchedule ref="planRef" />
+          </el-tab-pane>
         </el-tabs>
       </el-main>
     </el-container>
@@ -148,7 +165,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
-import { Grid, ArrowLeft, ArrowRight, DataAnalysis, User, SwitchButton, FolderOpened, Setting, Document } from '@element-plus/icons-vue';
+import { Grid, ArrowLeft, ArrowRight, DataAnalysis, User, SwitchButton, FolderOpened, Setting, Document, Calendar } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
@@ -161,6 +178,7 @@ import PanoramaView from './PanoramaView.vue';
 import FunctionAnalysis from './FunctionAnalysis.vue';
 import ConfigManagement from './ConfigManagement.vue';
 import DataManagement from './DataManagement.vue';
+import PlanSchedule from './PlanSchedule.vue';
 
 const functionStore = useFunctionStore();
 const configStore = useConfigStore();
@@ -200,6 +218,7 @@ const tableRef = ref<InstanceType<typeof PanoramaView>>();
 const analysisRef = ref<InstanceType<typeof FunctionAnalysis>>();
 const configRef = ref<InstanceType<typeof ConfigManagement>>();
 const dataRef = ref<InstanceType<typeof DataManagement>>();
+const planRef = ref<InstanceType<typeof PlanSchedule>>();
 const sidebarCollapsed = ref(false); // 侧边栏是否收缩
 
 // 切换侧边栏

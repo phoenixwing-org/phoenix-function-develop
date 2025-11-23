@@ -1069,13 +1069,18 @@ const handleAdoptEvaluation = async (evaluation: Evaluation) => {
       }
     );
 
-    // 更新功能数据，包括adoptedEvaluationId
+    // 更新功能数据，包括adoptedEvaluationId和adoptedEvaluator（前端缓存字段）
     updateData.adoptedEvaluationId = evaluation.id;
+    updateData.adoptedEvaluator = evaluation.evaluator; // 缓存评估人信息
     changes.adoptedEvaluationId = [props.function.adoptedEvaluationId ?? 0, evaluation.id];
     
     const res = await dataApi.updateFunction(props.function.id, updateData, authStore.username || undefined);
     if (res.data.code === 200) {
       const updatedFunction = res.data.data;
+      // 确保前端缓存字段也被更新
+      if (updatedFunction) {
+        (updatedFunction as any).adoptedEvaluator = evaluation.evaluator;
+      }
       
       // 标记评估记录为已归档（采纳必须同时归档）
       try {
