@@ -93,6 +93,15 @@
             </template>
             <FunctionList ref="listRef" />
           </el-tab-pane>
+          <el-tab-pane name="cards">
+            <template #label>
+              <span class="tab-label">
+                <el-icon><DataAnalysis /></el-icon>
+                <span>功能卡片</span>
+              </span>
+            </template>
+            <FunctionCards ref="cardsRef" />
+          </el-tab-pane>
           <el-tab-pane name="table">
             <template #label>
               <span class="tab-label">
@@ -147,6 +156,7 @@ import { useAuthStore } from '../stores/authStore';
 import { useModificationStore } from '../stores/modificationStore';
 import { useRouter } from 'vue-router';
 import FunctionList from './FunctionList.vue';
+import FunctionCards from './FunctionCards.vue';
 import PanoramaView from './PanoramaView.vue';
 import FunctionAnalysis from './FunctionAnalysis.vue';
 import ConfigManagement from './ConfigManagement.vue';
@@ -185,6 +195,7 @@ const systemTitle = computed(() => {
 const activeTab = ref(tabStore.activeTab); // 从store恢复上次的标签页
 const isHandlingTabSwitch = ref(false); // 标记是否正在处理tab切换（避免重复弹出提示）
 const listRef = ref<InstanceType<typeof FunctionList>>();
+const cardsRef = ref<InstanceType<typeof FunctionCards>>();
 const tableRef = ref<InstanceType<typeof PanoramaView>>();
 const analysisRef = ref<InstanceType<typeof FunctionAnalysis>>();
 const configRef = ref<InstanceType<typeof ConfigManagement>>();
