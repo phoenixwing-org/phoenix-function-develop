@@ -23,6 +23,12 @@
         </el-icon>
         刷新
       </el-button>
+      <el-button type="default" size="small" @click="handleExportMD" title="导出为Markdown文档">
+        <el-icon>
+          <Download />
+        </el-icon>
+        导出MD
+      </el-button>
       <el-button type="primary" @click="handleAdd">
         <el-icon>
           <Plus />
@@ -81,16 +87,15 @@
                 </div>
 
                 <!-- 需求详情 -->
-                <div class="card-section">
+                <div class="card-section" v-if="row?.requirementDetail">
                   <div class="section-title">
                     需求详情
                     <span class="section-hint">（Markdown 格式）</span>
                   </div>
-                  <div v-if="row?.requirementDetail" class="requirement-detail-content">
+                  <div class="requirement-detail-content">
                     <el-input :model-value="row.requirementDetail"
                       type="textarea" :rows="6" readonly class="requirement-detail-readonly" />
                   </div>
-                  <div v-else class="empty-content">暂无需求详情</div>
                 </div>
               </div>
             </el-card>
@@ -401,7 +406,7 @@
 import { ref, onMounted, computed, watch } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
-import { Plus, Refresh, ArrowDown } from '@element-plus/icons-vue';
+import { Plus, Refresh, ArrowDown, Download } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
@@ -703,6 +708,106 @@ const tableData = computed(() => {
   return data.slice(start, end);
 });
 
+// 获取所有筛选后的数据（不受分页限制，用于导出）
+const allFilteredData = computed(() => {
+  // 使用未删除的数据列表（默认显示）
+  let data = functionStore.activeFunctionList;
+
+  // 搜索
+  if (searchKeyword.value) {
+    const keyword = searchKeyword.value.toLowerCase();
+    data = data.filter((item: FunctionItem) => item.function?.toLowerCase().includes(keyword));
+  }
+
+  // 筛选
+  if (filters.value.clientGroup) {
+    data = data.filter((item: FunctionItem) => item.clientGroup === filters.value.clientGroup);
+  }
+  if (filters.value.competitor) {
+    data = data.filter((item: FunctionItem) => item.competitor === filters.value.competitor);
+  }
+
+  // 有外包筛选
+  if (filters.value.hasOutsource.length > 0) {
+    data = data.filter((item: FunctionItem) => {
+      const hasOutsource = (item.outsourceCost ?? 0) > 0;
+      return filters.value.hasOutsource.includes(hasOutsource);
+    });
+  }
+
+  // 评估筛选
+  if (filters.value.hasEvaluated.length > 0) {
+    data = data.filter((item: FunctionItem) => {
+      const hasEvaluated = (item.adoptedEvaluationId ?? 0) > 0;
+      return filters.value.hasEvaluated.includes(hasEvaluated);
+    });
+  }
+
+  // 需求筛选
+  if (filters.value.hasRequirement.length > 0) {
+    data = data.filter((item: FunctionItem) => {
+      const requirementDetail = item.requirementDetail;
+      let hasRequirement = false;
+      if (requirementDetail != null && typeof requirementDetail === 'string') {
+        hasRequirement = requirementDetail.trim() !== '';
+      }
+      return filters.value.hasRequirement.includes(hasRequirement);
+    });
+  }
+
+  // 年份筛选
+  if (filters.value.targetYears.length > 0) {
+    data = data.filter((item: FunctionItem) => filters.value.targetYears.includes(item.targetYear));
+  }
+
+  // 类型筛选
+  if (filters.value.tags.length > 0) {
+    data = data.filter((item: FunctionItem) => item.tag && filters.value.tags.includes(item.tag));
+  }
+
+  // 阶段筛选
+  if (filters.value.phases.length > 0) {
+    data = data.filter((item: FunctionItem) => item.phase && filters.value.phases.includes(item.phase));
+  }
+
+  // 开发分组筛选
+  if (filters.value.developGroups.length > 0) {
+    data = data.filter((item: FunctionItem) => item.developGroup && filters.value.developGroups.includes(item.developGroup));
+  }
+
+  // 排序
+  if (sortConfig.value.prop && sortConfig.value.order) {
+    const prop = sortConfig.value.prop;
+    const order = sortConfig.value.order;
+
+    data = [...data].sort((a, b) => {
+      let aVal: any = (a as any)[prop];
+      let bVal: any = (b as any)[prop];
+
+      // 处理 null/undefined
+      if (aVal == null) aVal = '';
+      if (bVal == null) bVal = '';
+
+      // 处理数字类型
+      if (typeof aVal === 'number' && typeof bVal === 'number') {
+        return order === 'ascending' ? aVal - bVal : bVal - aVal;
+      }
+
+      // 处理字符串类型
+      const aStr = String(aVal);
+      const bStr = String(bVal);
+
+      if (order === 'ascending') {
+        return aStr.localeCompare(bStr, 'zh-CN', { numeric: true });
+      } else {
+        return bStr.localeCompare(aStr, 'zh-CN', { numeric: true });
+      }
+    });
+  }
+
+  return data;
+});
+
 
 const clientGroupOptions = computed(() => {
   return [...new Set<string>(functionStore.activeFunctionList.map((item: FunctionItem) => item.clientGroup).filter((x): x is string => Boolean(x)))];
@@ -811,6 +916,115 @@ const refresh = async () => {
 const handleRefresh = () => {
   refresh();
   message.success('已刷新');
+};
+
+// 导出为Markdown文档
+const handleExportMD = () => {
+  const data = allFilteredData.value;
+  
+  if (data.length === 0) {
+    message.warning('没有可导出的数据');
+    return;
+  }
+
+  // 生成Markdown内容
+  let mdContent = '# 需求文档\n\n';
+  
+  data.forEach((item, index) => {
+    // 二级标题：序号. 功能名称（序号使用功能ID）
+    const functionName = item.function || `功能${item.id}`;
+    mdContent += `## ${item.id}. ${functionName}\n\n`;
+    
+    // 基本信息
+    mdContent += '### 基本信息\n\n';
+    
+    if (item.id) {
+      mdContent += `- **ID**: ${item.id}\n`;
+    }
+    
+    if (item.targetYear) {
+      mdContent += `- **目标年份**: ${item.targetYear}年\n`;
+    }
+    
+    if (item.developGroup) {
+      mdContent += `- **开发分组**: ${item.developGroup}\n`;
+    }
+    
+    if (item.personMonths) {
+      mdContent += `- **人月数**: ${item.personMonths}人月\n`;
+    }
+    
+    if (item.outsourceCost && item.outsourceCost > 0) {
+      const wan = (item.outsourceCost / 10000).toFixed(1);
+      mdContent += `- **外包费用**: ${wan}万元\n`;
+    }
+    
+    if (item.tag) {
+      mdContent += `- **类型**: ${item.tag}\n`;
+    }
+    
+    if (item.competitor) {
+      mdContent += `- **对标软件**: ${item.competitor}\n`;
+    }
+    
+    if (item.clientGroup) {
+      mdContent += `- **自定义分组**: ${item.clientGroup}\n`;
+    }
+    
+    if (item.phase) {
+      mdContent += `- **阶段**: ${item.phase}\n`;
+    }
+    
+    if (item.adoptedEvaluator) {
+      mdContent += `- **评估人**: ${item.adoptedEvaluator}\n`;
+    } else if (item.adoptedEvaluationId && item.adoptedEvaluationId > 0) {
+      mdContent += `- **评估ID**: ${item.adoptedEvaluationId}\n`;
+    }
+    
+    if (item.fatherFunctionId) {
+      mdContent += `- **父功能ID**: ${item.fatherFunctionId}\n`;
+      if (item.fatherFunction) {
+        mdContent += `- **父功能名称**: ${item.fatherFunction}\n`;
+      }
+    }
+    
+    mdContent += '\n';
+    
+    // 备注（如果有）
+    if (item.remark && item.remark.trim()) {
+      mdContent += '### 备注\n\n';
+      mdContent += `${item.remark}\n\n`;
+    }
+    
+    // 需求详情（如果有）
+    if (item.requirementDetail && item.requirementDetail.trim()) {
+      mdContent += '### 需求详情\n\n';
+      mdContent += `${item.requirementDetail}\n\n`;
+    }
+    
+    // 功能之间添加分隔线
+    if (index < data.length - 1) {
+      mdContent += '---\n\n';
+    }
+  });
+  
+  // 创建Blob并下载
+  const blob = new Blob([mdContent], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  
+  // 生成文件名（包含时间戳）
+  const now = new Date();
+  const timestamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
+  link.download = `需求文档_${timestamp}.md`;
+  
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+  
+  message.success(`已导出 ${data.length} 个功能的需求文档`);
 };
 
 // 暴露方法供父组件调用
