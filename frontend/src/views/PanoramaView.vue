@@ -109,7 +109,7 @@
                         color: getContrastColor(getYearColor(item.targetYear))
                       }" draggable="true" @dragstart="handleDragStart(item, $event)" @dragend="handleDragEnd"
                       @dblclick="handleTagClick(item)">
-                      <span v-if="getTagIcon(item.tag)" class="tag-icon">{{ getTagIcon(item.tag) }}</span>
+                      <span v-if="getTagIconForItem(item.tag)" class="tag-icon">{{ getTagIconForItem(item.tag) }}</span>
                       <span class="tag-text">{{ item.function }}</span>
                       <span v-if="!showOnlyOutsource && hasOutsourceCost(item)" class="outsource-icon"
                         title="有外包费用">¥</span>
@@ -546,6 +546,42 @@ const yearColorConfig = computed(() => {
   return colors;
 });
 
+// 将 tagIcons 转换为 Map，方便快速查找（computed 自动响应式更新）
+const tagIconMap = computed(() => {
+  const map = new Map<string, string>();
+  if (configStore.config.tagIcons) {
+    configStore.config.tagIcons.forEach(item => {
+      if (item.tag && item.icon) {
+        map.set(item.tag, item.icon);
+      }
+    });
+  }
+  return map;
+});
+
+// 简单的获取标签图标函数（直接从 Map 查找，无需查询）
+const getTagIconForItem = (tag: string | string[] | undefined): string | undefined => {
+  if (!tag) return undefined;
+  
+  // 处理多标签情况（数组或逗号分隔的字符串）
+  let tags: string[] = [];
+  if (Array.isArray(tag)) {
+    tags = tag;
+  } else if (typeof tag === 'string') {
+    tags = tag.split(',').map(t => t.trim()).filter(t => t);
+  }
+  
+  // 从 Map 中查找第一个匹配的标签图标
+  for (const t of tags) {
+    const icon = tagIconMap.value.get(t);
+    if (icon) {
+      return icon;
+    }
+  }
+  
+  return undefined;
+};
+
 // 全景图标题和副标题
 const panoramaTitle = computed(() => {
   const panorama = (configStore.config as ConfigData).panorama;
@@ -788,13 +824,6 @@ const handleColGroupChange = () => {
   // 保存到 tabStore
   (tabStore as any).setRowGroupBy(rowGroupBy.value);
   (tabStore as any).setColGroupBy(colGroupBy.value);
-};
-
-// 根据 tag 获取对应的图标
-const getTagIcon = (tag: string | undefined): string | undefined => {
-  if (!tag) return undefined;
-  const tagIcon = configStore.config.tagIcons.find(item => item.tag === tag);
-  return tagIcon?.icon;
 };
 
 // 格式化人月数显示

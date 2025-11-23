@@ -96,6 +96,36 @@
             </el-card>
           </div>
 
+          <!-- 标签 -->
+          <div class="config-col">
+            <el-card class="config-card">
+              <template #header>
+                <div class="card-header">
+                  <span>标签</span>
+                  <el-button type="primary" size="small" @click="handleAddItem('tags')">
+                    <el-icon>
+                      <Plus />
+                    </el-icon>
+                    添加
+                  </el-button>
+                </div>
+              </template>
+              <el-table :data="localConfig.tags" border>
+                <el-table-column type="index" label="序号" width="80" />
+                <el-table-column label="标签名">
+                  <template #default="{ $index }">
+                    <el-input v-model="localConfig.tags[$index]" />
+                  </template>
+                </el-table-column>
+                <el-table-column label="操作" width="100">
+                  <template #default="{ $index }">
+                    <el-button link type="danger" @click="handleDeleteItem('tags', $index)">删除</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </el-card>
+          </div>
+
           <!-- 对标软件 -->
           <div class="config-col">
             <el-card class="config-card">
