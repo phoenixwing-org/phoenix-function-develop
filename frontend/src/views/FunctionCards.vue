@@ -64,22 +64,12 @@
               </template>
 
               <div class="card-body">
-                <!-- 基本信息 -->
+                <!-- 基本信息标签 -->
                 <div class="card-section" v-if="row?.competitor || row?.clientGroup || row?.phase">
-                  <div class="section-title">基本信息</div>
-                  <div class="section-content">
-                    <div class="info-row" v-if="row.competitor">
-                      <span class="info-label">对标软件：</span>
-                      <span class="info-value">{{ row.competitor }}</span>
-                    </div>
-                    <div class="info-row" v-if="row.clientGroup">
-                      <span class="info-label">自定义分组：</span>
-                      <span class="info-value">{{ row.clientGroup }}</span>
-                    </div>
-                    <div class="info-row" v-if="row.phase">
-                      <span class="info-label">阶段：</span>
-                      <span class="info-value">{{ row.phase }}</span>
-                    </div>
+                  <div class="info-tags">
+                    <el-tag v-if="row.competitor" size="small" type="info" class="info-tag">对标：{{ row.competitor }}</el-tag>
+                    <el-tag v-if="row.clientGroup" size="small" type="success" class="info-tag">分组：{{ row.clientGroup }}</el-tag>
+                    <el-tag v-if="row.phase" size="small" type="warning" class="info-tag">阶段：{{ row.phase }}</el-tag>
                   </div>
                 </div>
 
@@ -1259,25 +1249,15 @@ onMounted(async () => {
   min-height: 200px;
 }
 
-.info-row {
+.info-tags {
   display: flex;
-  margin-bottom: 6px;
-  font-size: 13px;
-}
-
-.info-row:last-child {
+  flex-wrap: wrap;
+  gap: 6px;
   margin-bottom: 0;
 }
 
-.info-label {
-  color: #909399;
-  min-width: 80px;
-  flex-shrink: 0;
-}
-
-.info-value {
-  color: #606266;
-  flex: 1;
+.info-tag {
+  margin: 0;
 }
 
 .attributes-panel {
