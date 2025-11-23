@@ -32,93 +32,82 @@
     </template>
 
     <template #main>
-      <div class="function-list">
+      <div class="function-cards-container" v-loading="loading">
         <!-- 分页栏 -->
         <div class="pagination-container">
           <el-pagination v-model:current-page="pagination.page" v-model:page-size="pagination.pageSize"
             :total="pagination.total" :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next, jumper"
             @size-change="loadData" @current-change="loadData" />
         </div>
-        <div v-for="row in tableData" :key="row.id" class="function-cards">
-          <!-- name -->
-          <el-card class="info-card" shadow="never">
-            <template #header>
-              <div class="card-header">
-                <span class="remark-content" style="width: 40px;">{{ row?.id }}</span>
-                <span class="card-title">{{ row?.function }} </span>
-                <span class="remark-content">{{ row?.targetYear }}</span>
-                <span class="remark-content">{{ row?.developGroup }}</span>
-                <span class="remark-content">{{ row?.personMonths }}月</span>
-                <span style="text-align: right; display: block;">{{ formatOutsourceCost(row.outsourceCost) }}</span>
-                <span class="remark-content">【{{ row.adoptedEvaluationId }}】</span>
+        <!-- 卡片列表（可滚动） -->
+        <div class="cards-scroll-container">
+          <div v-for="row in tableData" :key="row.id" class="function-card-item">
+            <el-card class="info-card" shadow="hover" @dblclick="handleViewDetail(row)">
+              <template #header>
+                <div class="card-header-top">
+                  <div class="card-header-left">
+                    <span class="card-id">ID: {{ row?.id }}</span>
+                    <el-button link type="primary" @click="handleViewDetail(row)" class="card-function-name">
+                      {{ row?.function }}
+                    </el-button>
+                    <span v-if="getTagIcon(row.tag)" class="tag-icon">{{ getTagIcon(row.tag) }}</span>
+                    <el-tag v-if="row.tag" size="small" type="info" style="margin-left: 8px;">{{ row.tag }}</el-tag>
+                  </div>
+                  <div class="card-meta">
+                    <el-tag size="small" type="primary">{{ row?.targetYear }}年</el-tag>
+                    <el-tag v-if="row?.developGroup" size="small" type="success" style="margin-left: 6px;">{{ row.developGroup }}</el-tag>
+                    <el-tag v-if="row?.personMonths" size="small" type="warning" style="margin-left: 6px;">{{ row.personMonths }}月</el-tag>
+                    <el-tag v-if="row.outsourceCost && row.outsourceCost > 0" size="small" type="danger" style="margin-left: 6px;">{{ formatOutsourceCost(row.outsourceCost) }}</el-tag>
+                    <el-tag v-if="row.adoptedEvaluationId && row.adoptedEvaluationId > 0" size="small" style="margin-left: 6px;">评估ID: {{ row.adoptedEvaluationId }}</el-tag>
+                  </div>
+                </div>
+              </template>
+
+              <div class="card-body">
+                <!-- 基本信息 -->
+                <div class="card-section" v-if="row?.competitor || row?.clientGroup || row?.phase">
+                  <div class="section-title">基本信息</div>
+                  <div class="section-content">
+                    <div class="info-row" v-if="row.competitor">
+                      <span class="info-label">对标软件：</span>
+                      <span class="info-value">{{ row.competitor }}</span>
+                    </div>
+                    <div class="info-row" v-if="row.clientGroup">
+                      <span class="info-label">自定义分组：</span>
+                      <span class="info-value">{{ row.clientGroup }}</span>
+                    </div>
+                    <div class="info-row" v-if="row.phase">
+                      <span class="info-label">阶段：</span>
+                      <span class="info-value">{{ row.phase }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 备注 -->
+                <div class="card-section" v-if="row?.remark">
+                  <div class="section-title">备注</div>
+                  <div class="section-content remark-content">{{ row.remark }}</div>
+                </div>
+
+                <!-- 需求详情 -->
+                <div class="card-section">
+                  <div class="section-title">
+                    需求详情
+                    <span class="section-hint">（Markdown 格式）</span>
+                  </div>
+                  <div v-if="row?.requirementDetail" class="requirement-detail-content">
+                    <el-input :model-value="row.requirementDetail"
+                      type="textarea" :rows="6" readonly class="requirement-detail-readonly" />
+                  </div>
+                  <div v-else class="empty-content">暂无需求详情</div>
+                </div>
               </div>
-            </template> <!-- 备注 -->
-
-            <div class="card-header">
-              <span class="card-title">备注</span>
-              <div class="remark-content">{{ row?.remark || '暂无备注' }}</div>
-            </div>
-
-            <div class="card-header">
-              <span class="card-title">需求详情</span>
-              <span class="card-hint">（Markdown 格式）</span>
-            </div> <el-input v-if="row?.requirementDetail" :model-value="row.requirementDetail"
-              type="textarea" :rows="10" readonly class="requirement-detail-readonly" />
-            <div v-else class="empty-content">暂无需求详情</div>
-
-          </el-card>
-
-        </div>;
-        <!-- 表格容器 -->
-        <div class="table-container">
-
-          <el-table :data="tableData" style="width: 100%; display:block" :height="tableHeight"
-            @selection-change="handleSelectionChange" v-loading="loading">
-            <el-table-column type="selection" width="55" />
-            <template v-for="(col, colIndex) in visibleColumnConfigs" :key="col?.prop || colIndex">
-              <el-table-column v-if="col && col.prop" :prop="col?.prop" :width="col?.width" :fixed="col?.fixed"
-                :align="col?.prop === 'outsourceCost' ? 'right' : undefined">
-                <template #header v-if="col && col.prop">
-                  <SortableTableHeader :label="col?.label || ''" :sortable="col?.sortable !== false"
-                    :sort-order="(col?.prop && sortConfig.prop === col.prop) ? sortConfig.order : null"
-                    :draggable="col?.prop !== 'function'" :dragging="isColumnDragging(colIndex)"
-                    :drag-over="dragOverColumnIndex === colIndex" :fixed="col?.prop === 'function'"
-                    @sort="(order: 'ascending' | 'descending' | null) => col?.prop && handleColumnSort(col.prop, order)"
-                    @dragstart="(e: DragEvent) => col?.prop && handleColumnDragStart(colIndex, e)"
-                    @dragover="(e: DragEvent) => col?.prop && handleColumnDragOver(e, colIndex)"
-                    @drop="(e: DragEvent) => col?.prop && handleColumnDrop(e, colIndex)" @dragend="handleColumnDragEnd"
-                    @dragleave="handleColumnDragLeave" />
-                </template>
-                <template #default="{ row }" v-if="col && col.prop === 'function'">
-                  <el-button link type="primary" @click="handleViewDetail(row)" style="padding: 0;">
-                    {{ row.function }}
-                  </el-button>
-                </template>
-                <template #default="{ row }" v-else-if="col && col.prop === 'personMonths'">
-                  {{ row.personMonths ?? '-' }}
-                </template>
-                <template #default="{ row }" v-else-if="col && col.prop === 'outsourceCost'">
-                  <span style="text-align: right; display: block;">{{ formatOutsourceCost(row.outsourceCost) }}</span>
-                </template>
-                <template #default="{ row }" v-else-if="col && col.prop === 'updatedAt'">
-                  {{ formatDateTime(row.updatedAt) }}
-                </template>
-                <template #default="{ row }" v-else-if="col && col.prop === 'adoptedEvaluationId'">
-                  {{ row.adoptedEvaluationId && row.adoptedEvaluationId > 0 ? row.adoptedEvaluationId : '-' }}
-                </template>
-                <template #default="{ row }" v-else-if="col && col.prop === 'attributes'">
-                  <span v-if="row.attributes && Object.keys(row.attributes).length > 0"
-                    style="font-size: 12px; color: #606266;">
-                    {{ Object.keys(row.attributes).length }} 个属性
-                  </span>
-                  <span v-else style="color: #c0c4cc;">-</span>
-                </template>
-              </el-table-column>
-            </template>
-          </el-table>
+            </el-card>
+          </div>
+          <div v-if="tableData.length === 0" class="empty-cards">
+            <el-empty description="暂无数据" />
+          </div>
         </div>
-
-
       </div>
     </template>
 
@@ -303,23 +292,47 @@
 
         <el-divider />
 
-        <!-- 列显示配置提示 -->
-        <div class="attributes-section">
-          <div class="section-header">
-            <h3>列显示配置</h3>
+        <!-- 排序设置 -->
+        <div class="attributes-section collapsible-section">
+          <div class="section-header" @click="toggleSection('sort')">
+            <h3>排序设置</h3>
+            <el-icon class="collapse-icon" :class="{ 'expanded': isSectionExpanded('sort', true) }">
+              <ArrowDown />
+            </el-icon>
           </div>
-          <div class="section-content">
-            <el-alert type="info" :closable="false" show-icon>
-              <template #default>
-                <div style="line-height: 1.6;">
-                  <p>列显示和排序配置可在"配置管理"页面进行设置。</p>
-                  <p style="margin-top: 8px; font-size: 12px; color: #909399;">
-                    • 可在列标题拖拽调整列顺序<br />
-                    • 点击列标题可进行排序
-                  </p>
-                </div>
-              </template>
-            </el-alert>
+          <div class="section-content" v-show="isSectionExpanded('sort', true)">
+            <div class="filter-control-group">
+              <div class="filter-control-label">排序字段：</div>
+              <el-select v-model="sortField" placeholder="选择排序字段" clearable @change="handleSortFieldChange"
+                class="filter-select" style="width: 100%;">
+                <el-option label="功能名称" value="function" />
+                <el-option label="ID" value="id" />
+                <el-option label="目标年份" value="targetYear" />
+                <el-option label="人月数" value="personMonths" />
+                <el-option label="外包费用" value="outsourceCost" />
+                <el-option label="自定义分组" value="clientGroup" />
+                <el-option label="对标软件" value="competitor" />
+                <el-option label="类型" value="tag" />
+                <el-option label="开发分组" value="developGroup" />
+                <el-option label="阶段" value="phase" />
+                <el-option label="更新时间" value="updatedAt" />
+                <el-option label="评估ID" value="adoptedEvaluationId" />
+              </el-select>
+            </div>
+            <div class="filter-control-group" style="margin-top: 12px;">
+              <div class="filter-control-label">排序方式：</div>
+              <el-radio-group v-model="sortOrder" @change="handleSortOrderChange" style="width: 100%;">
+                <el-radio-button label="ascending">升序</el-radio-button>
+                <el-radio-button label="descending">降序</el-radio-button>
+                <el-radio-button :label="null">无排序</el-radio-button>
+              </el-radio-group>
+            </div>
+            <div v-if="sortConfig.prop && sortConfig.order" class="sort-info" style="margin-top: 12px; padding: 8px; background-color: #f5f7fa; border-radius: 4px;">
+              <span style="font-size: 12px; color: #606266;">
+                当前排序：{{ getSortFieldLabel(sortConfig.prop) }} 
+                {{ sortConfig.order === 'ascending' ? '升序' : '降序' }}
+              </span>
+            </div>
           </div>
         </div>
       </div>
@@ -394,22 +407,19 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue';
+import { ref, onMounted, computed, watch } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
-import { Plus, Refresh, ArrowDown, Document, Edit } from '@element-plus/icons-vue';
+import { Plus, Refresh, ArrowDown } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
-import { useConfigStore, type ColumnConfig } from '../stores/configStore';
+import { useConfigStore } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { useAuthStore } from '../stores/authStore';
 import { useOutputStore } from '../stores/outputStore';
-import { DEFAULT_FUNCTION_LIST_COLUMNS } from '../config/columnConfig';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import FunctionDetailView from '../components/FunctionDetailView.vue';
-import SortableTableHeader from '../components/SortableTableHeader.vue';
 import { dataApi } from '../api/data';
 import type { FunctionItem } from '../api/data';
-import { visibility } from 'html2canvas/dist/types/css/property-descriptors/visibility';
 
 const attributesExpanded = ref(true);
 
@@ -432,232 +442,72 @@ const drawerSize = computed(() => {
   return window.innerWidth * 0.85 + 'px';
 });
 
-// 表格高度（用于固定表头）
-const windowHeight = ref(window.innerHeight);
-const tableHeight = computed(() => {
-  // 计算可用高度：视口高度 - 标题栏(48px) - 分页栏(约80px) - 内边距(40px)
-  return windowHeight.value - 48 - 80 - 40;
-});
-
-// 监听窗口大小变化
-const handleResize = () => {
-  windowHeight.value = window.innerHeight;
-};
 
 // 排序状态（从 tabStore 恢复）
 const sortConfig = computed(() => tabStore.functionListSort);
 
-// 初始化列配置
-const initColumnConfigs = () => {
-  const saved = configStore.config?.functionListColumns;
-  let configs: ColumnConfig[] = [];
+// 排序字段和排序方式（用于UI控制）
+const sortField = ref<string | null>(null);
+const sortOrder = ref<'ascending' | 'descending' | null>(null);
 
-  if (saved && saved.length > 0) {
-    // 过滤掉无效的列配置（null、undefined 或缺少 prop）
-    const validSaved = saved.filter((col: ColumnConfig | null | undefined) => col && col.prop);
-    if (validSaved.length > 0) {
-      // 确保功能名称在第一列
-      const functionCol = validSaved.find((col: ColumnConfig) => col.prop === 'function');
-      const otherCols = validSaved.filter((col: ColumnConfig) => col.prop !== 'function');
-      configs = functionCol ? [functionCol, ...otherCols] : [...DEFAULT_FUNCTION_LIST_COLUMNS];
-    } else {
-      configs = [...DEFAULT_FUNCTION_LIST_COLUMNS];
-    }
+// 初始化排序UI状态
+watch(() => sortConfig.value, (newVal) => {
+  if (newVal && newVal.prop && newVal.order) {
+    sortField.value = newVal.prop;
+    sortOrder.value = newVal.order;
   } else {
-    configs = [...DEFAULT_FUNCTION_LIST_COLUMNS];
+    sortField.value = null;
+    sortOrder.value = null;
   }
+}, { immediate: true });
 
-  // 检查数据中是否有配置中缺失的字段，自动添加
-  const existingProps = new Set<string>(configs.map((col: ColumnConfig) => col.prop));
-  const allPossibleProps = [
-    'function', 'id', 'competitor', 'competitorMore', 'targetYear',
-    'personMonths', 'outsourceCost', 'clientGroup', 'tag',
-    'developGroup', 'phase', 'fatherFunction', 'fatherFunctionId',
-    'updatedAt', 'adoptedEvaluationId', 'attributes'
-  ];
+// 获取排序字段标签
+const getSortFieldLabel = (prop: string): string => {
+  const labels: Record<string, string> = {
+    function: '功能名称',
+    id: 'ID',
+    targetYear: '目标年份',
+    personMonths: '人月数',
+    outsourceCost: '外包费用',
+    clientGroup: '自定义分组',
+    competitor: '对标软件',
+    tag: '类型',
+    developGroup: '开发分组',
+    phase: '阶段',
+    updatedAt: '更新时间',
+    adoptedEvaluationId: '评估ID',
+  };
+  return labels[prop] || prop;
+};
 
-  // 添加缺失的字段（使用默认配置）
-  allPossibleProps.forEach((prop: string) => {
-    if (!existingProps.has(prop)) {
-      const defaultCol = DEFAULT_FUNCTION_LIST_COLUMNS.find((col: ColumnConfig) => col.prop === prop);
-      if (defaultCol) {
-        // 插入到合适的位置（outsourceCost 在人月后面）
-        if (prop === 'outsourceCost') {
-          const personMonthsIndex = configs.findIndex((col: ColumnConfig) => col.prop === 'personMonths');
-          if (personMonthsIndex >= 0) {
-            configs.splice(personMonthsIndex + 1, 0, defaultCol);
-          } else {
-            configs.push(defaultCol);
-          }
-        } else {
-          configs.push(defaultCol);
-        }
-      }
+// 排序字段变化处理
+const handleSortFieldChange = (value: string | null) => {
+  if (value) {
+    // 如果之前没有排序方式，默认使用升序
+    if (!sortOrder.value) {
+      sortOrder.value = 'ascending';
     }
-  });
-
-  // 确保所有列都有 sortable 属性（如果没有，默认为 true），并过滤掉无效的列
-  configs = configs.filter((col: ColumnConfig | null | undefined) => col && col.prop).map((col: ColumnConfig) => {
-    if (col.sortable === undefined) {
-      col.sortable = true;
-    }
-    return col;
-  });
-
-  columnConfigs.value = configs;
+    (tabStore as any).setFunctionListSort(value, sortOrder.value);
+  } else {
+    // 清除排序
+    (tabStore as any).setFunctionListSort(null, null);
+    sortOrder.value = null;
+  }
+  pagination.value.page = 1;
 };
 
-// 列配置（从config加载或使用默认值）
-const columnConfigs = ref<ColumnConfig[]>([]);
-
-// 立即初始化列配置
-initColumnConfigs();
-
-// 安全获取可见列配置（计算属性，确保始终返回有效数据）
-const visibleColumnConfigs = computed(() => {
-  return columnConfigs.value.filter((c): c is ColumnConfig =>
-    !!c && !!c.prop && c.visible !== false
-  );
-});
-
-// 列配置的保存已移至配置管理页面，这里不再需要保存功能
-
-// 列标题拖拽排序相关
-const draggedColumnIndex = ref<number | null>(null);
-const dragOverColumnIndex = ref<number | null>(null);
-
-// 获取可见列的索引（在 columnConfigs 中的实际索引）
-const getVisibleColumnIndex = (visibleIndex: number): number | null => {
-  const visibleColumns = columnConfigs.value.filter((c: ColumnConfig | null | undefined) => c && c.prop && c.visible !== false);
-  const visibleCol = visibleColumns[visibleIndex];
-  if (!visibleCol || !visibleCol.prop) return null;
-  const index = columnConfigs.value.findIndex((c: ColumnConfig | null | undefined) => c && c.prop === visibleCol.prop);
-  return index >= 0 ? index : null;
+// 排序方式变化处理
+const handleSortOrderChange = (value: 'ascending' | 'descending' | null) => {
+  if (sortField.value && value) {
+    (tabStore as any).setFunctionListSort(sortField.value, value);
+  } else if (value === null) {
+    // 清除排序
+    (tabStore as any).setFunctionListSort(null, null);
+    sortField.value = null;
+  }
+  pagination.value.page = 1;
 };
 
-// 判断列是否正在被拖拽
-const isColumnDragging = (visibleIndex: number): boolean => {
-  if (draggedColumnIndex.value === null) return false;
-  const actualIndex = getVisibleColumnIndex(visibleIndex);
-  return actualIndex !== null && actualIndex === draggedColumnIndex.value;
-};
-
-// 列标题拖拽开始
-const handleColumnDragStart = (visibleIndex: number, event: DragEvent) => {
-  const actualIndex = getVisibleColumnIndex(visibleIndex);
-  if (actualIndex === null) {
-    event.preventDefault();
-    return;
-  }
-
-  const col = columnConfigs.value[actualIndex];
-  if (!col) {
-    event.preventDefault();
-    return;
-  }
-
-  // 不允许拖拽功能名称列
-  if (col.prop === 'function') {
-    event.preventDefault();
-    return;
-  }
-
-  draggedColumnIndex.value = actualIndex;
-  if (event.dataTransfer) {
-    event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', String(actualIndex));
-  }
-};
-
-// 列标题拖拽悬停
-const handleColumnDragOver = (event: DragEvent, visibleIndex: number) => {
-  event.preventDefault();
-  if (draggedColumnIndex.value === null) return;
-
-  const actualIndex = getVisibleColumnIndex(visibleIndex);
-  if (actualIndex === null) return;
-
-  const targetCol = columnConfigs.value[actualIndex];
-  if (!targetCol) return;
-
-  // 不允许移动到功能名称列
-  if (targetCol.prop === 'function') {
-    dragOverColumnIndex.value = null;
-    return;
-  }
-
-  dragOverColumnIndex.value = visibleIndex;
-
-  if (event.dataTransfer) {
-    event.dataTransfer.dropEffect = 'move';
-  }
-};
-
-// 列标题拖拽放下
-const handleColumnDrop = (event: DragEvent, visibleIndex: number) => {
-  event.preventDefault();
-  event.stopPropagation();
-
-  if (draggedColumnIndex.value === null) {
-    dragOverColumnIndex.value = null;
-    return;
-  }
-
-  const draggedActualIndex = draggedColumnIndex.value;
-  const targetActualIndex = getVisibleColumnIndex(visibleIndex);
-
-  if (targetActualIndex === null) {
-    draggedColumnIndex.value = null;
-    dragOverColumnIndex.value = null;
-    return;
-  }
-
-  // 如果拖拽到同一位置，不处理
-  if (draggedActualIndex === targetActualIndex) {
-    draggedColumnIndex.value = null;
-    dragOverColumnIndex.value = null;
-    return;
-  }
-
-  const dragged = columnConfigs.value[draggedActualIndex];
-  const target = columnConfigs.value[targetActualIndex];
-
-  if (!dragged || !target) {
-    draggedColumnIndex.value = null;
-    dragOverColumnIndex.value = null;
-    return;
-  }
-
-  // 不允许移动功能名称列
-  if (dragged.prop === 'function' || target.prop === 'function') {
-    draggedColumnIndex.value = null;
-    dragOverColumnIndex.value = null;
-    return;
-  }
-
-  // 交换位置
-  const newConfigs = [...columnConfigs.value];
-  newConfigs.splice(draggedActualIndex, 1);
-  newConfigs.splice(targetActualIndex, 0, dragged);
-  columnConfigs.value = newConfigs;
-
-  // 列配置的保存已移至配置管理页面，这里只更新本地显示
-  // 如需持久化，请到"配置管理"页面保存
-
-  draggedColumnIndex.value = null;
-  dragOverColumnIndex.value = null;
-};
-
-// 列标题拖拽离开
-const handleColumnDragLeave = () => {
-  // 不清除 dragOverColumnIndex，保持悬停效果
-};
-
-// 列标题拖拽结束
-const handleColumnDragEnd = () => {
-  draggedColumnIndex.value = null;
-  dragOverColumnIndex.value = null;
-};
 
 // 从Pinia store获取配置选项（确保响应式）
 const configOptions = computed(() => ({
@@ -667,6 +517,42 @@ const configOptions = computed(() => ({
   developGroups: configStore.config.developGroups || [],
   phases: configStore.config.phases || [],
 }));
+
+// 将 tagIcons 转换为 Map，方便快速查找
+const tagIconMap = computed(() => {
+  const map = new Map<string, string>();
+  if (configStore.config.tagIcons) {
+    configStore.config.tagIcons.forEach(item => {
+      if (item.tag && item.icon) {
+        map.set(item.tag, item.icon);
+      }
+    });
+  }
+  return map;
+});
+
+// 获取标签图标
+const getTagIcon = (tag: string | string[] | undefined): string | undefined => {
+  if (!tag) return undefined;
+  
+  // 处理多标签情况（数组或逗号分隔的字符串）
+  let tags: string[] = [];
+  if (Array.isArray(tag)) {
+    tags = tag;
+  } else if (typeof tag === 'string') {
+    tags = tag.split(',').map(t => t.trim()).filter(t => t);
+  }
+  
+  // 从 Map 中查找第一个匹配的标签图标
+  for (const t of tags) {
+    const icon = tagIconMap.value.get(t);
+    if (icon) {
+      return icon;
+    }
+  }
+  
+  return undefined;
+};
 
 const filters = ref({
   clientGroup: '',
@@ -700,23 +586,6 @@ const formData = ref<Partial<FunctionItem>>({
   personMonths: undefined,
   outsourceCost: 0,
 });
-
-// 格式化日期时间
-const formatDateTime = (dateStr: string | null | undefined): string => {
-  if (!dateStr) return '-';
-  try {
-    const date = new Date(dateStr);
-    return date.toLocaleString('zh-CN', {
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  } catch {
-    return '-';
-  }
-};
 
 // 格式化外包费用显示（元转万元，保留1位小数）
 const formatOutsourceCost = (cost: number | null | undefined): string => {
@@ -843,22 +712,6 @@ const tableData = computed(() => {
   return data.slice(start, end);
 });
 
-// 列排序处理
-const handleColumnSort = (prop: string, order: 'ascending' | 'descending' | null) => {
-  // 使用 tabStore 保存排序状态
-  // 当 order 为 null 时，只有当 prop 与当前排序的 prop 相同时，才清除排序状态
-  // 这样可以正确识别当前列的排序状态，实现循环切换：null -> ascending -> descending -> null
-  if (order === null && sortConfig.value.prop === prop) {
-    // 清除排序状态（同一列的第三次点击）
-    (tabStore as any).setFunctionListSort(null, null);
-  } else {
-    // 设置新的排序状态
-    (tabStore as any).setFunctionListSort(prop, order);
-  }
-
-  // 排序后重置到第一页
-  pagination.value.page = 1;
-};
 
 const clientGroupOptions = computed(() => {
   return [...new Set<string>(functionStore.activeFunctionList.map((item: FunctionItem) => item.clientGroup).filter((x): x is string => Boolean(x)))];
@@ -1120,13 +973,6 @@ const handleAdd = () => {
   drawerVisible.value = true;
 };
 
-const handleEdit = (row: FunctionItem) => {
-  // 使用抽屉模式
-  currentFunction.value = { ...row };
-  drawerEditMode.value = true;
-  drawerIsNew.value = false;
-  drawerVisible.value = true;
-};
 
 // 对话框表单提交（保留兼容性）
 const handleSubmit = async () => {
@@ -1195,32 +1041,13 @@ const handleSubmit = async () => {
   }
 };
 
-const handleSelectionChange = (selection: FunctionItem[]) => {
-  selectedIds.value = selection.map(item => item.id!).filter(Boolean);
-};
 
 onMounted(async () => {
-  // 配置已从HomeView的onMounted中加载到Pinia，这里重新初始化列配置以确保使用最新配置
-  initColumnConfigs();
-
   // 如果 store 中没有数据，从后端加载
   if (functionStore.functionList.length === 0) {
     await loadData();
   }
-
-  // 监听窗口大小变化
-  window.addEventListener('resize', handleResize);
 });
-
-onBeforeUnmount(() => {
-  // 移除窗口大小变化监听器
-  window.removeEventListener('resize', handleResize);
-});
-
-// 监听config变化，更新列配置
-watch(() => configStore.config?.functionListColumns, () => {
-  initColumnConfigs();
-}, { deep: true });
 </script>
 
 <style scoped>
@@ -1282,13 +1109,175 @@ watch(() => configStore.config?.functionListColumns, () => {
   overflow-x: hidden;
 }
 
+.function-cards-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
 .pagination-container {
   flex-shrink: 0;
-  padding: 20px 0;
+  padding: 12px 0;
   display: flex;
   justify-content: flex-end;
   background-color: #fff;
   width: 100%;
+}
+
+.cards-scroll-container {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 8px 0;
+  min-height: 0;
+}
+
+.function-card-item {
+  margin-bottom: 16px;
+}
+
+.function-card-item:last-child {
+  margin-bottom: 0;
+}
+
+.info-card {
+  width: 100%;
+  transition: all 0.3s;
+}
+
+.info-card:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  transform: translateY(-2px);
+}
+
+.card-header-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.card-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.card-id {
+  font-size: 12px;
+  color: #909399;
+  flex-shrink: 0;
+}
+
+.card-function-name {
+  font-size: 16px;
+  font-weight: 500;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.tag-icon {
+  font-size: 16px;
+  margin-left: 4px;
+}
+
+.card-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.card-body {
+  padding: 0;
+}
+
+.card-section {
+  margin-bottom: 16px;
+}
+
+.card-section:last-child {
+  margin-bottom: 0;
+}
+
+.section-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.section-hint {
+  font-size: 12px;
+  color: #909399;
+  font-weight: normal;
+}
+
+.section-content {
+  font-size: 13px;
+  color: #606266;
+  line-height: 1.6;
+}
+
+.remark-content {
+  max-height: 100px;
+  overflow-y: auto;
+  padding: 8px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+}
+
+.requirement-detail-content {
+  margin-top: 8px;
+}
+
+.requirement-detail-readonly :deep(.el-textarea__inner) {
+  background-color: #f5f7fa;
+  cursor: default;
+  resize: none;
+}
+
+.empty-content {
+  padding: 20px;
+  text-align: center;
+  color: #909399;
+  font-size: 13px;
+}
+
+.empty-cards {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 200px;
+}
+
+.info-row {
+  display: flex;
+  margin-bottom: 6px;
+  font-size: 13px;
+}
+
+.info-row:last-child {
+  margin-bottom: 0;
+}
+
+.info-label {
+  color: #909399;
+  min-width: 80px;
+  flex-shrink: 0;
+}
+
+.info-value {
+  color: #606266;
+  flex: 1;
 }
 
 .attributes-panel {
