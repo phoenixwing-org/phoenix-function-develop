@@ -70,6 +70,14 @@
               <el-icon><Calendar /></el-icon>
               <span>年度计划</span>
             </el-button>
+            <el-button 
+              :type="activeTab === 'pms' ? 'primary' : 'default'" 
+              @click="handleTabClick('pms')" 
+              class="tab-button"
+            >
+              <el-icon><Calendar /></el-icon>
+              <span>项目排期管理</span>
+            </el-button>
           </div>
           
           <el-divider />
@@ -155,6 +163,15 @@
             </template>
             <PlanSchedule ref="planRef" />
           </el-tab-pane>
+          <el-tab-pane name="pms">
+            <template #label>
+              <span class="tab-label">
+                <el-icon><Calendar /></el-icon>
+                <span>项目排期管理</span>
+              </span>
+            </template>
+            <PMSView ref="pmsRef" />
+          </el-tab-pane>
         </el-tabs>
       </el-main>
     </el-container>
@@ -179,6 +196,7 @@ import FunctionAnalysis from './FunctionAnalysis.vue';
 import ConfigManagement from './ConfigManagement.vue';
 import DataManagement from './DataManagement.vue';
 import PlanSchedule from './PlanSchedule.vue';
+import PMSView from './PMSView.vue';
 
 const functionStore = useFunctionStore();
 const configStore = useConfigStore();
@@ -219,6 +237,7 @@ const analysisRef = ref<InstanceType<typeof FunctionAnalysis>>();
 const configRef = ref<InstanceType<typeof ConfigManagement>>();
 const dataRef = ref<InstanceType<typeof DataManagement>>();
 const planRef = ref<InstanceType<typeof PlanSchedule>>();
+const pmsRef = ref<InstanceType<typeof PMSView>>();
 const sidebarCollapsed = ref(false); // 侧边栏是否收缩
 
 // 切换侧边栏
@@ -237,6 +256,7 @@ const handleTabClick = async (tabName: string) => {
   activeTab.value = tabName;
   handleTabChange(tabName);
 };
+
 
 // 监听 activeTab 变化，提示未保存的修改（不阻止切换，因为有前端缓存）
 watch(activeTab, async (newTab, oldTab) => {
