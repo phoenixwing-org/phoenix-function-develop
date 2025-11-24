@@ -557,6 +557,12 @@ const handleSync = async () => {
 
 // 保存配置（到数据库）
 const handleSave = async () => {
+  // 检查是否有未保存的更改
+  if (!hasChanges.value) {
+    message.info('没有需要保存的更改');
+    return;
+  }
+
   saving.value = true;
   try {
     // 确保包含最新的 functionListColumns（从 configStore 获取）
@@ -566,16 +572,30 @@ const handleSave = async () => {
       functionListColumns: configStore.config?.functionListColumns || localConfig.functionListColumns,
     };
 
-    const res = await dataApi.saveConfig(configToSave);
+    // 确保所有数组字段都存在（避免保存时丢失数据）
+    const finalConfig = {
+      company: configToSave.company || {},
+      panorama: configToSave.panorama || {},
+      clientGroups: configToSave.clientGroups || [],
+      competitors: configToSave.competitors || [],
+      tags: configToSave.tags || [],
+      developGroups: configToSave.developGroups || [],
+      phases: configToSave.phases || [],
+      tagIcons: configToSave.tagIcons || [],
+      yearColors: configToSave.yearColors || [],
+      functionListColumns: configToSave.functionListColumns,
+    };
+
+    const res = await dataApi.saveConfig(finalConfig);
     if (res.data.code === 200) {
       // 更新 localConfig（确保包含所有字段）
-      Object.assign(localConfig, configToSave);
+      Object.assign(localConfig, finalConfig);
       // 确保列配置存在
       ensureColumnConfig();
       // 更新 databaseConfig 为当前配置（深拷贝），重置修改状态
       databaseConfig.value = JSON.parse(JSON.stringify(localConfig));
-      // 同时更新 Pinia store
-      configStore.setConfig(configToSave as any);
+      // 同时更新 Pinia store（确保所有字段都更新）
+      configStore.setConfig(finalConfig as any);
       message.success('保存成功');
     } else {
       message.error(res.data.message || '保存失败');

@@ -63,71 +63,38 @@ export const useConfigStore = defineStore('config', {
   
   actions: {
     async loadConfig() {
-      // 如果已经加载过且有完整数据（包括 tagIcons、yearColors 和 phases），直接返回
-      if (this.loaded && 
-          this.config.clientGroups.length > 0 && 
-          this.config.phases && this.config.phases.length > 0 &&
-          this.config.tagIcons && this.config.tagIcons.length > 0 &&
-          this.config.yearColors && this.config.yearColors.length > 0) {
+      // 如果已经加载过，直接返回（不再检查数据完整性，避免误判）
+      if (this.loaded) {
         return;
       }
       
-      // 优先从 localStorage 的前端配置读取
-      try {
-        const frontendConfig = localStorage.getItem('config-management');
-        if (frontendConfig) {
-          const parsed = JSON.parse(frontendConfig) as ConfigData;
-          const newConfig: ConfigData = {
-            ...parsed,
-            phases: parsed.phases || [],
-            tagIcons: parsed.tagIcons || [],
-            yearColors: parsed.yearColors || [],
-            clientGroups: parsed.clientGroups || [],
-            competitors: parsed.competitors || [],
-            tags: parsed.tags || [],
-            developGroups: parsed.developGroups || [],
-            functionListColumns: parsed.functionListColumns,
-          };
-          this.config = newConfig;
-          this.loaded = true;
-          return;
-        }
-      } catch (e) {
-        console.warn('读取前端配置失败:', e);
-      }
-      
-      // 如果前端配置不存在，从后端加载
+      // 从后端加载配置（不再从 localStorage 读取，避免缓存问题）
       try {
         const res = await dataApi.getConfig();
-        // console.log('📥 [ConfigStore] 从后端获取配置响应:', res.data);
         if (res.data.code === 200 && res.data.data) {
           // 确保所有配置字段存在
           const data = res.data.data as ConfigData;
-          // console.log('📋 [ConfigStore] 后端配置原始数据:', JSON.stringify(data, null, 2));
           const newConfig: ConfigData = {
             ...data,
             phases: data.phases || [],
             tagIcons: data.tagIcons || [],
-            yearColors: data.yearColors || [], // 即使为空，getYearColor 会使用默认颜色
+            yearColors: data.yearColors || [],
             functionListColumns: data.functionListColumns,
             clientGroups: data.clientGroups || [],
             competitors: data.competitors || [],
             tags: data.tags || [],
             developGroups: data.developGroups || [],
+            company: data.company || undefined,
+            panorama: data.panorama || undefined,
           };
-          // console.log('✅ [ConfigStore] 处理后配置数据:', JSON.stringify(newConfig, null, 2));
-          // console.log('🎨 [ConfigStore] 年份颜色配置:', newConfig.yearColors);
-          // console.log('🏷️ [ConfigStore] 标签图标配置:', newConfig.tagIcons);
           this.config = newConfig;
           this.loaded = true;
         } else {
-          // console.warn('⚠️ [ConfigStore] 配置接口返回异常:', res.data);
           // 即使接口异常，也标记为已加载，避免重复请求
           this.loaded = true;
         }
       } catch (error) {
         // 静默处理配置加载失败，使用默认配置
-        // getYearColor 会使用默认颜色，所以即使配置为空也能正常工作
         if (import.meta.env.DEV) {
           console.warn('⚠️ [ConfigStore] 加载配置失败，使用默认配置', error);
         }
@@ -136,7 +103,19 @@ export const useConfigStore = defineStore('config', {
     },
     
     setConfig(config: ConfigData) {
-      this.config = config;
+      // 合并配置，而不是完全替换，避免丢失已有数据
+      this.config = {
+        company: config.company !== undefined ? config.company : this.config.company,
+        panorama: config.panorama !== undefined ? config.panorama : this.config.panorama,
+        clientGroups: config.clientGroups || this.config.clientGroups || [],
+        competitors: config.competitors || this.config.competitors || [],
+        tags: config.tags || this.config.tags || [],
+        developGroups: config.developGroups || this.config.developGroups || [],
+        phases: config.phases || this.config.phases || [],
+        tagIcons: config.tagIcons || this.config.tagIcons || [],
+        yearColors: config.yearColors || this.config.yearColors || [],
+        functionListColumns: config.functionListColumns !== undefined ? config.functionListColumns : this.config.functionListColumns,
+      };
       this.loaded = true;
     },
     
