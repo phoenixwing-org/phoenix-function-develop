@@ -239,15 +239,31 @@ const handleFileChange = async (e: Event) => {
   target.value = '';
 };
 
+// 格式化文件大小
+const formatFileSize = (bytes: number): string => {
+  if (bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return `${(bytes / Math.pow(k, i)).toFixed(2)} ${sizes[i]}`;
+};
+
 const handleSave = async () => {
-  addOutput('开始保存数据到后台 JSON 文件...', 'info');
+  const dataCount = functionStore.functionList.length;
+  // 计算JSON数据大小
+  const jsonString = JSON.stringify(functionStore.functionList);
+  const jsonSize = new Blob([jsonString]).size;
+  const fileSizeStr = formatFileSize(jsonSize);
+  
+  addOutput(`开始保存数据到后台 JSON 文件...（${dataCount} 条数据，${fileSizeStr}）`, 'info');
   try {
     const res = await dataApi.saveData(functionStore.functionList, 'json');
     if (res.data.code === 200) {
       updateLastUpdateTime();
       const result = res.data.data as any;
       const filePath = result.jsonPath || `backend/data/${result.jsonFile}` || '未知路径';
-      const dataCount = result.count || functionStore.functionList.length;
+      const resultCount = result.count || dataCount;
+      const resultFileSize = result.fileSize ? formatFileSize(result.fileSize) : fileSizeStr;
 
       // 检查是否有错误
       if (result.errors && result.errors.length > 0) {
@@ -255,9 +271,9 @@ const handleSave = async () => {
         result.errors.forEach((err: string) => {
           addOutput(`  - ${err}`, 'error');
         });
-        addOutput(`成功更新：${result.updated || 0} 条，文件路径：${filePath}，数据条数：${dataCount} 条`, 'info');
+        addOutput(`成功更新：${result.updated || 0} 条，文件路径：${filePath}，数据条数：${resultCount} 条，文件大小：${resultFileSize}`, 'info');
       } else {
-        addOutput(`保存成功！文件路径：${filePath}，数据条数：${dataCount} 条，更新：${result.updated || 0} 条`, 'success');
+        addOutput(`保存成功！文件路径：${filePath}，数据条数：${resultCount} 条，文件大小：${resultFileSize}，更新：${result.updated || 0} 条`, 'success');
       }
     } else {
       const errorMessage = res.data.message || '保存失败';
@@ -277,7 +293,8 @@ const handleExport = async () => {
     return;
   }
 
-  addOutput('开始导出 Excel 文件...', 'info');
+  const dataCount = functionStore.functionList.length;
+  addOutput(`开始导出 Excel 文件...（${dataCount} 条数据）`, 'info');
   try {
     // 获取列配置（从configStore）
     const columnConfigs = configStore.config?.functionListColumns;
@@ -287,6 +304,8 @@ const handleExport = async () => {
     const blob = new Blob([res.data], {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
     });
+    const fileSize = blob.size;
+    const fileSizeStr = formatFileSize(fileSize);
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
 
@@ -312,7 +331,7 @@ const handleExport = async () => {
     link.click();
 
     window.URL.revokeObjectURL(url);
-    addOutput(`导出成功: ${filename}`, 'success');
+    addOutput(`导出成功: ${filename}（${dataCount} 条数据，${fileSizeStr}）`, 'success');
   } catch (error: any) {
     const errorMessage = error.response?.data?.message || error.message || '导出失败';
     addOutput(`导出失败: ${errorMessage}`, 'error');
