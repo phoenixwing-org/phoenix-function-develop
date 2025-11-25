@@ -368,41 +368,26 @@ import { ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
 import { Plus, Refresh, ArrowDown, Upload, Sort, List, Grid, ArrowLeft, ArrowRight } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
+import { usePlanScheduleStore, type PlanItem } from '../stores/planScheduleStore';
 import type { FunctionItem } from '../api/data';
 import PhoenixPage from '../components/PhoenixPage.vue';
 
-// 计划数据模型
-interface PlanItem {
-  id: number;
-  name?: string;
-  startDate: string; // YYYY-MM-DD
-  endDate: string; // YYYY-MM-DD
-  functionId?: number;
-  functionName?: string;
-  status?: string;
-  progress?: number;
-  remark?: string;
-  color?: string;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-// 修改记录
-interface PlanModification {
-  planId: number;
-  originalPlan: PlanItem;
-  modifiedPlan: PlanItem;
-  changes: {
-    field: string;
-    oldValue: any;
-    newValue: any;
-  }[];
-}
+// 修改记录（预留功能，目前未使用）
+// interface PlanModification {
+//   planId: number;
+//   originalPlan: PlanItem;
+//   modifiedPlan: PlanItem;
+//   changes: {
+//     field: string;
+//     oldValue: any;
+//     newValue: any;
+//   }[];
+// }
 
 const attributesExpanded = ref(true);
 const functionStore = useFunctionStore();
+const planScheduleStore = usePlanScheduleStore();
 const loading = ref(false);
-const currentYear = ref(2026);
 const dialogVisible = ref(false);
 const dialogTitle = ref('添加计划');
 const editingPlanId = ref<number | null>(null);
@@ -414,30 +399,31 @@ const dragStartX = ref(0);
 const dragOffsetX = ref(0); // 鼠标在计划条上的相对位置偏移量
 const formRef = ref();
 
+// 从 store 获取状态
+const currentYear = computed({
+  get: () => planScheduleStore.currentYear,
+  set: (value) => planScheduleStore.setCurrentYear(value),
+});
+const leftColumnWidth = computed({
+  get: () => planScheduleStore.leftColumnWidth,
+  set: (value) => planScheduleStore.setLeftColumnWidth(value),
+});
+const viewMode = computed({
+  get: () => planScheduleStore.viewMode,
+  set: (value) => planScheduleStore.setViewMode(value),
+});
+const tableWidth = computed({
+  get: () => planScheduleStore.tableWidth,
+  set: (value) => planScheduleStore.setTableWidth(value),
+});
+const plans = computed(() => planScheduleStore.plans);
+
 // 响应式宽度管理
 const containerWidth = ref(0);
-const leftColumnWidth = ref(200); // 左侧列宽度（可调整）
 const MIN_LEFT_COLUMN_WIDTH = 150; // 左侧列最小宽度
 const MAX_LEFT_COLUMN_WIDTH = 500; // 左侧列最大宽度
 const MIN_TIMELINE_WIDTH = 600; // 时间轴列最小宽度
 const MIN_TABLE_WIDTH = computed(() => leftColumnWidth.value + MIN_TIMELINE_WIDTH); // 最小宽度：动态左侧列 + 800px (时间轴列)
-
-// 表格宽度控制（类似全景图）
-const getInitialTableWidth = (): number => {
-  try {
-    const data = localStorage.getItem('planSchedule');
-    if (data) {
-      const parsed = JSON.parse(data);
-      if (parsed.tableWidth && parsed.tableWidth >= MIN_TABLE_WIDTH.value) {
-        return parsed.tableWidth;
-      }
-    }
-  } catch (error) {
-    console.error('加载表格宽度失败:', error);
-  }
-  return MIN_TABLE_WIDTH.value;
-};
-const tableWidth = ref(getInitialTableWidth());
 const needsHorizontalScroll = computed(() => containerWidth.value > 0 && containerWidth.value < tableWidth.value);
 
 // 容器固定宽度样式
@@ -479,9 +465,9 @@ const timelineColumnStyle = computed(() => ({
   maxWidth: `${timelineColumnWidth.value}px`,
 }));
 
-// 修改记录
-const modifications = ref<PlanModification[]>([]);
-const originalPlans = ref<Map<number, PlanItem>>(new Map());
+// 修改记录（预留功能，目前未使用）
+// const modifications = ref<PlanModification[]>([]);
+// const originalPlans = ref<Map<number, PlanItem>>(new Map());
 
 // 导入相关
 const importDialogVisible = ref(false);
@@ -490,13 +476,6 @@ const importFilters = ref({
   keyword: '',
 });
 const selectedImportFunctions = ref<FunctionItem[]>([]);
-
-// 视图模式
-const viewMode = ref<'timeline' | 'list'>('timeline');
-
-// 计划列表
-const plans = ref<PlanItem[]>([]);
-const lastPlanId = ref(0);
 
 // 筛选条件
 const filters = ref({
@@ -676,52 +655,14 @@ const formatDate = (dateStr: string) => {
   return `${date.getMonth() + 1}/${date.getDate()}`;
 };
 
-// 从LocalStorage加载数据
-const loadPlansFromStorage = () => {
-  try {
-    const data = localStorage.getItem('planSchedule');
-    if (data) {
-      const parsed = JSON.parse(data);
-      plans.value = parsed.plans || [];
-      lastPlanId.value = parsed.lastPlanId || 0;
-      currentYear.value = parsed.currentYear || 2026;
-      if (parsed.leftColumnWidth && parsed.leftColumnWidth >= MIN_LEFT_COLUMN_WIDTH && parsed.leftColumnWidth <= MAX_LEFT_COLUMN_WIDTH) {
-        leftColumnWidth.value = parsed.leftColumnWidth;
-      }
-      if (parsed.viewMode && (parsed.viewMode === 'timeline' || parsed.viewMode === 'list')) {
-        viewMode.value = parsed.viewMode;
-      }
-    }
-  } catch (error) {
-    console.error('加载计划数据失败:', error);
-  }
-};
-
-// 保存到LocalStorage
-const savePlansToStorage = () => {
-  try {
-    const data = {
-      plans: plans.value,
-      lastPlanId: lastPlanId.value,
-      currentYear: currentYear.value,
-      leftColumnWidth: leftColumnWidth.value,
-      viewMode: viewMode.value,
-      tableWidth: tableWidth.value,
-    };
-    localStorage.setItem('planSchedule', JSON.stringify(data));
-  } catch (error) {
-    console.error('保存计划数据失败:', error);
-  }
-};
-
 // 表格宽度变化
 const handleTableWidthChange = () => {
-  savePlansToStorage();
+  // Pinia 会自动持久化，无需手动保存
 };
 
 // 年份变化
 const handleYearChange = () => {
-  savePlansToStorage();
+  // Pinia 会自动持久化，无需手动保存
 };
 
 // 年份减少（上一年）
@@ -753,7 +694,8 @@ const handleFilterChange = () => {
 
 // 刷新
 const handleRefresh = () => {
-  loadPlansFromStorage();
+  // 尝试从旧版 localStorage 迁移数据（如果存在）
+  planScheduleStore.initializeFromLegacyStorage();
   message.success('已刷新');
 };
 
@@ -800,10 +742,8 @@ const handleDeletePlan = async (plan: PlanItem) => {
       }
     );
 
-    const index = plans.value.findIndex(p => p.id === plan.id);
-    if (index !== -1) {
-      plans.value.splice(index, 1);
-      savePlansToStorage();
+    const success = planScheduleStore.deletePlan(plan.id);
+    if (success) {
       message.success('计划删除成功');
     }
   } catch (error: any) {
@@ -839,40 +779,28 @@ const handleSubmit = async () => {
       return;
     }
 
+    const func = functionOptions.value.find(f => f.id === formData.value.functionId);
+    // 如果有关联功能，使用功能名称；否则使用输入的名称
+    const planName = func?.function || formData.value.name!;
+
     if (editingPlanId.value) {
       // 编辑
-      const index = plans.value.findIndex(p => p.id === editingPlanId.value);
-      if (index !== -1) {
-        const existingPlan = plans.value[index];
-        if (!existingPlan) return;
-        
-        const func = functionOptions.value.find(f => f.id === formData.value.functionId);
-        // 如果有关联功能，使用功能名称；否则使用输入的名称
-        const planName = func?.function || formData.value.name!;
-        const updatedPlan: PlanItem = {
-          id: existingPlan.id,
-          name: planName,
-          startDate: formData.value.startDate || existingPlan.startDate,
-          endDate: formData.value.endDate || existingPlan.endDate,
-          functionId: formData.value.functionId,
-          functionName: func?.function,
-          status: formData.value.status || existingPlan.status || '未开始',
-          remark: formData.value.remark,
-          createdAt: existingPlan.createdAt,
-          updatedAt: new Date().toISOString(),
-        };
-        plans.value[index] = updatedPlan;
+      const updatedPlan = planScheduleStore.updatePlan(editingPlanId.value, {
+        name: planName,
+        startDate: formData.value.startDate!,
+        endDate: formData.value.endDate!,
+        functionId: formData.value.functionId,
+        functionName: func?.function,
+        status: formData.value.status || '未开始',
+        remark: formData.value.remark,
+      });
+      if (updatedPlan) {
         message.success('计划更新成功');
       }
     } else {
       // 添加
-      lastPlanId.value++;
-      const func = functionOptions.value.find(f => f.id === formData.value.functionId);
-      // 如果有关联功能，使用功能名称；否则使用输入的名称
-      const planName = func?.function || formData.value.name!;
-      const newPlan: PlanItem = {
-        id: lastPlanId.value,
-        name: planName, // 确保名称和功能名称一致
+      planScheduleStore.addPlan({
+        name: planName,
         startDate: formData.value.startDate!,
         endDate: formData.value.endDate!,
         functionId: formData.value.functionId,
@@ -881,12 +809,10 @@ const handleSubmit = async () => {
         remark: formData.value.remark,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
-      };
-      plans.value.push(newPlan);
+      });
       message.success('计划添加成功');
     }
 
-    savePlansToStorage();
     dialogVisible.value = false;
   });
 };
@@ -922,9 +848,9 @@ const handleDragStart = (plan: PlanItem, event: DragEvent) => {
   dragOffsetX.value = event.clientX - planBarRect.left;
   
   // 保存原始值（如果还没有保存）
-  if (!originalPlans.value.has(plan.id)) {
-    originalPlans.value.set(plan.id, { ...plan });
-  }
+  // if (!originalPlans.value.has(plan.id)) {
+  //   originalPlans.value.set(plan.id, { ...plan });
+  // }
   
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = 'move';
@@ -997,151 +923,34 @@ const handleDragOver = (event: DragEvent) => {
   };
 
   // 实时更新计划（不保存，只在拖动结束时保存）
-  const index = plans.value.findIndex(p => p.id === draggedPlan.value!.id);
-  if (index !== -1) {
-    const existingPlan = plans.value[index];
-    if (!existingPlan) return;
-    
-    plans.value[index] = {
-      ...existingPlan,
-      startDate: formatDateStr(newStartDate),
-      endDate: formatDateStr(newEndDate),
-    };
-  }
+  planScheduleStore.updatePlan(draggedPlan.value!.id, {
+    startDate: formatDateStr(newStartDate),
+    endDate: formatDateStr(newEndDate),
+  });
 };
 
 // 拖动结束
-const handleDragEnd = (event: DragEvent) => {
+const handleDragEnd = () => {
   if (!draggedPlan.value) return;
   
-  // 保存到存储
-  savePlansToStorage();
-  
+  // Pinia 会自动持久化，无需手动保存
   draggedPlan.value = null;
 };
 
+// 注意：以下函数为预留功能，目前未使用
 // 更新修改记录
-const updateModification = (plan: PlanItem) => {
-  const original = originalPlans.value.get(plan.id);
-  if (!original) return;
-  
-  const changes: { field: string; oldValue: any; newValue: any }[] = [];
-  
-  // 检查所有字段的变化
-  if (original.name !== plan.name) {
-    changes.push({
-      field: 'name',
-      oldValue: original.name || '-',
-      newValue: plan.name || '-',
-    });
-  }
-  
-  if (original.startDate !== plan.startDate) {
-    changes.push({
-      field: 'startDate',
-      oldValue: original.startDate || '-',
-      newValue: plan.startDate || '-',
-    });
-  }
-  
-  if (original.endDate !== plan.endDate) {
-    changes.push({
-      field: 'endDate',
-      oldValue: original.endDate || '-',
-      newValue: plan.endDate || '-',
-    });
-  }
-  
-  if (original.functionId !== plan.functionId) {
-    const oldFunc = original.functionId ? functionOptions.value.find(f => f.id === original.functionId) : null;
-    const newFunc = plan.functionId ? functionOptions.value.find(f => f.id === plan.functionId) : null;
-    changes.push({
-      field: 'functionId',
-      oldValue: oldFunc?.function || '-',
-      newValue: newFunc?.function || '-',
-    });
-  }
-  
-  if (original.status !== plan.status) {
-    changes.push({
-      field: 'status',
-      oldValue: original.status || '-',
-      newValue: plan.status || '-',
-    });
-  }
-  
-  if (original.remark !== plan.remark) {
-    changes.push({
-      field: 'remark',
-      oldValue: original.remark || '-',
-      newValue: plan.remark || '-',
-    });
-  }
-  
-  if (changes.length > 0) {
-    const existingIndex = modifications.value.findIndex(m => m.planId === plan.id);
-    const modification: PlanModification = {
-      planId: plan.id,
-      originalPlan: original,
-      modifiedPlan: { ...plan },
-      changes,
-    };
-    
-    if (existingIndex >= 0) {
-      modifications.value[existingIndex] = modification;
-    } else {
-      modifications.value.push(modification);
-    }
-  } else {
-    // 如果没有变化，移除修改记录
-    const index = modifications.value.findIndex(m => m.planId === plan.id);
-    if (index >= 0) {
-      modifications.value.splice(index, 1);
-      originalPlans.value.delete(plan.id);
-    }
-  }
-};
+// const updateModification = (plan: PlanItem) => { ... }
 
 // 接受修改
-const acceptModification = (modification: PlanModification) => {
-  // 清除修改记录
-  const index = modifications.value.findIndex(m => m.planId === modification.planId);
-  if (index >= 0) {
-    modifications.value.splice(index, 1);
-  }
-  originalPlans.value.delete(modification.planId);
-  
-  // 保存到存储
-  savePlansToStorage();
-};
+// const acceptModification = (modification: PlanModification) => { ... }
 
 // 撤销修改
-const rejectModification = (modification: PlanModification) => {
-  // 恢复原始值
-  const index = plans.value.findIndex(p => p.id === modification.planId);
-  if (index >= 0) {
-    plans.value[index] = { ...modification.originalPlan };
-  }
-  
-  // 清除修改记录
-  const modIndex = modifications.value.findIndex(m => m.planId === modification.planId);
-  if (modIndex >= 0) {
-    modifications.value.splice(modIndex, 1);
-  }
-  originalPlans.value.delete(modification.planId);
-  
-  // 保存到存储
-  savePlansToStorage();
-};
+// const rejectModification = (modification: PlanModification) => { ... }
 
 // 检查功能是否已有计划
 const hasPlanForFunction = (functionId: number | undefined): boolean => {
   if (!functionId) return false;
-  // 检查当前年份是否有该功能的计划
-  return plans.value.some(plan => {
-    const planYear = new Date(plan.startDate).getFullYear();
-    return plan.functionId === functionId && planYear === currentYear.value;
-  });
+  return planScheduleStore.hasPlanForFunction(functionId, currentYear.value);
 };
 
 // 检查计划年份和功能年份是否一致
@@ -1294,9 +1103,7 @@ const handleImportSubmit = async () => {
     const { startDate, endDate } = calculatePlanDates(func.personMonths, currentYear.value);
     
     // 创建计划（使用功能名称作为计划名称）
-    lastPlanId.value++;
-    const newPlan: PlanItem = {
-      id: lastPlanId.value,
+    planScheduleStore.addPlan({
       name: func.function || `功能 ${func.id}`, // 使用功能名称
       startDate,
       endDate,
@@ -1306,13 +1113,12 @@ const handleImportSubmit = async () => {
       remark: `从功能导入，人月数：${func.personMonths ?? '-'}`,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-    };
+    });
     
-    plans.value.push(newPlan);
     importedCount++;
   }
   
-  savePlansToStorage();
+  // Pinia 会自动持久化，无需手动保存
   importDialogVisible.value = false;
   
   let successMessage = '';
@@ -1447,17 +1253,11 @@ const handleAutoArrange = async () => {
           }
         }
 
-        const existingPlan = plans.value[index];
-        if (!existingPlan) return;
-        
-        const updatedPlan: PlanItem = {
-          ...existingPlan,
+        planScheduleStore.updatePlan(plan.id, {
           name: planName,
           startDate: formatDateStr(arrangeStartDate),
           endDate: formatDateStr(endDate),
-          updatedAt: new Date().toISOString(),
-        };
-        plans.value[index] = updatedPlan;
+        });
       }
 
       // 下一个计划的开始日期 = 当前计划的结束日期 + 1天
@@ -1470,7 +1270,7 @@ const handleAutoArrange = async () => {
       }
     });
 
-    savePlansToStorage();
+    // Pinia 会自动持久化，无需手动保存
     message.success(`已自动排列 ${plansWithPersonMonths.length} 个计划`);
   } catch (error: any) {
     if (error !== 'cancel') {
@@ -1563,8 +1363,7 @@ const handleResizeEnd = () => {
   document.removeEventListener('mousemove', handleResizeMove);
   document.removeEventListener('mouseup', handleResizeEnd);
   
-  // 保存到 localStorage
-  savePlansToStorage();
+  // Pinia 会自动持久化，无需手动保存
 };
 
 // 监听 filteredPlans 变化，同步列宽
@@ -1574,14 +1373,15 @@ watch(filteredPlans, () => {
   });
 }, { deep: true });
 
-// 监听视图模式变化，保存到 localStorage
+// 监听视图模式变化（Pinia 会自动持久化）
 watch(viewMode, () => {
-  savePlansToStorage();
+  // Pinia 会自动持久化，无需手动保存
 });
 
 // 初始化
 onMounted(() => {
-  loadPlansFromStorage();
+  // 尝试从旧版 localStorage 迁移数据（如果存在）
+  planScheduleStore.initializeFromLegacyStorage();
   
   // 初始化容器宽度
   updateContainerWidth();

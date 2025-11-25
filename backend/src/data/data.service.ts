@@ -156,6 +156,8 @@ export class DataService {
       remark: this.cleanString(item.remark) || '',
       requirementDetail: this.cleanString(item.requirementDetail) || '',
       adoptedEvaluationId: this.cleanInteger(item.adoptedEvaluationId, 0) ?? 0, // 0 表示未采纳，确保非 null
+      scheduleStartDate: item.scheduleStartDate && item.scheduleStartDate !== '' ? new Date(item.scheduleStartDate) : null,
+      scheduleEndDate: item.scheduleEndDate && item.scheduleEndDate !== '' ? new Date(item.scheduleEndDate) : null,
     };
     
     // 只有在 id 存在时才添加到 entity
@@ -189,7 +191,42 @@ export class DataService {
       requirementDetail: entity.requirementDetail || '',
       adoptedEvaluationId: entity.adoptedEvaluationId ?? 0, // 0 表示未采纳
       deletedAt: entity.deletedAt ? entity.deletedAt.toISOString() : null, // 添加 deletedAt 字段
+      scheduleStartDate: this.formatDateField(entity.scheduleStartDate), // 排期开始日期 YYYY-MM-DD
+      scheduleEndDate: this.formatDateField(entity.scheduleEndDate), // 排期结束日期 YYYY-MM-DD
     };
+  }
+
+  /**
+   * 格式化日期字段为 YYYY-MM-DD 格式
+   */
+  private formatDateField(dateValue: any): string | null {
+    if (!dateValue) {
+      return null;
+    }
+    
+    // 如果是Date对象
+    if (dateValue instanceof Date) {
+      return dateValue.toISOString().split('T')[0];
+    }
+    
+    // 如果是字符串，尝试解析
+    if (typeof dateValue === 'string') {
+      // 如果已经是YYYY-MM-DD格式，直接返回
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
+        return dateValue;
+      }
+      // 尝试解析为Date对象
+      try {
+        const date = new Date(dateValue);
+        if (!isNaN(date.getTime())) {
+          return date.toISOString().split('T')[0];
+        }
+      } catch {
+        // 解析失败，返回null
+      }
+    }
+    
+    return null;
   }
 
   private getDataDir(): string {
@@ -222,16 +259,36 @@ export class DataService {
 
     try {
       // 返回所有数据，包括已删除的
+      // 使用select明确指定要查询的字段，避免查询不存在的列导致错误
       const entities = await this.functionRepository.find({
         order: { id: 'ASC' },
+        // 不指定select，让TypeORM自动处理，如果列不存在会返回undefined
       });
       this.log(`[getJsonData] 从数据库查询到 ${entities.length} 条记录`);
-      return entities.map(e => ({
-        ...this.convertToFrontendFormat(e),
-        deletedAt: e.deletedAt ? e.deletedAt.toISOString() : null, // 添加 deletedAt 字段
-      }));
+      return entities.map(e => {
+        try {
+          return {
+            ...this.convertToFrontendFormat(e),
+            deletedAt: e.deletedAt ? e.deletedAt.toISOString() : null, // 添加 deletedAt 字段
+          };
+        } catch (convertError) {
+          this.logError(`转换数据失败 (ID: ${e.id}):`, convertError);
+          // 如果转换失败，返回基本数据，排期字段设为null
+          const basicData = this.convertToFrontendFormat(e);
+          return {
+            ...basicData,
+            scheduleStartDate: null,
+            scheduleEndDate: null,
+            deletedAt: e.deletedAt ? e.deletedAt.toISOString() : null,
+          };
+        }
+      });
     } catch (error) {
       this.logError('从数据库读取失败:', error);
+      // 输出详细错误信息以便调试
+      if (error instanceof Error) {
+        this.logError('错误详情:', error.stack);
+      }
       throw new Error(`数据库读取失败: ${error instanceof Error ? error.message : '未知错误'}`);
     }
   }
@@ -1001,6 +1058,14 @@ export class DataService {
     if (data.adoptedEvaluationId !== undefined) {
       updateData.adoptedEvaluationId = this.cleanInteger(data.adoptedEvaluationId, 0); // 0 表示未采纳
     }
+    if (data.scheduleStartDate !== undefined) {
+      // 排期开始日期：空字符串或null转换为null，否则转换为Date对象
+      updateData.scheduleStartDate = data.scheduleStartDate && data.scheduleStartDate !== '' ? new Date(data.scheduleStartDate) : null;
+    }
+    if (data.scheduleEndDate !== undefined) {
+      // 排期结束日期：空字符串或null转换为null，否则转换为Date对象
+      updateData.scheduleEndDate = data.scheduleEndDate && data.scheduleEndDate !== '' ? new Date(data.scheduleEndDate) : null;
+    }
     
     return updateData;
   }
@@ -1058,6 +1123,12 @@ export class DataService {
     }
     if (entityData.adoptedEvaluationId !== undefined) {
       frontendData.adoptedEvaluationId = entityData.adoptedEvaluationId ?? 0; // 0 表示未采纳
+    }
+    if (entityData.scheduleStartDate !== undefined) {
+      frontendData.scheduleStartDate = this.formatDateField(entityData.scheduleStartDate);
+    }
+    if (entityData.scheduleEndDate !== undefined) {
+      frontendData.scheduleEndDate = this.formatDateField(entityData.scheduleEndDate);
     }
     
     return frontendData;

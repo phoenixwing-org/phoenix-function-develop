@@ -64,6 +64,12 @@
                 <template #default="{ row }" v-else-if="col && col.prop === 'outsourceCost'">
                   <span style="text-align: right; display: block;">{{ formatOutsourceCost(row.outsourceCost) }}</span>
                 </template>
+                <template #default="{ row }" v-else-if="col && col.prop === 'scheduleStartDate'">
+                  {{ row.scheduleStartDate ? formatDate(row.scheduleStartDate) : '-' }}
+                </template>
+                <template #default="{ row }" v-else-if="col && col.prop === 'scheduleEndDate'">
+                  {{ row.scheduleEndDate ? formatDate(row.scheduleEndDate) : '-' }}
+                </template>
                 <template #default="{ row }" v-else-if="col && col.prop === 'updatedAt'">
                   {{ formatDateTime(row.updatedAt) }}
                 </template>
@@ -310,7 +316,7 @@
   </el-drawer>
 
   <!-- 添加/编辑对话框（保留兼容性） -->
-  <el-dialog v-model="dialogVisible" :title="dialogTitle" width="600px">
+  <el-dialog v-model="dialogVisible" :title="dialogTitle" width="600px" @opened="handleDialogOpened">
     <el-form :model="formData" label-width="100px">
       <el-form-item label="功能名称">
         <el-input v-model="formData.function" />
@@ -359,6 +365,26 @@
       </el-form-item>
       <el-form-item label="父功能名称">
         <el-input v-model="formData.fatherFunction" placeholder="父功能名称" />
+      </el-form-item>
+      <el-form-item label="排期开始">
+        <el-date-picker
+          v-model="formData.scheduleStartDate"
+          type="date"
+          placeholder="选择排期开始日期"
+          format="YYYY-MM-DD"
+          value-format="YYYY-MM-DD"
+          style="width: 100%;"
+        />
+      </el-form-item>
+      <el-form-item label="排期结束">
+        <el-date-picker
+          v-model="formData.scheduleEndDate"
+          type="date"
+          placeholder="选择排期结束日期"
+          format="YYYY-MM-DD"
+          value-format="YYYY-MM-DD"
+          style="width: 100%;"
+        />
       </el-form-item>
     </el-form>
     <template #footer>
@@ -447,7 +473,8 @@ const initColumnConfigs = () => {
     'function', 'id', 'competitor', 'competitorMore', 'targetYear',
     'personMonths', 'outsourceCost', 'clientGroup', 'tag',
     'developGroup', 'phase', 'fatherFunction', 'fatherFunctionId',
-    'updatedAt', 'adoptedEvaluationId', 'attributes'
+    'updatedAt', 'adoptedEvaluationId', 'attributes',
+    'scheduleStartDate', 'scheduleEndDate', // 新增排期字段
   ];
 
   // 添加缺失的字段（使用默认配置）
@@ -673,6 +700,9 @@ const formData = ref<Partial<FunctionItem>>({
   fatherFunction: '',
   personMonths: undefined,
   outsourceCost: 0,
+  // 添加排期字段
+  scheduleStartDate: undefined,
+  scheduleEndDate: undefined,
 });
 
 // 格式化日期时间
@@ -687,6 +717,18 @@ const formatDateTime = (dateStr: string | null | undefined): string => {
       hour: '2-digit',
       minute: '2-digit',
     });
+  } catch {
+    return '-';
+  }
+};
+
+// 格式化日期显示（YYYY-MM-DD）
+const formatDate = (dateStr: string | null | undefined): string => {
+  if (!dateStr) return '-';
+  try {
+    const date = new Date(dateStr as string);
+    const isoString = date.toISOString() as string;
+    return (isoString.split('T')[0] as string);
   } catch {
     return '-';
   }
@@ -1100,6 +1142,23 @@ const handleEdit = (row: FunctionItem) => {
   drawerEditMode.value = true;
   drawerIsNew.value = false;
   drawerVisible.value = true;
+  
+  // 兼容旧对话框模式：如果对话框还在使用，也设置formData
+  // 注意：这里保留兼容性，但推荐使用抽屉模式
+  formData.value = {
+    ...row,
+    scheduleStartDate: row.scheduleStartDate || undefined,
+    scheduleEndDate: row.scheduleEndDate || undefined,
+  };
+  dialogTitle.value = '编辑功能';
+  dialogVisible.value = false; // 默认使用抽屉，不打开对话框
+};
+
+// 对话框打开时的处理（兼容性）
+const handleDialogOpened = () => {
+  // 如果对话框打开时formData没有id，说明是新建模式
+  // 如果formData有id，说明是编辑模式，数据应该已经在handleEdit中设置了
+  console.log('对话框打开，formData:', formData.value);
 };
 
 // 对话框表单提交（保留兼容性）
@@ -1111,12 +1170,37 @@ const handleSubmit = async () => {
       return;
     }
 
+    // 准备提交数据，处理null值
+    const submitData: Partial<FunctionItem> = { ...formData.value };
+    
+    // 调试输出：提交前的数据
+    console.log('提交前的formData:', JSON.parse(JSON.stringify(formData.value)));
+    console.log('scheduleStartDate原始值:', formData.value.scheduleStartDate, '类型:', typeof formData.value.scheduleStartDate);
+    console.log('scheduleEndDate原始值:', formData.value.scheduleEndDate, '类型:', typeof formData.value.scheduleEndDate);
+    
+    // 将排期字段的null或undefined转换为空字符串（与FunctionDetailView保持一致，用于清空数据库中的值）
+    // 注意：如果值存在且不为空，保持不变；如果值为null或undefined，转换为空字符串
+    if (submitData.scheduleStartDate === null || submitData.scheduleStartDate === undefined) {
+      submitData.scheduleStartDate = '';
+      console.log('scheduleStartDate从null/undefined转换为空字符串');
+    }
+    
+    if (submitData.scheduleEndDate === null || submitData.scheduleEndDate === undefined) {
+      submitData.scheduleEndDate = '';
+      console.log('scheduleEndDate从null/undefined转换为空字符串');
+    }
+    
+    // 调试输出：提交前的数据
+    console.log('提交前的submitData:', JSON.parse(JSON.stringify(submitData)));
+    console.log('scheduleStartDate最终值:', submitData.scheduleStartDate, '类型:', typeof submitData.scheduleStartDate);
+    console.log('scheduleEndDate最终值:', submitData.scheduleEndDate, '类型:', typeof submitData.scheduleEndDate);
+
     let res;
     const isNew = !formData.value.id;
 
     if (isNew) {
       // 新建功能
-      res = await dataApi.createFunction(formData.value, authStore.username || undefined);
+      res = await dataApi.createFunction(submitData, authStore.username || undefined);
       if (res.data.code === 200 && res.data.data) {
         const newItem = res.data.data;
         // 添加到前端缓存
@@ -1137,6 +1221,8 @@ const handleSubmit = async () => {
           fatherFunction: '',
           personMonths: undefined,
           outsourceCost: 0,
+          scheduleStartDate: undefined,
+          scheduleEndDate: undefined,
         };
         // 触发视图刷新
         refresh();
@@ -1149,7 +1235,7 @@ const handleSubmit = async () => {
         message.error('无法获取功能ID');
         return;
       }
-      res = await dataApi.updateFunction(formData.value.id, formData.value, authStore.username || undefined);
+      res = await dataApi.updateFunction(formData.value.id, submitData, authStore.username || undefined);
       if (res.data.code === 200 && res.data.data) {
         const updatedItem = res.data.data;
         // 更新前端缓存

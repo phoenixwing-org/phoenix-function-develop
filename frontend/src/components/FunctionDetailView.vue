@@ -213,6 +213,20 @@
 
         <el-divider />
 
+        <!-- 排期信息 -->
+        <div class="attributes-section">
+          <div class="info-item-row">
+            <span class="info-label">排期开始：</span>
+            <span class="info-value">{{ functionData?.scheduleStartDate ? formatDate(functionData.scheduleStartDate) : '-' }}</span>
+          </div>
+          <div class="info-item-row">
+            <span class="info-label">排期结束：</span>
+            <span class="info-value">{{ functionData?.scheduleEndDate ? formatDate(functionData.scheduleEndDate) : '-' }}</span>
+          </div>
+        </div>
+
+        <el-divider />
+
         <!-- 关联信息 -->
         <div class="attributes-section" v-if="functionData?.fatherFunctionId || functionData?.fatherFunction">
           <div class="info-item-row" v-if="functionData?.fatherFunctionId">
@@ -384,6 +398,36 @@
             <el-form-item label="外包费用（万元）：" class="edit-form-item-row">
               <el-input-number v-model="formDataOutsourceCostWan" :min="0" :precision="1" placeholder="外包费用（万元）（请通过评估功能设置）" style="width: 100%;" size="small" disabled />
               <div class="field-hint">提示：外包费用需要通过评估功能设置，不能直接编辑</div>
+            </el-form-item>
+          </div>
+
+          <el-divider />
+
+          <div class="attributes-section">
+            <el-form-item label="排期开始：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('scheduleStartDate') }">
+              <el-date-picker
+                v-model="formData.scheduleStartDate"
+                type="date"
+                placeholder="选择排期开始日期"
+                format="YYYY-MM-DD"
+                value-format="YYYY-MM-DD"
+                style="width: 100%;"
+                size="small"
+                :class="{ 'input-changed': isFieldChanged('scheduleStartDate') }"
+              />
+            </el-form-item>
+
+            <el-form-item label="排期结束：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('scheduleEndDate') }">
+              <el-date-picker
+                v-model="formData.scheduleEndDate"
+                type="date"
+                placeholder="选择排期结束日期"
+                format="YYYY-MM-DD"
+                value-format="YYYY-MM-DD"
+                style="width: 100%;"
+                size="small"
+                :class="{ 'input-changed': isFieldChanged('scheduleEndDate') }"
+              />
             </el-form-item>
           </div>
 
@@ -643,6 +687,8 @@ const formData = ref<Partial<FunctionItem>>({
   outsourceCost: 0,
   remark: '',
   requirementDetail: '',
+  scheduleStartDate: undefined,
+  scheduleEndDate: undefined,
 });
 
 // 保存进入编辑模式时的原始数据副本（用于比较是否有修改）
@@ -1280,6 +1326,18 @@ const handleCreateAverageEvaluation = async () => {
 };
 
 
+// 格式化日期（YYYY-MM-DD）
+const formatDate = (dateStr: string | null | undefined): string => {
+  if (!dateStr) return '-';
+  try {
+    const date = new Date(dateStr as string);
+    const isoString = date.toISOString() as string;
+    return (isoString.split('T')[0] as string);
+  } catch {
+    return '-';
+  }
+};
+
 // 格式化日期时间
 const formatDateTime = (dateStr: string): string => {
   if (!dateStr) return '-';
@@ -1562,10 +1620,10 @@ const handleSave = async () => {
       }
     } else if (originalFormData.value) {
       // 编辑模式：使用工具函数计算实际修改的字段
-      // 注意：FunctionDetailView 需要检查所有字段（包括 remark 和 requirementDetail），所以 onlyEditableFields 设为 false
+      // 注意：FunctionDetailView 需要检查所有字段（包括 remark、requirementDetail 和排期字段），所以 onlyEditableFields 设为 false
       updateData = calculateModifiedFields(originalFormData.value as FunctionItem, formData.value, {
         excludeFields,
-        clearableStringFields,
+        clearableStringFields: [...clearableStringFields, 'scheduleStartDate', 'scheduleEndDate'], // 排期字段也可以清空
         onlyEditableFields: false, // 检查所有字段，不限于 EDITABLE_FIELDS
       });
       

@@ -20,6 +20,9 @@ export interface FunctionItem {
   deletedAt?: string | null; // 删除时间（软删除标记）
   adoptedEvaluationId?: number; // 采纳的评估记录ID（0表示未采纳）
   adoptedEvaluator?: string; // 采纳评估的评估人（前端缓存字段，不保存到后端）
+  // 添加排期字段
+  scheduleStartDate?: string; // 排期开始日期 YYYY-MM-DD
+  scheduleEndDate?: string;   // 排期结束日期 YYYY-MM-DD
 }
 
 export interface ListParams {

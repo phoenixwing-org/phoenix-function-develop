@@ -14,6 +14,9 @@ export const DEFAULT_FUNCTION_LIST_COLUMNS: ColumnConfig[] = [
   { prop: 'targetYear', label: '目标年份', width: 100, visible: true, sortable: true },
   { prop: 'personMonths', label: '人月', width: 100, visible: true, sortable: true },
   { prop: 'outsourceCost', label: '外包费用', width: 120, visible: true, sortable: true },
+  // 添加排期字段
+  { prop: 'scheduleStartDate', label: '排期开始', width: 120, sortable: true },
+  { prop: 'scheduleEndDate', label: '排期结束', width: 120, sortable: true },
   { prop: 'clientGroup', label: '自定义分组', width: 120, visible: true, sortable: true },
   { prop: 'tag', label: '标签', width: 100, visible: true, sortable: true },
   { prop: 'developGroup', label: '开发分组', width: 120, visible: true, sortable: true },
