@@ -32,23 +32,41 @@ const router = createRouter({
 
 // 路由守卫
 router.beforeEach((to, _from, next) => {
-  const authStore = useAuthStore();
-  const isAuthenticated = !!authStore.token;
-  
-  if (to.meta.requiresAuth) {
-    // 需要登录的页面
-    if (isAuthenticated) {
+  try {
+    console.log(`[路由守卫] 导航到: ${to.path}`, { from: _from.path, requiresAuth: to.meta.requiresAuth })
+    
+    const authStore = useAuthStore();
+    const isAuthenticated = !!authStore.token;
+    
+    console.log(`[路由守卫] 认证状态: ${isAuthenticated ? '已登录' : '未登录'}`)
+    
+    if (to.meta.requiresAuth) {
+      // 需要登录的页面
+      if (isAuthenticated) {
+        console.log(`[路由守卫] 允许访问: ${to.path}`)
+        next();
+      } else {
+        console.log(`[路由守卫] 未登录，重定向到登录页`)
+        next('/login');
+      }
+    } else {
+      // 登录页面
+      if (to.path === '/login' && isAuthenticated) {
+        // 如果已登录，跳转到首页
+        console.log(`[路由守卫] 已登录，重定向到首页`)
+        next('/');
+      } else {
+        console.log(`[路由守卫] 允许访问: ${to.path}`)
+        next();
+      }
+    }
+  } catch (error) {
+    console.error('[路由守卫] 错误:', error)
+    // 如果路由守卫出错，至少允许访问登录页
+    if (to.path === '/login') {
       next();
     } else {
       next('/login');
-    }
-  } else {
-    // 登录页面
-    if (to.path === '/login' && isAuthenticated) {
-      // 如果已登录，跳转到首页
-      next('/');
-    } else {
-      next();
     }
   }
 });

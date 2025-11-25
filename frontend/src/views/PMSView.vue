@@ -802,8 +802,8 @@ const loadGanttData = async () => {
       dateRangeArray.value = generateDateRange(startDate, endDate);
     }
 
-    console.log('甘特图数据:', processedData);
-    console.log('日期范围:', dateRangeArray.value);
+    // console.log('甘特图数据:', processedData);
+    // console.log('日期范围:', dateRangeArray.value);
 
     // 等待DOM更新后，滚动到当前时间位置
     await nextTick();
