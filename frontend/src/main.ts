@@ -130,6 +130,36 @@ function getOriginalConsoleError() {
 
 // 全局错误处理 - 确保所有错误都能被捕获和显示
 window.addEventListener('error', (event) => {
+  // 忽略浏览器扩展脚本的错误（content.js, injected.js 等）
+  const filename = event.filename || '';
+  const isExtensionError = filename.includes('content.js') || 
+                           filename.includes('injected.js') || 
+                           filename.includes('extension://') ||
+                           filename.includes('chrome-extension://') ||
+                           filename.includes('moz-extension://');
+  
+  if (isExtensionError) {
+    // 静默忽略浏览器扩展的错误，避免干扰用户体验
+    if (import.meta.env.DEV) {
+      console.warn('[忽略扩展错误]', filename, event.message);
+    }
+    // 阻止错误传播，避免影响应用
+    event.preventDefault();
+    return;
+  }
+  
+  // 忽略 ResizeObserver 的循环警告（这是浏览器的一个已知问题，不影响功能）
+  const errorMessage = event.message || event.error?.message || '';
+  const isResizeObserverError = errorMessage.includes('ResizeObserver loop completed with undelivered notifications') ||
+                                errorMessage.includes('ResizeObserver loop limit exceeded');
+  
+  if (isResizeObserverError) {
+    // ResizeObserver 循环警告是浏览器的一个已知问题，通常发生在元素尺寸变化时
+    // 这不影响应用功能，可以安全地忽略
+    event.preventDefault();
+    return;
+  }
+  
   const errorInfo = extractErrorInfo(event.error || event.message)
   
   // 使用原始 console.error 避免循环调用

@@ -14,6 +14,7 @@
             placeholder="请输入姓名（必填）"
             size="large"
             @keyup.enter="handleLogin"
+            autocomplete="username"
           >
             <template #prefix>
               <el-icon><User /></el-icon>
@@ -29,6 +30,7 @@
             size="large"
             @keyup.enter="handleLogin"
             show-password
+            autocomplete="current-password"
           >
             <template #prefix>
               <el-icon><Lock /></el-icon>
