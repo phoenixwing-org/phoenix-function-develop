@@ -1,6 +1,44 @@
 /**
  * Markdown 工具函数
+ * 使用 marked + highlight.js 实现轻量级 Markdown 渲染
  */
+import { marked } from 'marked';
+import hljs from 'highlight.js';
+import 'highlight.js/styles/github.min.css';
+
+// 配置 marked 使用 highlight.js 进行代码高亮
+marked.setOptions({
+  breaks: true, // 支持换行
+  gfm: true, // 支持 GitHub Flavored Markdown
+  highlight: (code: string, lang: string) => {
+    if (lang && hljs.getLanguage(lang)) {
+      try {
+        return hljs.highlight(code, { language: lang }).value;
+      } catch (err) {
+        console.warn('代码高亮失败:', err);
+      }
+    }
+    // 如果没有指定语言或语言不支持，尝试自动检测
+    try {
+      return hljs.highlightAuto(code).value;
+    } catch (err) {
+      return code;
+    }
+  },
+});
+
+/**
+ * 将 Markdown 文本转换为 HTML
+ * @param markdown Markdown 文本
+ * @returns HTML 字符串
+ */
+export const markdownToHtml = (markdown: string): string => {
+  if (!markdown || !markdown.trim()) {
+    return '';
+  }
+  
+  return marked(markdown) as string;
+};
 
 /**
  * 调整需求详情中的标题级别，使最小级别为4

@@ -54,16 +54,31 @@
               <div class="card-header">
                 <span class="card-title">需求详情</span>
                 <span class="card-hint">（Markdown 格式）</span>
+                <div class="card-header-actions" v-if="functionData?.requirementDetail">
+                  <el-radio-group v-model="requirementDetailViewMode" size="small">
+                    <el-radio-button label="source">源码</el-radio-button>
+                    <el-radio-button label="preview">预览</el-radio-button>
+                  </el-radio-group>
+                </div>
               </div>
             </template>
-            <el-input
-              v-if="functionData?.requirementDetail"
-              :model-value="functionData.requirementDetail"
-              type="textarea"
-              :rows="10"
-              readonly
-              class="requirement-detail-readonly"
-            />
+            <div v-if="functionData?.requirementDetail">
+              <!-- 源码模式 -->
+              <el-input
+                v-if="requirementDetailViewMode === 'source'"
+                :model-value="functionData.requirementDetail"
+                type="textarea"
+                :rows="10"
+                readonly
+                class="requirement-detail-readonly"
+              />
+              <!-- 预览模式 -->
+              <div
+                v-else
+                class="requirement-detail-preview"
+                v-html="requirementDetailHtml"
+              ></div>
+            </div>
             <div v-else class="empty-content">暂无需求详情</div>
           </el-card>
 
@@ -621,6 +636,17 @@ const evaluationFormOutsourceCostWan = computed({
 const actions = ref<Action[]>([]);
 
 const functionData = computed(() => props.function);
+
+// 需求详情视图模式：source（源码）或 preview（预览）
+const requirementDetailViewMode = ref<'source' | 'preview'>('preview');
+
+// 需求详情 HTML 预览
+const requirementDetailHtml = computed(() => {
+  if (!functionData.value?.requirementDetail) {
+    return '';
+  }
+  return markdownToHtml(functionData.value.requirementDetail);
+});
 
 // 页面标题
 const pageTitle = computed(() => {
@@ -1483,7 +1509,7 @@ const handleEdit = () => {
 
 // 导入修改工具函数
 import { calculateModifiedFields, isValueChanged } from '../utils/modification';
-import { adjustHeadingLevels } from '../utils/markdown';
+import { adjustHeadingLevels, markdownToHtml } from '../utils/markdown';
 
 // 比较两个值是否相等（处理 null/undefined/空字符串）
 // 注意：保留此函数用于向后兼容，但建议使用工具函数 isValueChanged
@@ -1779,6 +1805,137 @@ onMounted(() => {
   color: #303133;
   cursor: default;
   resize: none;
+}
+
+.requirement-detail-preview {
+  padding: 16px;
+  min-height: 200px;
+  line-height: 1.6;
+  color: #303133;
+  word-break: break-word;
+}
+
+.requirement-detail-preview :deep(h1),
+.requirement-detail-preview :deep(h2),
+.requirement-detail-preview :deep(h3),
+.requirement-detail-preview :deep(h4),
+.requirement-detail-preview :deep(h5),
+.requirement-detail-preview :deep(h6) {
+  margin-top: 24px;
+  margin-bottom: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.requirement-detail-preview :deep(h1) {
+  font-size: 2em;
+  border-bottom: 1px solid #eaecef;
+  padding-bottom: 0.3em;
+}
+
+.requirement-detail-preview :deep(h2) {
+  font-size: 1.5em;
+  border-bottom: 1px solid #eaecef;
+  padding-bottom: 0.3em;
+}
+
+.requirement-detail-preview :deep(h3) {
+  font-size: 1.25em;
+}
+
+.requirement-detail-preview :deep(h4) {
+  font-size: 1em;
+}
+
+.requirement-detail-preview :deep(p) {
+  margin-bottom: 16px;
+}
+
+.requirement-detail-preview :deep(ul),
+.requirement-detail-preview :deep(ol) {
+  margin-bottom: 16px;
+  padding-left: 2em;
+}
+
+.requirement-detail-preview :deep(li) {
+  margin-bottom: 8px;
+}
+
+.requirement-detail-preview :deep(blockquote) {
+  padding: 0 1em;
+  color: #6a737d;
+  border-left: 0.25em solid #dfe2e5;
+  margin-bottom: 16px;
+}
+
+.requirement-detail-preview :deep(code) {
+  padding: 0.2em 0.4em;
+  margin: 0;
+  font-size: 85%;
+  background-color: rgba(27, 31, 35, 0.05);
+  border-radius: 3px;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+}
+
+.requirement-detail-preview :deep(pre) {
+  padding: 16px;
+  overflow: auto;
+  font-size: 85%;
+  line-height: 1.45;
+  background-color: #f6f8fa;
+  border-radius: 6px;
+  margin-bottom: 16px;
+}
+
+.requirement-detail-preview :deep(pre code) {
+  display: inline;
+  max-width: auto;
+  padding: 0;
+  margin: 0;
+  overflow: visible;
+  line-height: inherit;
+  word-wrap: normal;
+  background-color: transparent;
+  border: 0;
+}
+
+.requirement-detail-preview :deep(table) {
+  border-spacing: 0;
+  border-collapse: collapse;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.requirement-detail-preview :deep(table th),
+.requirement-detail-preview :deep(table td) {
+  padding: 6px 13px;
+  border: 1px solid #dfe2e5;
+}
+
+.requirement-detail-preview :deep(table th) {
+  font-weight: 600;
+  background-color: #f6f8fa;
+}
+
+.requirement-detail-preview :deep(table tr:nth-child(2n)) {
+  background-color: #f6f8fa;
+}
+
+.requirement-detail-preview :deep(a) {
+  color: #0366d6;
+  text-decoration: none;
+}
+
+.requirement-detail-preview :deep(a:hover) {
+  text-decoration: underline;
+}
+
+.requirement-detail-preview :deep(hr) {
+  height: 0.25em;
+  padding: 0;
+  margin: 24px 0;
+  background-color: #e1e4e8;
+  border: 0;
 }
 
 .attributes-section {
