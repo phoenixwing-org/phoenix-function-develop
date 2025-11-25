@@ -20,3 +20,4 @@ backend/data/
 doc/*.xlsx
 backend/dist/
 backend/.env*
+frontend/.env*

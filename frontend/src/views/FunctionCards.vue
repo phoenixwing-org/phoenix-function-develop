@@ -183,6 +183,15 @@
               </el-select>
             </div>
 
+            <!-- 评估人筛选 -->
+            <div class="filter-control-group filter-control-group-inline">
+              <div class="filter-control-label">评估人：</div>
+              <el-select v-model="filters.evaluators" multiple placeholder="选择评估人" clearable
+                @change="handleFilterChange" class="filter-select">
+                <el-option v-for="evaluator in evaluatorOptions" :key="evaluator" :label="evaluator" :value="evaluator" />
+              </el-select>
+            </div>
+
             <!-- 当前激活的筛选条件显示 -->
             <el-divider style="margin: 15px 0;" />
             <div class="filter-info">
@@ -251,6 +260,14 @@
                   @close="filters.developGroups = filters.developGroups.filter((g: string) => g !== group)"
                   style="margin-right: 5px;">
                   {{ group }}
+                </el-tag>
+              </div>
+              <div class="filter-item" v-if="filters.evaluators.length > 0">
+                <span class="filter-label">评估人：</span>
+                <el-tag v-for="evaluator in filters.evaluators" :key="evaluator" size="small" closable
+                  @close="filters.evaluators = filters.evaluators.filter((e: string) => e !== evaluator)"
+                  style="margin-right: 5px;">
+                  {{ evaluator }}
                 </el-tag>
               </div>
               <div v-if="!hasActiveFilters" class="no-filter">
@@ -561,6 +578,7 @@ const filters = ref({
   tags: [] as string[], // 类型筛选
   phases: [] as string[], // 阶段筛选
   developGroups: [] as string[], // 开发分组筛选
+  evaluators: [] as string[], // 评估人筛选（多选，属性面板）
 });
 
 const pagination = ref({
@@ -583,18 +601,6 @@ const formData = ref<Partial<FunctionItem>>({
   personMonths: undefined,
   outsourceCost: 0,
 });
-
-// 格式化日期显示（YYYY-MM-DD）
-const formatDate = (dateStr: string | null | undefined): string => {
-  if (!dateStr) return '-';
-  try {
-    const date = new Date(dateStr as string);
-    const isoString = date.toISOString() as string;
-    return (isoString.split('T')[0] as string);
-  } catch {
-    return '-';
-  }
-};
 
 // 格式化外包费用显示（元转万元，保留1位小数）
 const formatOutsourceCost = (cost: number | null | undefined): string => {
@@ -682,6 +688,11 @@ const tableData = computed(() => {
   // 开发分组筛选
   if (filters.value.developGroups.length > 0) {
     data = data.filter((item: FunctionItem) => item.developGroup && filters.value.developGroups.includes(item.developGroup));
+  }
+
+  // 评估人筛选（属性面板多选）
+  if (filters.value.evaluators.length > 0) {
+    data = data.filter((item: FunctionItem) => item.adoptedEvaluator && filters.value.evaluators.includes(item.adoptedEvaluator));
   }
 
   // 排序
@@ -788,6 +799,11 @@ const allFilteredData = computed(() => {
     data = data.filter((item: FunctionItem) => item.developGroup && filters.value.developGroups.includes(item.developGroup));
   }
 
+  // 评估人筛选（属性面板多选）
+  if (filters.value.evaluators.length > 0) {
+    data = data.filter((item: FunctionItem) => item.adoptedEvaluator && filters.value.evaluators.includes(item.adoptedEvaluator));
+  }
+
   // 排序
   if (sortConfig.value.prop && sortConfig.value.order) {
     const prop = sortConfig.value.prop;
@@ -847,6 +863,11 @@ const developGroupOptions = computed(() => {
   return [...new Set<string>(functionStore.activeFunctionList.map((item: FunctionItem) => item.developGroup).filter((x): x is string => Boolean(x)))];
 });
 
+// 评估人选项（自动从数据中提取）
+const evaluatorOptions = computed(() => {
+  return [...new Set<string>(functionStore.activeFunctionList.map((item: FunctionItem) => item.adoptedEvaluator).filter((x): x is string => Boolean(x)))].sort();
+});
+
 // 判断是否有激活的筛选条件
 const hasActiveFilters = computed(() => {
   return !!(
@@ -859,7 +880,8 @@ const hasActiveFilters = computed(() => {
     filters.value.targetYears.length > 0 ||
     filters.value.tags.length > 0 ||
     filters.value.phases.length > 0 ||
-    filters.value.developGroups.length > 0
+    filters.value.developGroups.length > 0 ||
+    filters.value.evaluators.length > 0
   );
 });
 
