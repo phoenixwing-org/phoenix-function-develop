@@ -135,6 +135,68 @@ export class DataController {
     }
   }
 
+  @Post('plan-schedule/save')
+  async savePlanSchedule(@Body() body: { data: any }) {
+    try {
+      const { data } = body;
+      if (!data) {
+        return {
+          code: 400,
+          message: '计划排期数据不能为空',
+          data: null,
+        };
+      }
+      const result = await this.dataService.savePlanSchedule(data);
+      return {
+        code: 200,
+        message: '保存成功',
+        data: result,
+      };
+    } catch (error: any) {
+      return {
+        code: 500,
+        message: error.message || '保存失败',
+        data: null,
+      };
+    }
+  }
+
+  @Get('plan-schedule/load')
+  async loadPlanSchedule(@Query('filename') filename?: string) {
+    try {
+      const data = await this.dataService.loadPlanSchedule(filename);
+      return {
+        code: 200,
+        message: data ? '加载成功' : '暂无数据',
+        data,
+      };
+    } catch (error: any) {
+      return {
+        code: 500,
+        message: error.message || '加载失败',
+        data: null,
+      };
+    }
+  }
+
+  @Get('plan-schedule/files')
+  async getPlanScheduleFiles() {
+    try {
+      const files = await this.dataService.getPlanScheduleFiles();
+      return {
+        code: 200,
+        message: 'success',
+        data: files,
+      };
+    } catch (error: any) {
+      return {
+        code: 500,
+        message: error.message || '获取文件列表失败',
+        data: [],
+      };
+    }
+  }
+
   @Get('db-status')
   async getDbStatus() {
     try {

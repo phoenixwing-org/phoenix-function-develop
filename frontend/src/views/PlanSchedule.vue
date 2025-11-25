@@ -250,6 +250,43 @@
             </div>
           </div>
         </div>
+
+        <el-divider />
+
+        <!-- 数据同步 -->
+        <div class="attributes-section">
+          <div class="section-header">
+            <h3>数据同步</h3>
+          </div>
+          <div class="section-content">
+            <div class="sync-buttons">
+              <el-button 
+                type="primary" 
+                size="default" 
+                class="sync-button"
+                :loading="saving"
+                @click="handleSaveToBackend"
+              >
+                <el-icon style="margin-right: 4px;">
+                  <Upload />
+                </el-icon>
+                保存到后台
+              </el-button>
+              <el-button 
+                type="success" 
+                size="default" 
+                class="sync-button"
+                :loading="loadingFromBackend"
+                @click="handleLoadFromBackend"
+              >
+                <el-icon style="margin-right: 4px;">
+                  <Download />
+                </el-icon>
+                从后台拉取
+              </el-button>
+            </div>
+          </div>
+        </div>
       </div>
     </template>
   </PhoenixPage>
@@ -366,11 +403,12 @@
 import { ref, onMounted, computed, nextTick, onUnmounted, watch } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
-import { Plus, Refresh, ArrowDown, Upload, Sort, List, Grid, ArrowLeft, ArrowRight } from '@element-plus/icons-vue';
+import { Plus, Refresh, ArrowDown, Upload, Sort, List, Grid, ArrowLeft, ArrowRight, Download } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { usePlanScheduleStore, type PlanItem } from '../stores/planScheduleStore';
 import type { FunctionItem } from '../api/data';
 import PhoenixPage from '../components/PhoenixPage.vue';
+import { planScheduleApi } from '../api/planSchedule';
 
 // 修改记录（预留功能，目前未使用）
 // interface PlanModification {
@@ -388,6 +426,8 @@ const attributesExpanded = ref(true);
 const functionStore = useFunctionStore();
 const planScheduleStore = usePlanScheduleStore();
 const loading = ref(false);
+const saving = ref(false);
+const loadingFromBackend = ref(false);
 const dialogVisible = ref(false);
 const dialogTitle = ref('添加计划');
 const editingPlanId = ref<number | null>(null);
@@ -1378,10 +1418,145 @@ watch(viewMode, () => {
   // Pinia 会自动持久化，无需手动保存
 });
 
+// 格式化文件大小
+const formatFileSize = (bytes: number): string => {
+  if (bytes === 0) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return `${(bytes / Math.pow(k, i)).toFixed(2)} ${sizes[i]}`;
+};
+
+// 保存到后台
+const handleSaveToBackend = async () => {
+  try {
+    saving.value = true;
+    
+    // 准备要保存的数据
+    const dataToSave = {
+      plans: planScheduleStore.plans,
+      lastPlanId: planScheduleStore.lastPlanId,
+      currentYear: planScheduleStore.currentYear,
+      leftColumnWidth: planScheduleStore.leftColumnWidth,
+      viewMode: planScheduleStore.viewMode,
+      tableWidth: planScheduleStore.tableWidth,
+    };
+
+    // 计算数据大小
+    const jsonString = JSON.stringify(dataToSave);
+    const jsonSize = new Blob([jsonString]).size;
+    const fileSizeStr = formatFileSize(jsonSize);
+    const dataCount = dataToSave.plans.length;
+    
+    message.info(`开始保存计划排期数据到后台 JSON 文件...（${dataCount} 条计划，${fileSizeStr}）`);
+
+    const res = await planScheduleApi.savePlanSchedule(dataToSave);
+    
+    if (res.data.code === 200) {
+      const result = res.data.data as any;
+      const filePath = result.jsonPath || `backend/data/${result.jsonFile}` || '未知路径';
+      const resultCount = result.count || dataCount;
+      const resultFileSize = result.fileSize ? formatFileSize(result.fileSize) : fileSizeStr;
+      
+      message.success(`保存成功！文件路径：${filePath}，数据条数：${resultCount} 条计划，文件大小：${resultFileSize}`);
+    } else {
+      message.error(res.data.message || '保存失败');
+    }
+  } catch (error: any) {
+    console.error('保存计划排期数据失败:', error);
+    const errorMessage = error.response?.data?.message || error.message || '保存失败';
+    message.error(`保存失败: ${errorMessage}`);
+  } finally {
+    saving.value = false;
+  }
+};
+
+// 从后台拉取数据
+const handleLoadFromBackend = async () => {
+  try {
+    loadingFromBackend.value = true;
+    
+    message.info('正在从后台拉取计划排期数据...');
+
+    const res = await planScheduleApi.loadPlanSchedule();
+    
+    if (res.data.code === 200 && res.data.data) {
+      const backendData = res.data.data;
+      
+      // 更新 store 中的数据
+      planScheduleStore.plans = backendData.plans || [];
+      if (backendData.lastPlanId !== undefined) {
+        planScheduleStore.lastPlanId = backendData.lastPlanId;
+      }
+      if (backendData.currentYear !== undefined) {
+        planScheduleStore.setCurrentYear(backendData.currentYear);
+      }
+      if (backendData.leftColumnWidth !== undefined) {
+        planScheduleStore.setLeftColumnWidth(backendData.leftColumnWidth);
+      }
+      if (backendData.viewMode !== undefined) {
+        planScheduleStore.setViewMode(backendData.viewMode);
+      }
+      if (backendData.tableWidth !== undefined) {
+        planScheduleStore.setTableWidth(backendData.tableWidth);
+      }
+      
+      message.success(`已从后台拉取计划排期数据（${backendData.plans?.length || 0} 条计划）`);
+      
+      // 等待 DOM 更新后同步列宽
+      await nextTick();
+      syncColumnWidths();
+    } else {
+      message.warning(res.data.message || '后台暂无数据');
+    }
+  } catch (error: any) {
+    console.error('拉取计划排期数据失败:', error);
+    const errorMessage = error.response?.data?.message || error.message || '拉取失败';
+    message.error(`拉取失败: ${errorMessage}`);
+  } finally {
+    loadingFromBackend.value = false;
+  }
+};
+
 // 初始化
-onMounted(() => {
+onMounted(async () => {
   // 尝试从旧版 localStorage 迁移数据（如果存在）
   planScheduleStore.initializeFromLegacyStorage();
+  
+  // 如果没有数据，尝试从后台拉取
+  if (planScheduleStore.plans.length === 0) {
+    try {
+      loadingFromBackend.value = true;
+      const res = await planScheduleApi.loadPlanSchedule();
+      
+      if (res.data.code === 200 && res.data.data) {
+        const backendData = res.data.data;
+        
+        // 更新 store 中的数据
+        planScheduleStore.plans = backendData.plans || [];
+        if (backendData.lastPlanId !== undefined) {
+          planScheduleStore.lastPlanId = backendData.lastPlanId;
+        }
+        if (backendData.currentYear !== undefined) {
+          planScheduleStore.setCurrentYear(backendData.currentYear);
+        }
+        if (backendData.leftColumnWidth !== undefined) {
+          planScheduleStore.setLeftColumnWidth(backendData.leftColumnWidth);
+        }
+        if (backendData.viewMode !== undefined) {
+          planScheduleStore.setViewMode(backendData.viewMode);
+        }
+        if (backendData.tableWidth !== undefined) {
+          planScheduleStore.setTableWidth(backendData.tableWidth);
+        }
+      }
+    } catch (error: any) {
+      // 静默处理错误，不影响页面正常显示
+      console.warn('自动拉取计划排期数据失败:', error);
+    } finally {
+      loadingFromBackend.value = false;
+    }
+  }
   
   // 初始化容器宽度
   updateContainerWidth();
@@ -1400,11 +1575,10 @@ onMounted(() => {
   }
   
   // 同步列宽
-  nextTick(() => {
-    syncColumnWidths();
-    // 监听窗口大小变化，重新同步列宽
-    window.addEventListener('resize', handleResize);
-  });
+  await nextTick();
+  syncColumnWidths();
+  // 监听窗口大小变化，重新同步列宽
+  window.addEventListener('resize', handleResize);
 });
 
 // 清理
@@ -1867,6 +2041,17 @@ onUnmounted(() => {
   height: 100%;
   padding: 16px;
   overflow: auto;
+}
+
+.sync-buttons {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+
+.sync-button {
+  flex: 1;
+  min-width: 0;
 }
 </style>
 

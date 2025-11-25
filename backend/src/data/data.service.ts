@@ -840,6 +840,104 @@ export class DataService {
   }
 
   /**
+   * 保存计划排期数据到文件（文件名格式：plan-schedule+时间戳）
+   * @param data 计划排期数据对象
+   */
+  async savePlanSchedule(data: any): Promise<any> {
+    const dataDir = this.getDataDir();
+    if (!fs.existsSync(dataDir)) {
+      fs.mkdirSync(dataDir, { recursive: true });
+    }
+    
+    const now = new Date();
+    const dateStr = now.getFullYear().toString() +
+      String(now.getMonth() + 1).padStart(2, '0') +
+      String(now.getDate()).padStart(2, '0') +
+      String(now.getHours()).padStart(2, '0') +
+      String(now.getMinutes()).padStart(2, '0') +
+      String(now.getSeconds()).padStart(2, '0');
+    
+    const fileName = `plan-schedule${dateStr}.json`;
+    const jsonPath = path.join(dataDir, fileName);
+    
+    try {
+      fs.writeFileSync(jsonPath, JSON.stringify(data, null, 2), 'utf-8');
+      
+      // 计算相对于项目根目录的路径
+      const projectRoot = path.basename(process.cwd()) === 'backend' 
+        ? path.join(process.cwd(), '..') 
+        : process.cwd();
+      const relativePath = path.relative(projectRoot, jsonPath);
+      
+      const fileSize = fs.statSync(jsonPath).size;
+      
+      return {
+        jsonFile: fileName,
+        jsonPath: relativePath.replace(/\\/g, '/'), // 统一使用 / 分隔符
+        fullPath: jsonPath,
+        count: data.plans?.length || 0,
+        fileSize: fileSize,
+      };
+    } catch (error: any) {
+      throw new Error(`保存计划排期文件失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 加载计划排期数据文件
+   * @param filename 文件名（可选，不传则加载最新的）
+   */
+  async loadPlanSchedule(filename?: string): Promise<any | null> {
+    const dataDir = this.getDataDir();
+    
+    if (filename) {
+      // 加载指定文件
+      const filePath = path.join(dataDir, filename);
+      if (!fs.existsSync(filePath)) {
+        throw new Error(`文件不存在: ${filename}`);
+      }
+      const data = fs.readFileSync(filePath, 'utf-8');
+      return JSON.parse(data);
+    } else {
+      // 加载最新的 plan-schedule 文件
+      if (!fs.existsSync(dataDir)) {
+        return null;
+      }
+      
+      const files = fs.readdirSync(dataDir)
+        .filter(file => file.startsWith('plan-schedule') && file.endsWith('.json'))
+        .sort()
+        .reverse(); // 最新的在前
+      
+      if (files.length === 0) {
+        return null;
+      }
+      
+      const latestFile = files[0];
+      const filePath = path.join(dataDir, latestFile);
+      const data = fs.readFileSync(filePath, 'utf-8');
+      return JSON.parse(data);
+    }
+  }
+
+  /**
+   * 获取计划排期文件列表
+   */
+  async getPlanScheduleFiles(): Promise<string[]> {
+    const dataDir = this.getDataDir();
+    if (!fs.existsSync(dataDir)) {
+      return [];
+    }
+    
+    const files = fs.readdirSync(dataDir)
+      .filter(file => file.startsWith('plan-schedule') && file.endsWith('.json'))
+      .sort()
+      .reverse(); // 最新的在前
+    
+    return files;
+  }
+
+  /**
    * 标记删除（软删除）
    */
   async deleteFunction(id: number, author?: string): Promise<void> {
