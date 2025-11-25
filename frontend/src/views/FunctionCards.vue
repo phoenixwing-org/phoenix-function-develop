@@ -406,6 +406,7 @@
 import { ref, onMounted, computed, watch } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
+import { adjustHeadingLevels } from '../utils/markdown';
 import { Plus, Refresh, ArrowDown, Download } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
@@ -947,59 +948,73 @@ const handleExportMD = () => {
     const functionName = item.function || `功能${item.id}`;
     mdContent += `## ${item.id}. ${functionName}\n\n`;
     
-    // 基本信息
+    // 基本信息 - 使用4列表格格式（标题 | 值 | 标题 | 值）
     mdContent += '### 基本信息\n\n';
     
-    if (item.id) {
-      mdContent += `- **ID**: ${item.id}\n`;
-    }
+    // 收集所有基本信息字段，按4列组织（标题 | 值 | 标题 | 值）
+    const infoData: Array<Array<string>> = [];
     
-    if (item.targetYear) {
-      mdContent += `- **目标年份**: ${item.targetYear}年\n`;
-    }
+    // 第一行：ID | 值 | 目标年份 | 值
+    const row1: string[] = [];
+    row1.push('ID');
+    row1.push(item.id ? String(item.id) : '-');
+    row1.push('目标年份');
+    row1.push(item.targetYear ? `${item.targetYear}年` : '-');
+    infoData.push(row1);
     
-    if (item.developGroup) {
-      mdContent += `- **开发分组**: ${item.developGroup}\n`;
-    }
+    // 第二行：开发分组 | 值 | 类型 | 值
+    const row2: string[] = [];
+    row2.push('开发分组');
+    row2.push(item.developGroup || '-');
+    row2.push('类型');
+    row2.push(item.tag || '-');
+    infoData.push(row2);
     
-    if (item.personMonths) {
-      mdContent += `- **人月数**: ${item.personMonths}人月\n`;
-    }
+    // 第三行：对标软件 | 值 | 自定义分组 | 值
+    const row3: string[] = [];
+    row3.push('对标软件');
+    row3.push(item.competitor || '-');
+    row3.push('自定义分组');
+    row3.push(item.clientGroup || '-');
+    infoData.push(row3);
     
+    // 第四行：阶段 | 值 | 评估人 | 值
+    const row4: string[] = [];
+    row4.push('阶段');
+    row4.push(item.phase || '-');
+    row4.push('评估人');
+    if (item.adoptedEvaluator) {
+      row4.push(item.adoptedEvaluator);
+    } else if (item.adoptedEvaluationId && item.adoptedEvaluationId > 0) {
+      row4.push(`评估ID: ${item.adoptedEvaluationId}`);
+    } else {
+      row4.push('-');
+    }
+    infoData.push(row4);
+    
+    // 第五行：人月数 | 值 | 外包费用 | 值
+    const row5: string[] = [];
+    row5.push('人月数');
+    row5.push(item.personMonths ? `${item.personMonths}人月` : '-');
+    row5.push('外包费用');
     if (item.outsourceCost && item.outsourceCost > 0) {
       const wan = (item.outsourceCost / 10000).toFixed(1);
-      mdContent += `- **外包费用**: ${wan}万元\n`;
+      row5.push(`${wan}万元`);
+    } else {
+      row5.push('-');
     }
+    infoData.push(row5);
     
-    if (item.tag) {
-      mdContent += `- **类型**: ${item.tag}\n`;
-    }
-    
-    if (item.competitor) {
-      mdContent += `- **对标软件**: ${item.competitor}\n`;
-    }
-    
-    if (item.clientGroup) {
-      mdContent += `- **自定义分组**: ${item.clientGroup}\n`;
-    }
-    
-    if (item.phase) {
-      mdContent += `- **阶段**: ${item.phase}\n`;
-    }
-    
-    if (item.adoptedEvaluator) {
-      mdContent += `- **评估人**: ${item.adoptedEvaluator}\n`;
-    } else if (item.adoptedEvaluationId && item.adoptedEvaluationId > 0) {
-      mdContent += `- **评估ID**: ${item.adoptedEvaluationId}\n`;
-    }
-    
-    if (item.fatherFunctionId) {
-      mdContent += `- **父功能ID**: ${item.fatherFunctionId}\n`;
-      if (item.fatherFunction) {
-        mdContent += `- **父功能名称**: ${item.fatherFunction}\n`;
+    // 生成4列表格
+    mdContent += '| 字段 | 值 | 字段 | 值 |\n';
+    mdContent += '|------|-----|------|-----|\n';
+    infoData.forEach(row => {
+      // 确保每行都有4列
+      while (row.length < 4) {
+        row.push('-');
       }
-    }
-    
+      mdContent += `| ${row.join(' | ')} |\n`;
+    });
     mdContent += '\n';
     
     // 备注（如果有）
@@ -1011,7 +1026,9 @@ const handleExportMD = () => {
     // 需求详情（如果有）
     if (item.requirementDetail && item.requirementDetail.trim()) {
       mdContent += '### 需求详情\n\n';
-      mdContent += `${item.requirementDetail}\n\n`;
+      // 调整需求详情中的标题级别
+      const adjustedDetail = adjustHeadingLevels(item.requirementDetail);
+      mdContent += `${adjustedDetail}\n\n`;
     }
     
     // 功能之间添加分隔线
