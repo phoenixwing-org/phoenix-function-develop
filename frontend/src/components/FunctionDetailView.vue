@@ -124,7 +124,21 @@
               :class="{ 'input-changed': isFieldChanged('remark') }"
             />
           </el-form-item>
-          <el-form-item label="需求详情（Markdown 格式）" :class="{ 'field-changed': isFieldChanged('requirementDetail') }">
+          <el-form-item :class="{ 'field-changed': isFieldChanged('requirementDetail') }">
+            <template #label>
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                <span>需求详情（Markdown 格式）</span>
+                <el-button 
+                  type="default" 
+                  size="small" 
+                  @click="handleOptimizeRequirement"
+                  title="优化标题级别（使最小级别为4）"
+                  style="width: fit-content;"
+                >
+                  优化
+                </el-button>
+              </div>
+            </template>
             <el-input
               v-model="formData.requirementDetail"
               type="textarea"
@@ -1418,6 +1432,18 @@ const handleAttributeValueChange = (_key: string, _index: number) => {
   syncEditArraysToAttributes();
 };
 
+// 优化需求详情格式（调整标题级别）
+const handleOptimizeRequirement = () => {
+  if (!formData.value.requirementDetail) {
+    message.warning('需求详情为空，无需优化');
+    return;
+  }
+  
+  const optimized = adjustHeadingLevels(formData.value.requirementDetail);
+  formData.value.requirementDetail = optimized;
+  message.success('已优化需求详情格式');
+};
+
 const handleEdit = () => {
   // 进入编辑模式时，保存原始数据副本（深拷贝所有字段，排除只读字段）
   if (props.function && !props.isNew) {
@@ -1457,6 +1483,7 @@ const handleEdit = () => {
 
 // 导入修改工具函数
 import { calculateModifiedFields, isValueChanged } from '../utils/modification';
+import { adjustHeadingLevels } from '../utils/markdown';
 
 // 比较两个值是否相等（处理 null/undefined/空字符串）
 // 注意：保留此函数用于向后兼容，但建议使用工具函数 isValueChanged
