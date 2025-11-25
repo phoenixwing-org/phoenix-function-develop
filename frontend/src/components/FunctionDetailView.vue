@@ -142,8 +142,15 @@
           <el-form-item :class="{ 'field-changed': isFieldChanged('requirementDetail') }">
             <template #label>
               <div style="display: flex; flex-direction: column; gap: 8px;">
-                <span>需求详情（Markdown 格式）</span>
+                <div style="display: flex; align-items: center; gap: 12px;">
+                  <span>需求详情（Markdown 格式）</span>
+                  <el-radio-group v-model="requirementDetailViewMode" size="small">
+                    <el-radio-button label="source">源码</el-radio-button>
+                    <el-radio-button label="preview">预览</el-radio-button>
+                  </el-radio-group>
+                </div>
                 <el-button 
+                  v-if="requirementDetailViewMode === 'source'"
                   type="default" 
                   size="small" 
                   @click="handleOptimizeRequirement"
@@ -154,13 +161,23 @@
                 </el-button>
               </div>
             </template>
-            <el-input
-              v-model="formData.requirementDetail"
-              type="textarea"
-              :rows="15"
-              placeholder="请输入需求详情（Markdown格式）"
-              :class="{ 'input-changed': isFieldChanged('requirementDetail') }"
-            />
+            <div>
+              <!-- 源码模式：可编辑 -->
+              <el-input
+                v-if="requirementDetailViewMode === 'source'"
+                v-model="formData.requirementDetail"
+                type="textarea"
+                :rows="15"
+                placeholder="请输入需求详情（Markdown格式）"
+                :class="{ 'input-changed': isFieldChanged('requirementDetail') }"
+              />
+              <!-- 预览模式：只读预览 -->
+              <div
+                v-else
+                class="requirement-detail-preview requirement-detail-preview-edit"
+                v-html="requirementDetailEditHtml"
+              ></div>
+            </div>
           </el-form-item>
         </el-form>
       </div>
@@ -638,14 +655,23 @@ const actions = ref<Action[]>([]);
 const functionData = computed(() => props.function);
 
 // 需求详情视图模式：source（源码）或 preview（预览）
+// 详情模式和编辑模式共用同一个视图模式
 const requirementDetailViewMode = ref<'source' | 'preview'>('preview');
 
-// 需求详情 HTML 预览
+// 需求详情 HTML 预览（详情模式）
 const requirementDetailHtml = computed(() => {
   if (!functionData.value?.requirementDetail) {
     return '';
   }
   return markdownToHtml(functionData.value.requirementDetail);
+});
+
+// 需求详情 HTML 预览（编辑模式）
+const requirementDetailEditHtml = computed(() => {
+  if (!formData.value.requirementDetail) {
+    return '';
+  }
+  return markdownToHtml(formData.value.requirementDetail);
 });
 
 // 页面标题
@@ -1936,6 +1962,14 @@ onMounted(() => {
   margin: 24px 0;
   background-color: #e1e4e8;
   border: 0;
+}
+
+.requirement-detail-preview-edit {
+  min-height: 300px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  background-color: #fff;
+  padding: 12px;
 }
 
 .attributes-section {
