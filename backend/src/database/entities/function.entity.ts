@@ -93,11 +93,5 @@ export class FunctionEntity {
 
   @Column({ type: 'timestamp', nullable: true })
   deletedAt?: Date;
-
-  @Column({ type: 'date', nullable: true, name: 'scheduleStartDate' })
-  scheduleStartDate?: Date;
-
-  @Column({ type: 'date', nullable: true, name: 'scheduleEndDate' })
-  scheduleEndDate?: Date;
 }
 

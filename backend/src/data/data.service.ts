@@ -156,8 +156,6 @@ export class DataService {
       remark: this.cleanString(item.remark) || '',
       requirementDetail: this.cleanString(item.requirementDetail) || '',
       adoptedEvaluationId: this.cleanInteger(item.adoptedEvaluationId, 0) ?? 0, // 0 表示未采纳，确保非 null
-      scheduleStartDate: item.scheduleStartDate && item.scheduleStartDate !== '' ? new Date(item.scheduleStartDate) : null,
-      scheduleEndDate: item.scheduleEndDate && item.scheduleEndDate !== '' ? new Date(item.scheduleEndDate) : null,
     };
     
     // 只有在 id 存在时才添加到 entity
@@ -191,8 +189,6 @@ export class DataService {
       requirementDetail: entity.requirementDetail || '',
       adoptedEvaluationId: entity.adoptedEvaluationId ?? 0, // 0 表示未采纳
       deletedAt: entity.deletedAt ? entity.deletedAt.toISOString() : null, // 添加 deletedAt 字段
-      scheduleStartDate: this.formatDateField(entity.scheduleStartDate), // 排期开始日期 YYYY-MM-DD
-      scheduleEndDate: this.formatDateField(entity.scheduleEndDate), // 排期结束日期 YYYY-MM-DD
     };
   }
 
@@ -273,12 +269,10 @@ export class DataService {
           };
         } catch (convertError) {
           this.logError(`转换数据失败 (ID: ${e.id}):`, convertError);
-          // 如果转换失败，返回基本数据，排期字段设为null
+          // 如果转换失败，返回基本数据
           const basicData = this.convertToFrontendFormat(e);
           return {
             ...basicData,
-            scheduleStartDate: null,
-            scheduleEndDate: null,
             deletedAt: e.deletedAt ? e.deletedAt.toISOString() : null,
           };
         }
@@ -1058,14 +1052,6 @@ export class DataService {
     if (data.adoptedEvaluationId !== undefined) {
       updateData.adoptedEvaluationId = this.cleanInteger(data.adoptedEvaluationId, 0); // 0 表示未采纳
     }
-    if (data.scheduleStartDate !== undefined) {
-      // 排期开始日期：空字符串或null转换为null，否则转换为Date对象
-      updateData.scheduleStartDate = data.scheduleStartDate && data.scheduleStartDate !== '' ? new Date(data.scheduleStartDate) : null;
-    }
-    if (data.scheduleEndDate !== undefined) {
-      // 排期结束日期：空字符串或null转换为null，否则转换为Date对象
-      updateData.scheduleEndDate = data.scheduleEndDate && data.scheduleEndDate !== '' ? new Date(data.scheduleEndDate) : null;
-    }
     
     return updateData;
   }
@@ -1123,12 +1109,6 @@ export class DataService {
     }
     if (entityData.adoptedEvaluationId !== undefined) {
       frontendData.adoptedEvaluationId = entityData.adoptedEvaluationId ?? 0; // 0 表示未采纳
-    }
-    if (entityData.scheduleStartDate !== undefined) {
-      frontendData.scheduleStartDate = this.formatDateField(entityData.scheduleStartDate);
-    }
-    if (entityData.scheduleEndDate !== undefined) {
-      frontendData.scheduleEndDate = this.formatDateField(entityData.scheduleEndDate);
     }
     
     return frontendData;

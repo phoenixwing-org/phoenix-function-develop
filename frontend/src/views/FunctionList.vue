@@ -64,12 +64,6 @@
                 <template #default="{ row }" v-else-if="col && col.prop === 'outsourceCost'">
                   <span style="text-align: right; display: block;">{{ formatOutsourceCost(row.outsourceCost) }}</span>
                 </template>
-                <template #default="{ row }" v-else-if="col && col.prop === 'scheduleStartDate'">
-                  {{ row.scheduleStartDate ? formatDate(row.scheduleStartDate) : '-' }}
-                </template>
-                <template #default="{ row }" v-else-if="col && col.prop === 'scheduleEndDate'">
-                  {{ row.scheduleEndDate ? formatDate(row.scheduleEndDate) : '-' }}
-                </template>
                 <template #default="{ row }" v-else-if="col && col.prop === 'updatedAt'">
                   {{ formatDateTime(row.updatedAt) }}
                 </template>
@@ -366,26 +360,6 @@
       <el-form-item label="父功能名称">
         <el-input v-model="formData.fatherFunction" placeholder="父功能名称" />
       </el-form-item>
-      <el-form-item label="排期开始">
-        <el-date-picker
-          v-model="formData.scheduleStartDate"
-          type="date"
-          placeholder="选择排期开始日期"
-          format="YYYY-MM-DD"
-          value-format="YYYY-MM-DD"
-          style="width: 100%;"
-        />
-      </el-form-item>
-      <el-form-item label="排期结束">
-        <el-date-picker
-          v-model="formData.scheduleEndDate"
-          type="date"
-          placeholder="选择排期结束日期"
-          format="YYYY-MM-DD"
-          value-format="YYYY-MM-DD"
-          style="width: 100%;"
-        />
-      </el-form-item>
     </el-form>
     <template #footer>
       <el-button @click="dialogVisible = false">取消</el-button>
@@ -474,7 +448,6 @@ const initColumnConfigs = () => {
     'personMonths', 'outsourceCost', 'clientGroup', 'tag',
     'developGroup', 'phase', 'fatherFunction', 'fatherFunctionId',
     'updatedAt', 'adoptedEvaluationId', 'attributes',
-    'scheduleStartDate', 'scheduleEndDate', // 新增排期字段
   ];
 
   // 添加缺失的字段（使用默认配置）
@@ -700,9 +673,6 @@ const formData = ref<Partial<FunctionItem>>({
   fatherFunction: '',
   personMonths: undefined,
   outsourceCost: 0,
-  // 添加排期字段
-  scheduleStartDate: undefined,
-  scheduleEndDate: undefined,
 });
 
 // 格式化日期时间
@@ -1147,8 +1117,6 @@ const handleEdit = (row: FunctionItem) => {
   // 注意：这里保留兼容性，但推荐使用抽屉模式
   formData.value = {
     ...row,
-    scheduleStartDate: row.scheduleStartDate || undefined,
-    scheduleEndDate: row.scheduleEndDate || undefined,
   };
   dialogTitle.value = '编辑功能';
   dialogVisible.value = false; // 默认使用抽屉，不打开对话框
@@ -1170,30 +1138,8 @@ const handleSubmit = async () => {
       return;
     }
 
-    // 准备提交数据，处理null值
+    // 准备提交数据
     const submitData: Partial<FunctionItem> = { ...formData.value };
-    
-    // 调试输出：提交前的数据
-    console.log('提交前的formData:', JSON.parse(JSON.stringify(formData.value)));
-    console.log('scheduleStartDate原始值:', formData.value.scheduleStartDate, '类型:', typeof formData.value.scheduleStartDate);
-    console.log('scheduleEndDate原始值:', formData.value.scheduleEndDate, '类型:', typeof formData.value.scheduleEndDate);
-    
-    // 将排期字段的null或undefined转换为空字符串（与FunctionDetailView保持一致，用于清空数据库中的值）
-    // 注意：如果值存在且不为空，保持不变；如果值为null或undefined，转换为空字符串
-    if (submitData.scheduleStartDate === null || submitData.scheduleStartDate === undefined) {
-      submitData.scheduleStartDate = '';
-      console.log('scheduleStartDate从null/undefined转换为空字符串');
-    }
-    
-    if (submitData.scheduleEndDate === null || submitData.scheduleEndDate === undefined) {
-      submitData.scheduleEndDate = '';
-      console.log('scheduleEndDate从null/undefined转换为空字符串');
-    }
-    
-    // 调试输出：提交前的数据
-    console.log('提交前的submitData:', JSON.parse(JSON.stringify(submitData)));
-    console.log('scheduleStartDate最终值:', submitData.scheduleStartDate, '类型:', typeof submitData.scheduleStartDate);
-    console.log('scheduleEndDate最终值:', submitData.scheduleEndDate, '类型:', typeof submitData.scheduleEndDate);
 
     let res;
     const isNew = !formData.value.id;
@@ -1221,8 +1167,6 @@ const handleSubmit = async () => {
           fatherFunction: '',
           personMonths: undefined,
           outsourceCost: 0,
-          scheduleStartDate: undefined,
-          scheduleEndDate: undefined,
         };
         // 触发视图刷新
         refresh();

@@ -124,7 +124,21 @@
               :class="{ 'input-changed': isFieldChanged('remark') }"
             />
           </el-form-item>
-          <el-form-item label="需求详情（Markdown 格式）" :class="{ 'field-changed': isFieldChanged('requirementDetail') }">
+          <el-form-item :class="{ 'field-changed': isFieldChanged('requirementDetail') }">
+            <template #label>
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                <span>需求详情（Markdown 格式）</span>
+                <el-button 
+                  type="default" 
+                  size="small" 
+                  @click="handleOptimizeRequirement"
+                  title="优化标题级别（使最小级别为4）"
+                  style="width: fit-content;"
+                >
+                  优化
+                </el-button>
+              </div>
+            </template>
             <el-input
               v-model="formData.requirementDetail"
               type="textarea"
@@ -213,19 +227,6 @@
 
         <el-divider />
 
-        <!-- 排期信息 -->
-        <div class="attributes-section">
-          <div class="info-item-row">
-            <span class="info-label">排期开始：</span>
-            <span class="info-value">{{ functionData?.scheduleStartDate ? formatDate(functionData.scheduleStartDate) : '-' }}</span>
-          </div>
-          <div class="info-item-row">
-            <span class="info-label">排期结束：</span>
-            <span class="info-value">{{ functionData?.scheduleEndDate ? formatDate(functionData.scheduleEndDate) : '-' }}</span>
-          </div>
-        </div>
-
-        <el-divider />
 
         <!-- 关联信息 -->
         <div class="attributes-section" v-if="functionData?.fatherFunctionId || functionData?.fatherFunction">
@@ -398,36 +399,6 @@
             <el-form-item label="外包费用（万元）：" class="edit-form-item-row">
               <el-input-number v-model="formDataOutsourceCostWan" :min="0" :precision="1" placeholder="外包费用（万元）（请通过评估功能设置）" style="width: 100%;" size="small" disabled />
               <div class="field-hint">提示：外包费用需要通过评估功能设置，不能直接编辑</div>
-            </el-form-item>
-          </div>
-
-          <el-divider />
-
-          <div class="attributes-section">
-            <el-form-item label="排期开始：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('scheduleStartDate') }">
-              <el-date-picker
-                v-model="formData.scheduleStartDate"
-                type="date"
-                placeholder="选择排期开始日期"
-                format="YYYY-MM-DD"
-                value-format="YYYY-MM-DD"
-                style="width: 100%;"
-                size="small"
-                :class="{ 'input-changed': isFieldChanged('scheduleStartDate') }"
-              />
-            </el-form-item>
-
-            <el-form-item label="排期结束：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('scheduleEndDate') }">
-              <el-date-picker
-                v-model="formData.scheduleEndDate"
-                type="date"
-                placeholder="选择排期结束日期"
-                format="YYYY-MM-DD"
-                value-format="YYYY-MM-DD"
-                style="width: 100%;"
-                size="small"
-                :class="{ 'input-changed': isFieldChanged('scheduleEndDate') }"
-              />
             </el-form-item>
           </div>
 
@@ -687,8 +658,6 @@ const formData = ref<Partial<FunctionItem>>({
   outsourceCost: 0,
   remark: '',
   requirementDetail: '',
-  scheduleStartDate: undefined,
-  scheduleEndDate: undefined,
 });
 
 // 保存进入编辑模式时的原始数据副本（用于比较是否有修改）
@@ -1463,6 +1432,18 @@ const handleAttributeValueChange = (_key: string, _index: number) => {
   syncEditArraysToAttributes();
 };
 
+// 优化需求详情格式（调整标题级别）
+const handleOptimizeRequirement = () => {
+  if (!formData.value.requirementDetail) {
+    message.warning('需求详情为空，无需优化');
+    return;
+  }
+  
+  const optimized = adjustHeadingLevels(formData.value.requirementDetail);
+  formData.value.requirementDetail = optimized;
+  message.success('已优化需求详情格式');
+};
+
 const handleEdit = () => {
   // 进入编辑模式时，保存原始数据副本（深拷贝所有字段，排除只读字段）
   if (props.function && !props.isNew) {
@@ -1502,6 +1483,7 @@ const handleEdit = () => {
 
 // 导入修改工具函数
 import { calculateModifiedFields, isValueChanged } from '../utils/modification';
+import { adjustHeadingLevels } from '../utils/markdown';
 
 // 比较两个值是否相等（处理 null/undefined/空字符串）
 // 注意：保留此函数用于向后兼容，但建议使用工具函数 isValueChanged
@@ -1620,10 +1602,10 @@ const handleSave = async () => {
       }
     } else if (originalFormData.value) {
       // 编辑模式：使用工具函数计算实际修改的字段
-      // 注意：FunctionDetailView 需要检查所有字段（包括 remark、requirementDetail 和排期字段），所以 onlyEditableFields 设为 false
+      // 注意：FunctionDetailView 需要检查所有字段（包括 remark、requirementDetail），所以 onlyEditableFields 设为 false
       updateData = calculateModifiedFields(originalFormData.value as FunctionItem, formData.value, {
         excludeFields,
-        clearableStringFields: [...clearableStringFields, 'scheduleStartDate', 'scheduleEndDate'], // 排期字段也可以清空
+        clearableStringFields,
         onlyEditableFields: false, // 检查所有字段，不限于 EDITABLE_FIELDS
       });
       
