@@ -64,8 +64,6 @@
                     <el-tag v-if="row?.developGroup" size="small" type="success" style="margin-left: 6px;">{{ row.developGroup }}</el-tag>
                     <el-tag v-if="row?.personMonths" size="small" type="warning" style="margin-left: 6px;">{{ row.personMonths }}月</el-tag>
                     <el-tag v-if="row.outsourceCost && row.outsourceCost > 0" size="small" type="danger" style="margin-left: 6px;">{{ formatOutsourceCost(row.outsourceCost) }}</el-tag>
-                    <el-tag v-if="row.scheduleStartDate" size="small" type="info" style="margin-left: 6px;">开始: {{ formatDate(row.scheduleStartDate) }}</el-tag>
-                    <el-tag v-if="row.scheduleEndDate" size="small" type="info" style="margin-left: 6px;">结束: {{ formatDate(row.scheduleEndDate) }}</el-tag>
                     <el-tag v-if="row.adoptedEvaluator" size="small" type="info" style="margin-left: 6px;">评估人: {{ row.adoptedEvaluator }}</el-tag>
                     <el-tag v-else-if="row.adoptedEvaluationId && row.adoptedEvaluationId > 0" size="small" style="margin-left: 6px;">评估ID: {{ row.adoptedEvaluationId }}</el-tag>
                   </div>
