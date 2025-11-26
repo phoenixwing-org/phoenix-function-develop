@@ -85,10 +85,19 @@
                   <template #header>
                     <div class="chart-header">
                       <span>按年份统计（柱状图）</span>
-                      <el-radio-group v-model="barChartUnit" size="small" @change="updateBarChart">
-                        <el-radio-button value="personMonths">人月</el-radio-button>
-                        <el-radio-button value="personYears">人年</el-radio-button>
-                      </el-radio-group>
+                      <div class="chart-controls">
+                        <el-radio-group v-model="barChartUnit" size="small" @change="updateBarChart">
+                          <el-radio-button value="personMonths">人月</el-radio-button>
+                          <el-radio-button value="personYears">人年</el-radio-button>
+                        </el-radio-group>
+                        <el-radio-group v-model="barChartMode" size="small" @change="updateBarChart">
+                          <el-radio-button value="stack">堆叠</el-radio-button>
+                          <el-radio-button value="group">分组</el-radio-button>
+                        </el-radio-group>
+                        <el-checkbox v-model="barChartShowLabel" size="small" @change="updateBarChart">
+                          显示标签
+                        </el-checkbox>
+                      </div>
                     </div>
                   </template>
                   <div ref="barChartRef" style="width: 100%; height: 400px;"></div>
@@ -183,11 +192,12 @@
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue';
 import { Refresh } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
-import { getYearColor } from '../config/year-color.config';
+import { useAnalysisStore } from '../stores/analysisStore';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import * as echarts from 'echarts';
 
 const functionStore = useFunctionStore();
+const analysisStore = useAnalysisStore();
 const attributesExpanded = ref(true);
 const barChartRef = ref<HTMLDivElement>();
 const pieChartRef = ref<HTMLDivElement>();
@@ -196,14 +206,12 @@ let barChart: echarts.ECharts | null = null;
 let pieChart: echarts.ECharts | null = null;
 let developGroupChart: echarts.ECharts | null = null;
 
-// 选中的年份（用于开发类型分析）
-const selectedYear = ref<string>('all');
-
-// 图表显示类型：人年、功能数、或两者
-const chartDisplayType = ref<'personYears' | 'functionCount' | 'both'>('both');
-
-// 柱状图单位切换：人月/人年
-const barChartUnit = ref<'personMonths' | 'personYears'>('personYears');
+// 从 store 恢复设置
+const selectedYear = ref<string>(analysisStore.developGroupChart.selectedYear);
+const chartDisplayType = ref<'personYears' | 'functionCount' | 'both'>(analysisStore.developGroupChart.displayType);
+const barChartUnit = ref<'personMonths' | 'personYears'>(analysisStore.yearBarChart.unit);
+const barChartMode = ref<'stack' | 'group'>(analysisStore.yearBarChart.mode);
+const barChartShowLabel = ref(analysisStore.yearBarChart.showLabel);
 
 // 按年份统计人月数
 const yearStatistics = computed(() => {
@@ -320,44 +328,177 @@ const getDisplayTypeLabel = (type: 'personYears' | 'functionCount' | 'both'): st
   return labelMap[type] || type;
 };
 
+// 按年份和开发分组统计数据
+const yearDevelopGroupStatistics = computed(() => {
+  const yearGroupMap = new Map<string, Map<string, number>>();
+  const developGroups = new Set<string>();
+
+  functionStore.functionList.forEach(item => {
+    if (item.targetYear && item.developGroup && item.personMonths != null && item.personMonths > 0) {
+      const year = item.targetYear.toString();
+      const group = item.developGroup;
+      const value = barChartUnit.value === 'personMonths' ? item.personMonths : item.personMonths / 12;
+
+      if (!yearGroupMap.has(year)) {
+        yearGroupMap.set(year, new Map());
+      }
+      const groupMap = yearGroupMap.get(year)!;
+      const current = groupMap.get(group) || 0;
+      groupMap.set(group, current + value);
+      developGroups.add(group);
+    }
+  });
+
+  const sortedYears = Array.from(yearGroupMap.keys()).sort((a, b) => parseInt(a) - parseInt(b));
+  const sortedGroups = Array.from(developGroups).sort();
+
+  return {
+    years: sortedYears,
+    groups: sortedGroups,
+    data: sortedGroups.map((group: string) => ({
+      name: group,
+      type: 'bar',
+      stack: barChartMode.value === 'stack' ? 'total' : undefined,
+      data: sortedYears.map((year: string) => {
+        const groupMap = yearGroupMap.get(year);
+        return groupMap?.get(group) || 0;
+      }),
+      label: {
+        // 堆叠模式下，如果显示标签，只显示总数，不显示各分段标签
+        show: barChartShowLabel.value && barChartMode.value !== 'stack',
+        position: 'top',
+        formatter: (params: any) => {
+          if (params?.value != null && typeof params.value === 'number' && params.value > 0) {
+            return params.value.toFixed(1);
+          }
+          return '';
+        },
+      },
+    })),
+  };
+});
+
 // 初始化柱状图
 const initBarChart = () => {
   if (!barChartRef.value) return;
 
   if (barChart) {
+    // 移除之前的事件监听器
+    barChart.off('legendselectchanged');
     barChart.dispose();
   }
 
   barChart = echarts.init(barChartRef.value);
 
-  const years = yearStatistics.value.map(item => item.year.toString());
-  const data = yearStatistics.value.map(item =>
-    barChartUnit.value === 'personMonths' ? item.personMonths : item.personYears
-  );
+  const stats = yearDevelopGroupStatistics.value;
   const unitLabel = barChartUnit.value === 'personMonths' ? '人月' : '人年';
   const unitName = barChartUnit.value === 'personMonths' ? '人月数' : '人年数';
+
+  // 生成颜色映射（为每个开发分组分配颜色）
+  const colors = [
+    '#409EFF', '#67C23A', '#E6A23C', '#F56C6C', '#909399',
+    '#9C27B0', '#FF9800', '#00BCD4', '#8BC34A', '#FF5722',
+  ];
+  const groupColors = new Map<string, string>();
+  stats.groups.forEach((group, index) => {
+    const color = colors[index % colors.length];
+    if (color) {
+      groupColors.set(group, color);
+    }
+  });
+
+  // 计算每个年份的总数（用于堆叠模式的总数标签）
+  const yearTotals = stats.years.map((year: string) => {
+    const yearIndex = stats.years.indexOf(year);
+    return stats.data.reduce((sum, series) => {
+      const value = series.data[yearIndex] || 0;
+      return sum + value;
+    }, 0);
+  });
+
+  // 在堆叠模式下，只在最后一个系列（最顶部）显示总数标签
+  const seriesData = stats.data.map((series, index) => {
+    const color = groupColors.get(series.name);
+    const isLastSeries = index === stats.data.length - 1;
+    
+    return {
+      ...series,
+      itemStyle: {
+        color: color || '#409EFF',
+      },
+      // 堆叠模式下，只在最后一个系列显示总数标签
+      label: barChartMode.value === 'stack' && barChartShowLabel.value && isLastSeries ? {
+        show: true,
+        position: 'top',
+        formatter: (params: any) => {
+          if (params?.dataIndex != null) {
+            const total = yearTotals[params.dataIndex];
+            if (total != null && total > 0) {
+              return total.toFixed(1);
+            }
+          }
+          return '';
+        },
+        fontSize: 12,
+        fontWeight: 'bold',
+        color: '#303133',
+      } : (barChartMode.value === 'group' && barChartShowLabel.value ? {
+        show: true,
+        position: 'top',
+        formatter: (params: any) => {
+          if (params?.value != null && typeof params.value === 'number' && params.value > 0) {
+            return params.value.toFixed(1);
+          }
+          return '';
+        },
+      } : { show: false }),
+    };
+  });
 
   const option = {
     tooltip: {
       trigger: 'axis',
       formatter: (params: any) => {
-        if (!Array.isArray(params) || !params[0]) {
+        if (!Array.isArray(params)) {
           return '';
         }
-        const data = params[0];
-        if (!data || data.value == null) {
-          return '';
+        let result = `${params[0]?.name || ''}年<br/>`;
+        let total = 0;
+        params.forEach((param: any) => {
+          if (param && param.value != null && param.value > 0) {
+            result += `${param.seriesName}: ${param.value.toFixed(2)}${unitLabel}<br/>`;
+            total += param.value;
+          }
+        });
+        if (params.length > 1) {
+          result += `总计: ${total.toFixed(2)}${unitLabel}`;
         }
-        const yearData = yearStatistics.value.find(item => item.year.toString() === data.name);
-        if (yearData) {
-          return `${data.name}年<br/>${unitLabel}: ${data.value.toFixed(2)}<br/>功能数: ${yearData.functionCount}`;
-        }
-        return `${data.name}年<br/>${unitLabel}: ${data.value.toFixed(2)}`;
+        return result;
       },
+    },
+    legend: {
+      data: stats.groups,
+      top: 10,
+      selected: (() => {
+        // 从 store 恢复选中的分组状态
+        const selectedMap: Record<string, boolean> = {};
+        if (analysisStore.yearBarChart.selectedDevelopGroups.length > 0) {
+          // 如果 store 中有保存的选中状态，使用它
+          stats.groups.forEach(group => {
+            selectedMap[group] = analysisStore.yearBarChart.selectedDevelopGroups.includes(group);
+          });
+        } else {
+          // 如果没有保存的状态，默认全部选中
+          stats.groups.forEach(group => {
+            selectedMap[group] = true;
+          });
+        }
+        return selectedMap;
+      })(),
     },
     xAxis: {
       type: 'category',
-      data: years,
+      data: stats.years,
       name: '年份',
       axisLabel: {
         rotate: 45,
@@ -367,43 +508,39 @@ const initBarChart = () => {
       type: 'value',
       name: unitName,
     },
-    series: [
-      {
-        name: unitName,
-        type: 'bar',
-        data: data,
-        itemStyle: {
-          color: (params: any) => {
-            const year = parseInt(params.name);
-            return getYearColor(year);
-          },
-        },
-        label: {
-          show: true,
-          position: 'top',
-          formatter: (params: any) => {
-            if (params?.value != null && typeof params.value === 'number') {
-              return params.value.toFixed(2);
-            }
-            return '';
-          },
-        },
-      },
-    ],
+    series: seriesData,
     grid: {
       left: '10%',
       right: '10%',
       bottom: '15%',
-      top: '10%',
+      top: barChartShowLabel.value ? '20%' : '15%',
       containLabel: true,
     },
   };
 
   barChart.setOption(option);
+
+  // 监听图例点击事件，保存选中的分组
+  barChart.on('legendselectchanged', (params: any) => {
+    if (params && params.selected) {
+      const selectedGroups = Object.keys(params.selected).filter(
+        key => params.selected[key] === true
+      );
+      analysisStore.updateYearBarChartSettings({
+        selectedDevelopGroups: selectedGroups,
+      });
+    }
+  });
 };
 
 // 更新柱状图（切换单位时调用）
 const updateBarChart = () => {
+  // 保存设置到 store
+  analysisStore.updateYearBarChartSettings({
+    unit: barChartUnit.value,
+    mode: barChartMode.value,
+    showLabel: barChartShowLabel.value,
+  });
   initBarChart();
 };
 
@@ -705,6 +842,11 @@ const initDevelopGroupChart = () => {
 
 // 更新开发类型图表
 const updateDevelopGroupChart = () => {
+  // 保存设置到 store（每次更新时都保存）
+  analysisStore.updateDevelopGroupChartSettings({
+    selectedYear: selectedYear.value,
+    displayType: chartDisplayType.value,
+  });
   nextTick(() => {
     if (!developGroupChartRef.value) return;
 
@@ -827,6 +969,13 @@ watch(selectedYear, () => {
   }
 });
 
+// 监听图表显示类型变化
+watch(chartDisplayType, () => {
+  if (isInitialized.value) {
+    updateDevelopGroupChart();
+  }
+});
+
 // 监听开发类型统计数据变化
 watch(
   () => developGroupStatistics.value.length,
@@ -836,6 +985,17 @@ watch(
     }
   }
 );
+
+// 监听图表设置变化，自动保存到 store
+watch([barChartUnit, barChartMode, barChartShowLabel], () => {
+  if (isInitialized.value) {
+    analysisStore.updateYearBarChartSettings({
+      unit: barChartUnit.value,
+      mode: barChartMode.value,
+      showLabel: barChartShowLabel.value,
+    });
+  }
+});
 
 onMounted(() => {
   // 如果组件挂载时已经是激活状态，初始化图表（只执行一次）
