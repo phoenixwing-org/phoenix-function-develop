@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Query, Body, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Query, Body, HttpStatus, Headers } from '@nestjs/common';
 import { DataService } from './data.service';
 import { DatabaseService } from '../database/database.service';
 import { AuthService } from '../auth/auth.service';
@@ -179,6 +179,55 @@ export class DataController {
       return {
         code: 500,
         message: error.message || '加载失败',
+        data: null,
+      };
+    }
+  }
+
+  @Post('plan-schedule/save-changes')
+  async saveChangeLogs(@Body() body: { logs: any[]; changeUser?: string }, @Headers('x-username') username?: string) {
+    try {
+      const { logs, changeUser } = body;
+      if (!logs || !Array.isArray(logs) || logs.length === 0) {
+        return {
+          code: 400,
+          message: '变更日志数据不能为空',
+          data: null,
+        };
+      }
+
+      // 获取变更人（优先使用请求体中的changeUser，其次使用请求头中的username）
+      const user = changeUser || username || '未知用户';
+
+      // 保存变更日志到数据库
+      const result = await this.dataService.saveChangeLogs(logs, user);
+      return {
+        code: 200,
+        message: '保存变更日志成功',
+        data: result,
+      };
+    } catch (error: any) {
+      return {
+        code: 500,
+        message: error.message || '保存变更日志失败',
+        data: null,
+      };
+    }
+  }
+
+  @Get('plan-schedule/change-logs')
+  async getChangeLogs(@Query('planId') planId?: string) {
+    try {
+      const result = await this.dataService.getChangeLogs(planId ? parseInt(planId) : undefined);
+      return {
+        code: 200,
+        message: '获取变更日志成功',
+        data: result,
+      };
+    } catch (error: any) {
+      return {
+        code: 500,
+        message: error.message || '获取变更日志失败',
         data: null,
       };
     }

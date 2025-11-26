@@ -126,6 +126,16 @@ export const usePlanScheduleStore = defineStore('planSchedule', {
       this.tableWidth = width;
     },
 
+    // 设置计划列表（用于从后台加载数据）
+    setPlans(plans: PlanItem[]) {
+      this.plans = plans;
+    },
+
+    // 设置最后计划ID（用于从后台加载数据）
+    setLastPlanId(lastPlanId: number) {
+      this.lastPlanId = lastPlanId;
+    },
+
     // 初始化数据（从旧版 localStorage 迁移）
     initializeFromLegacyStorage() {
       try {
@@ -165,6 +175,7 @@ export const usePlanScheduleStore = defineStore('planSchedule', {
       {
         key: 'plan-schedule-store',
         storage: localStorage,
+        paths: ['currentYear', 'leftColumnWidth', 'viewMode', 'tableWidth'], // 只持久化配置字段，不持久化 plans 和 lastPlanId
       },
     ],
   } as any,
