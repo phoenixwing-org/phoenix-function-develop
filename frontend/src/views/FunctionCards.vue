@@ -61,11 +61,16 @@
                   </div>
                   <div class="card-meta">
                     <el-tag size="small" type="primary">{{ row?.targetYear }}年</el-tag>
-                    <el-tag v-if="row?.developGroup" size="small" type="success" style="margin-left: 6px;">{{ row.developGroup }}</el-tag>
-                    <el-tag v-if="row?.personMonths" size="small" type="warning" style="margin-left: 6px;">{{ row.personMonths }}月</el-tag>
-                    <el-tag v-if="row.outsourceCost && row.outsourceCost > 0" size="small" type="danger" style="margin-left: 6px;">{{ formatOutsourceCost(row.outsourceCost) }}</el-tag>
-                    <el-tag v-if="row.adoptedEvaluator" size="small" type="info" style="margin-left: 6px;">评估人: {{ row.adoptedEvaluator }}</el-tag>
-                    <el-tag v-else-if="row.adoptedEvaluationId && row.adoptedEvaluationId > 0" size="small" style="margin-left: 6px;">评估ID: {{ row.adoptedEvaluationId }}</el-tag>
+                    <el-tag v-if="row?.developGroup" size="small" type="success" style="margin-left: 6px;">{{
+                      row.developGroup }}</el-tag>
+                    <el-tag v-if="row?.personMonths" size="small" type="warning" style="margin-left: 6px;">{{
+                      row.personMonths }}月</el-tag>
+                    <el-tag v-if="row.outsourceCost && row.outsourceCost > 0" size="small" type="danger"
+                      style="margin-left: 6px;">{{ formatOutsourceCost(row.outsourceCost) }}</el-tag>
+                    <el-tag v-if="row.adoptedEvaluator" size="small" type="info" style="margin-left: 6px;">评估人: {{
+                      row.adoptedEvaluator }}</el-tag>
+                    <el-tag v-else-if="row.adoptedEvaluationId && row.adoptedEvaluationId > 0" size="small"
+                      style="margin-left: 6px;">评估ID: {{ row.adoptedEvaluationId }}</el-tag>
                   </div>
                 </div>
               </template>
@@ -74,8 +79,10 @@
                 <!-- 基本信息标签 -->
                 <div class="card-section" v-if="row?.competitor || row?.clientGroup || row?.phase">
                   <div class="info-tags">
-                    <el-tag v-if="row.competitor" size="small" type="info" class="info-tag">对标：{{ row.competitor }}</el-tag>
-                    <el-tag v-if="row.clientGroup" size="small" type="success" class="info-tag">分组：{{ row.clientGroup }}</el-tag>
+                    <el-tag v-if="row.competitor" size="small" type="info" class="info-tag">对标：{{ row.competitor
+                      }}</el-tag>
+                    <el-tag v-if="row.clientGroup" size="small" type="success" class="info-tag">分组：{{ row.clientGroup
+                      }}</el-tag>
                     <el-tag v-if="row.phase" size="small" type="warning" class="info-tag">阶段：{{ row.phase }}</el-tag>
                   </div>
                 </div>
@@ -87,14 +94,26 @@
                 </div>
 
                 <!-- 需求详情 -->
-                <div class="card-section" v-if="row?.requirementDetail">
+                <div class="card-section" v-if="row?.requirementDetail && row?.id">
                   <div class="section-title">
                     需求详情
                     <span class="section-hint">（Markdown 格式）</span>
+                    <div class="card-header-actions" style="margin-left: auto;">
+                      <el-radio-group :model-value="requirementDetailViewModes[row.id] || 'preview'"
+                        @update:model-value="row.id && (requirementDetailViewModes[row.id] = $event)" size="small">
+                        <el-radio-button label="source">源码</el-radio-button>
+                        <el-radio-button label="preview">预览</el-radio-button>
+                      </el-radio-group>
+                    </div>
                   </div>
                   <div class="requirement-detail-content">
-                    <el-input :model-value="row.requirementDetail"
-                      type="textarea" :rows="6" readonly class="requirement-detail-readonly" />
+                    <!-- 源码模式 -->
+                    <el-input v-if="row.id && (requirementDetailViewModes[row.id] || 'preview') === 'source'"
+                      :model-value="row.requirementDetail" type="textarea" :autosize="{ minRows: 10, maxRows: 30 }"
+                      readonly class="requirement-detail-readonly" />
+                    <!-- 预览模式 -->
+                    <div v-else class="requirement-detail-preview" v-html="markdownToHtml(row.requirementDetail)">
+                    </div>
                   </div>
                 </div>
               </div>
@@ -188,7 +207,8 @@
               <div class="filter-control-label">评估人：</div>
               <el-select v-model="filters.evaluators" multiple placeholder="选择评估人" clearable
                 @change="handleFilterChange" class="filter-select">
-                <el-option v-for="evaluator in evaluatorOptions" :key="evaluator" :label="evaluator" :value="evaluator" />
+                <el-option v-for="evaluator in evaluatorOptions" :key="evaluator" :label="evaluator"
+                  :value="evaluator" />
               </el-select>
             </div>
 
@@ -340,9 +360,10 @@
                 <el-radio-button :value="null">无排序</el-radio-button>
               </el-radio-group>
             </div>
-            <div v-if="sortConfig.prop && sortConfig.order" class="sort-info" style="margin-top: 12px; padding: 8px; background-color: #f5f7fa; border-radius: 4px;">
+            <div v-if="sortConfig.prop && sortConfig.order" class="sort-info"
+              style="margin-top: 12px; padding: 8px; background-color: #f5f7fa; border-radius: 4px;">
               <span style="font-size: 12px; color: #606266;">
-                当前排序：{{ getSortFieldLabel(sortConfig.prop) }} 
+                当前排序：{{ getSortFieldLabel(sortConfig.prop) }}
                 {{ sortConfig.order === 'ascending' ? '升序' : '降序' }}
               </span>
             </div>
@@ -423,7 +444,7 @@
 import { ref, onMounted, computed, watch } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
-import { adjustHeadingLevels } from '../utils/markdown';
+import { adjustHeadingLevels, markdownToHtml } from '../utils/markdown';
 import { Plus, Refresh, ArrowDown, Download } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
@@ -436,6 +457,9 @@ import { dataApi } from '../api/data';
 import type { FunctionItem } from '../api/data';
 
 const attributesExpanded = ref(true);
+
+// 每个卡片的需求详情查看模式（源码/预览）
+const requirementDetailViewModes = ref<Record<number, 'source' | 'preview'>>({});
 
 const functionStore = useFunctionStore();
 const configStore = useConfigStore();
@@ -548,7 +572,7 @@ const tagIconMap = computed(() => {
 // 获取标签图标
 const getTagIcon = (tag: string | string[] | undefined): string | undefined => {
   if (!tag) return undefined;
-  
+
   // 处理多标签情况（数组或逗号分隔的字符串）
   let tags: string[] = [];
   if (Array.isArray(tag)) {
@@ -556,7 +580,7 @@ const getTagIcon = (tag: string | string[] | undefined): string | undefined => {
   } else if (typeof tag === 'string') {
     tags = tag.split(',').map(t => t.trim()).filter(t => t);
   }
-  
+
   // 从 Map 中查找第一个匹配的标签图标
   for (const t of tags) {
     const icon = tagIconMap.value.get(t);
@@ -564,7 +588,7 @@ const getTagIcon = (tag: string | string[] | undefined): string | undefined => {
       return icon;
     }
   }
-  
+
   return undefined;
 };
 
@@ -956,7 +980,7 @@ const handleRefresh = () => {
 // 导出为Markdown文档
 const handleExportMD = () => {
   const data = allFilteredData.value;
-  
+
   if (data.length === 0) {
     message.warning('没有可导出的数据');
     return;
@@ -964,18 +988,18 @@ const handleExportMD = () => {
 
   // 生成Markdown内容
   let mdContent = '# 需求文档\n\n';
-  
+
   data.forEach((item, index) => {
     // 二级标题：序号. 功能名称（序号使用功能ID）
     const functionName = item.function || `功能${item.id}`;
     mdContent += `## ${item.id}. ${functionName}\n\n`;
-    
+
     // 基本信息 - 使用4列表格格式（标题 | 值 | 标题 | 值）
     mdContent += '### 基本信息\n\n';
-    
+
     // 收集所有基本信息字段，按4列组织（标题 | 值 | 标题 | 值）
     const infoData: Array<Array<string>> = [];
-    
+
     // 第一行：ID | 值 | 目标年份 | 值
     const row1: string[] = [];
     row1.push('ID');
@@ -983,7 +1007,7 @@ const handleExportMD = () => {
     row1.push('目标年份');
     row1.push(item.targetYear ? `${item.targetYear}年` : '-');
     infoData.push(row1);
-    
+
     // 第二行：开发分组 | 值 | 类型 | 值
     const row2: string[] = [];
     row2.push('开发分组');
@@ -991,7 +1015,7 @@ const handleExportMD = () => {
     row2.push('类型');
     row2.push(item.tag || '-');
     infoData.push(row2);
-    
+
     // 第三行：对标软件 | 值 | 自定义分组 | 值
     const row3: string[] = [];
     row3.push('对标软件');
@@ -999,7 +1023,7 @@ const handleExportMD = () => {
     row3.push('自定义分组');
     row3.push(item.clientGroup || '-');
     infoData.push(row3);
-    
+
     // 第四行：阶段 | 值 | 评估人 | 值
     const row4: string[] = [];
     row4.push('阶段');
@@ -1013,7 +1037,7 @@ const handleExportMD = () => {
       row4.push('-');
     }
     infoData.push(row4);
-    
+
     // 第五行：人月数 | 值 | 外包费用 | 值
     const row5: string[] = [];
     row5.push('人月数');
@@ -1026,7 +1050,7 @@ const handleExportMD = () => {
       row5.push('-');
     }
     infoData.push(row5);
-    
+
     // 生成4列表格
     mdContent += '| 字段 | 值 | 字段 | 值 |\n';
     mdContent += '|------|-----|------|-----|\n';
@@ -1038,13 +1062,13 @@ const handleExportMD = () => {
       mdContent += `| ${row.join(' | ')} |\n`;
     });
     mdContent += '\n';
-    
+
     // 备注（如果有）
     if (item.remark && item.remark.trim()) {
       mdContent += '### 备注\n\n';
       mdContent += `${item.remark}\n\n`;
     }
-    
+
     // 需求详情（如果有）
     if (item.requirementDetail && item.requirementDetail.trim()) {
       mdContent += '### 需求详情\n\n';
@@ -1052,29 +1076,29 @@ const handleExportMD = () => {
       const adjustedDetail = adjustHeadingLevels(item.requirementDetail);
       mdContent += `${adjustedDetail}\n\n`;
     }
-    
+
     // 功能之间添加分隔线
     if (index < data.length - 1) {
       mdContent += '---\n\n';
     }
   });
-  
+
   // 创建Blob并下载
   const blob = new Blob([mdContent], { type: 'text/markdown;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  
+
   // 生成文件名（包含时间戳）
   const now = new Date();
   const timestamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
   link.download = `需求文档_${timestamp}.md`;
-  
+
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
-  
+
   message.success(`已导出 ${data.length} 个功能的需求文档`);
 };
 
@@ -1310,6 +1334,7 @@ onMounted(async () => {
 /* 修改 PhoenixPage 主内容区的 padding */
 :deep(.phoenix-main) {
   padding: 10px !important;
+  padding-right: 32px !important;
 }
 
 .function-list {
@@ -1469,6 +1494,8 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   gap: 8px;
+  align-items: center;
+  gap: 8px;
 }
 
 .section-hint {
@@ -1495,10 +1522,149 @@ onMounted(async () => {
   margin-top: 8px;
 }
 
+.requirement-detail-readonly {
+  width: 100%;
+}
+
 .requirement-detail-readonly :deep(.el-textarea__inner) {
+  width: 100%;
+  max-height: 800px;
+  overflow-y: auto;
+  resize: vertical;
   background-color: #f5f7fa;
   cursor: default;
-  resize: none;
+}
+
+/* 需求详情预览样式（与 FunctionDetailView 保持一致） */
+.requirement-detail-preview {
+  padding: 16px;
+  min-height: 200px;
+  line-height: 1.6;
+  color: #24292e;
+  font-size: 14px;
+}
+
+.requirement-detail-preview :deep(h1),
+.requirement-detail-preview :deep(h2),
+.requirement-detail-preview :deep(h3),
+.requirement-detail-preview :deep(h4),
+.requirement-detail-preview :deep(h5),
+.requirement-detail-preview :deep(h6) {
+  margin-top: 24px;
+  margin-bottom: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.requirement-detail-preview :deep(h1) {
+  font-size: 2em;
+  border-bottom: 1px solid #eaecef;
+  padding-bottom: 0.3em;
+}
+
+.requirement-detail-preview :deep(h2) {
+  font-size: 1.5em;
+  border-bottom: 1px solid #eaecef;
+  padding-bottom: 0.3em;
+}
+
+.requirement-detail-preview :deep(h3) {
+  font-size: 1.25em;
+}
+
+.requirement-detail-preview :deep(h4) {
+  font-size: 1em;
+}
+
+.requirement-detail-preview :deep(p) {
+  margin-bottom: 16px;
+}
+
+.requirement-detail-preview :deep(ul),
+.requirement-detail-preview :deep(ol) {
+  margin-bottom: 16px;
+  padding-left: 2em;
+}
+
+.requirement-detail-preview :deep(li) {
+  margin-bottom: 8px;
+}
+
+.requirement-detail-preview :deep(blockquote) {
+  padding: 0 1em;
+  color: #6a737d;
+  border-left: 0.25em solid #dfe2e5;
+  margin-bottom: 16px;
+}
+
+.requirement-detail-preview :deep(code) {
+  padding: 0.2em 0.4em;
+  margin: 0;
+  font-size: 85%;
+  background-color: rgba(27, 31, 35, 0.05);
+  border-radius: 3px;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+}
+
+.requirement-detail-preview :deep(pre) {
+  padding: 16px;
+  overflow: auto;
+  font-size: 85%;
+  line-height: 1.45;
+  background-color: #f6f8fa;
+  border-radius: 6px;
+  margin-bottom: 16px;
+}
+
+.requirement-detail-preview :deep(pre code) {
+  display: inline;
+  max-width: auto;
+  padding: 0;
+  margin: 0;
+  overflow: visible;
+  line-height: inherit;
+  word-wrap: normal;
+  background-color: transparent;
+  border: 0;
+}
+
+.requirement-detail-preview :deep(table) {
+  border-spacing: 0;
+  border-collapse: collapse;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.requirement-detail-preview :deep(table th),
+.requirement-detail-preview :deep(table td) {
+  padding: 6px 13px;
+  border: 1px solid #dfe2e5;
+}
+
+.requirement-detail-preview :deep(table th) {
+  font-weight: 600;
+  background-color: #f6f8fa;
+}
+
+.requirement-detail-preview :deep(table tr:nth-child(2n)) {
+  background-color: #f6f8fa;
+}
+
+.requirement-detail-preview :deep(a) {
+  color: #0366d6;
+  text-decoration: none;
+}
+
+.requirement-detail-preview :deep(a:hover) {
+  text-decoration: underline;
+}
+
+.requirement-detail-preview :deep(hr) {
+  height: 0.25em;
+  padding: 0;
+  margin: 24px 0;
+  background-color: #e1e4e8;
+  border: 0;
 }
 
 .empty-content {
