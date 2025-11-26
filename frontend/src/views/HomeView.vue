@@ -16,7 +16,7 @@
           <!-- 用户信息 -->
           <div class="user-info">
             <el-icon><User /></el-icon>
-            <span>{{ authStore.username || '用户' }}</span>
+            <span>{{ authStore.user?.realName || authStore.user?.username || '用户' }}</span>
           </div>
           <el-divider />
           

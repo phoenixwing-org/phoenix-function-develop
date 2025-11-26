@@ -1138,7 +1138,7 @@ const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
     let res;
     if (drawerIsNew.value) {
       // 新建功能
-      res = await dataApi.createFunction(data, authStore.username || undefined);
+      res = await dataApi.createFunction(data, authStore.user?.username || undefined);
       if (res.data.code === 200 && res.data.data) {
         const newItem = res.data.data;
         // 输出新建功能信息到 output
@@ -1185,7 +1185,7 @@ const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
         const updateFields = Object.keys(data).join(', ');
         outputStore.addOutput(`发送更新数据: ${updateFields}`, 'info');
 
-        res = await dataApi.updateFunction(currentFunction.value.id, data, authStore.username || undefined);
+        res = await dataApi.updateFunction(currentFunction.value.id, data, authStore.user?.username || undefined);
         if (res.data.code === 200 && res.data.data) {
           const updatedItem = res.data.data;
 
@@ -1268,7 +1268,7 @@ const handleSubmit = async () => {
 
     if (isNew) {
       // 新建功能
-      res = await dataApi.createFunction(formData.value, authStore.username || undefined);
+      res = await dataApi.createFunction(formData.value, authStore.user?.username || undefined);
       if (res.data.code === 200 && res.data.data) {
         const newItem = res.data.data;
         // 添加到前端缓存
@@ -1301,7 +1301,7 @@ const handleSubmit = async () => {
         message.error('无法获取功能ID');
         return;
       }
-      res = await dataApi.updateFunction(formData.value.id, formData.value, authStore.username || undefined);
+      res = await dataApi.updateFunction(formData.value.id, formData.value, authStore.user?.username || undefined);
       if (res.data.code === 200 && res.data.data) {
         const updatedItem = res.data.data;
         // 更新前端缓存

@@ -42,7 +42,7 @@ export class AuthController {
         });
       }
 
-      // 尝试使用用户表验证
+      // 使用数据库用户表验证
       const result = await this.authService.validateUserLogin(body.username.trim(), body.password);
       
       if (result.user) {
@@ -57,25 +57,12 @@ export class AuthController {
           },
         });
       } else {
-        // 如果用户表验证失败，尝试兼容旧方式（如果配置了LOGIN_PASSWORD）
-        const isValid = this.authService.validatePassword(body.password);
-        if (isValid) {
-          const token = this.authService.generateToken();
-          return res.json({
-            code: 200,
-            message: '登录成功',
-            data: {
-              token,
-              user: { username: body.username.trim(), role: 'viewer', status: 'active' },
-            },
-          });
-        } else {
-          return res.status(HttpStatus.UNAUTHORIZED).json({
-            code: 401,
-            message: result.error || '用户名或密码错误',
-            data: null,
-          });
-        }
+        // 数据库验证失败，返回错误
+        return res.status(HttpStatus.UNAUTHORIZED).json({
+          code: 401,
+          message: result.error || '用户名或密码错误',
+          data: null,
+        });
       }
     } catch (error: any) {
       return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({

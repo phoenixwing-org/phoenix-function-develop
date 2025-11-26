@@ -50,18 +50,6 @@ export class AuthService {
     return { user };
   }
 
-  /**
-   * 验证登录密码（兼容旧方式，如果允许普通登录且没有用户表数据）
-   * 如果LOGIN_PASSWORD为空，不允许登录
-   */
-  validatePassword(password: string): boolean {
-    const correctPassword = this.configService.get<string>('LOGIN_PASSWORD');
-    if (!correctPassword || correctPassword.trim() === '') {
-      // 如果密码为空，不允许登录
-      return false;
-    }
-    return password === correctPassword;
-  }
 
   /**
    * 检查是否允许导入数据
