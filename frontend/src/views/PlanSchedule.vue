@@ -439,6 +439,17 @@ const dragStartX = ref(0);
 const dragOffsetX = ref(0); // 鼠标在计划条上的相对位置偏移量
 const formRef = ref();
 
+// 拖动优化：使用 requestAnimationFrame 节流
+let rafId: number | null = null;
+let pendingUpdate: { id: number; startDate: string; endDate: string } | null = null;
+let lastUpdateTime = 0;
+const UPDATE_THROTTLE_MS = 16; // 约 60fps
+
+// 缓存计算结果
+let cachedYearStart: Date | null = null;
+let cachedYearEnd: Date | null = null;
+let cachedYear: number | null = null;
+
 // 从 store 获取状态
 const currentYear = computed({
   get: () => planScheduleStore.currentYear,
@@ -906,7 +917,31 @@ const handleDragStart = (plan: PlanItem, event: DragEvent) => {
   }
 };
 
-// 拖动过程中（实时更新）
+// 执行实际的更新操作（节流后）
+const performDragUpdate = () => {
+  if (!pendingUpdate || !draggedPlan.value) {
+    rafId = null;
+    return;
+  }
+
+  const update = pendingUpdate;
+  pendingUpdate = null;
+  rafId = null;
+
+  // 检查日期是否真的改变了
+  const currentPlan = planScheduleStore.plans.find(p => p.id === update.id);
+  if (currentPlan && currentPlan.startDate === update.startDate && currentPlan.endDate === update.endDate) {
+    return; // 日期没有改变，跳过更新
+  }
+
+  // 更新计划
+  planScheduleStore.updatePlan(update.id, {
+    startDate: update.startDate,
+    endDate: update.endDate,
+  });
+};
+
+// 拖动过程中（实时更新，使用节流优化）
 const handleDragOver = (event: DragEvent) => {
   if (!draggedPlan.value) return;
   
@@ -941,19 +976,26 @@ const handleDragOver = (event: DragEvent) => {
   // 计算新的结束日期
   const newEndDate = new Date(newStartDate.getTime() + duration * 24 * 60 * 60 * 1000);
   
+  // 缓存年份边界日期（避免重复创建）
+  if (cachedYear !== currentYear.value) {
+    cachedYear = currentYear.value;
+    cachedYearStart = new Date(currentYear.value, 0, 1);
+    cachedYearEnd = new Date(currentYear.value, 11, 31);
+  }
+  const yearStart = cachedYearStart!;
+  const yearEnd = cachedYearEnd!;
+  
   // 确保结束日期不超过年底
-  const yearEnd = new Date(currentYear.value, 11, 31);
   if (newEndDate > yearEnd) {
     newEndDate.setTime(yearEnd.getTime());
     // 如果结束日期被限制，需要调整开始日期
     const adjustedStartDate = new Date(newEndDate.getTime() - duration * 24 * 60 * 60 * 1000);
-    if (adjustedStartDate >= new Date(currentYear.value, 0, 1)) {
+    if (adjustedStartDate >= yearStart) {
       newStartDate.setTime(adjustedStartDate.getTime());
     }
   }
   
   // 确保开始日期不早于年初
-  const yearStart = new Date(currentYear.value, 0, 1);
   if (newStartDate < yearStart) {
     newStartDate.setTime(yearStart.getTime());
     // 如果开始日期被限制，需要调整结束日期
@@ -971,19 +1013,49 @@ const handleDragOver = (event: DragEvent) => {
     return `${year}-${month}-${day}`;
   };
 
-  // 实时更新计划（不保存，只在拖动结束时保存）
-  planScheduleStore.updatePlan(draggedPlan.value!.id, {
-    startDate: formatDateStr(newStartDate),
-    endDate: formatDateStr(newEndDate),
-  });
+  const newStartDateStr = formatDateStr(newStartDate);
+  const newEndDateStr = formatDateStr(newEndDate);
+
+  // 检查日期是否真的改变了
+  if (draggedPlan.value.startDate === newStartDateStr && draggedPlan.value.endDate === newEndDateStr) {
+    return; // 日期没有改变，跳过更新
+  }
+
+  // 保存待更新的数据
+  pendingUpdate = {
+    id: draggedPlan.value.id,
+    startDate: newStartDateStr,
+    endDate: newEndDateStr,
+  };
+
+  // 使用 requestAnimationFrame 节流更新
+  const now = Date.now();
+  if (now - lastUpdateTime >= UPDATE_THROTTLE_MS) {
+    lastUpdateTime = now;
+    if (rafId === null) {
+      rafId = requestAnimationFrame(performDragUpdate);
+    }
+  }
 };
 
 // 拖动结束
 const handleDragEnd = () => {
   if (!draggedPlan.value) return;
   
+  // 取消待处理的更新
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  
+  // 执行最后一次更新（如果有待处理的更新）
+  if (pendingUpdate) {
+    performDragUpdate();
+  }
+  
   // Pinia 会自动持久化，无需手动保存
   draggedPlan.value = null;
+  pendingUpdate = null;
 };
 
 // 注意：以下函数为预留功能，目前未使用
