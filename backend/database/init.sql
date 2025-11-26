@@ -200,3 +200,45 @@ CREATE TRIGGER update_phoenix_evaluations_updated_at
   FOR EACH ROW 
   EXECUTE FUNCTION update_updated_at_column();
 
+-- ============================================
+-- 5. 创建 phoenix_users 表（用户表）
+-- ============================================
+CREATE TABLE IF NOT EXISTS phoenix_users (
+  id SERIAL PRIMARY KEY,
+  username VARCHAR(100) NOT NULL UNIQUE,
+  "realName" VARCHAR(100) NOT NULL,
+  role VARCHAR(50) NOT NULL DEFAULT 'pending',
+  status VARCHAR(50) NOT NULL DEFAULT 'pending',
+  password VARCHAR(255),
+  "feishuUserId" VARCHAR(100) UNIQUE,
+  "feishuOpenId" VARCHAR(100) UNIQUE,
+  "createdAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  "updatedAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  "deletedAt" TIMESTAMP
+);
+
+-- 创建索引
+CREATE INDEX IF NOT EXISTS idx_phoenix_users_username ON phoenix_users(username);
+CREATE INDEX IF NOT EXISTS idx_phoenix_users_role ON phoenix_users(role);
+CREATE INDEX IF NOT EXISTS idx_phoenix_users_status ON phoenix_users(status);
+CREATE INDEX IF NOT EXISTS idx_phoenix_users_feishuUserId ON phoenix_users("feishuUserId");
+CREATE INDEX IF NOT EXISTS idx_phoenix_users_feishuOpenId ON phoenix_users("feishuOpenId");
+
+-- 添加字段注释
+COMMENT ON COLUMN phoenix_users.role IS '角色：admin(管理员), editor(可修改用户), viewer(浏览用户), pending(待审批)';
+COMMENT ON COLUMN phoenix_users.status IS '状态：active(激活), pending(待审批), disabled(禁用)';
+COMMENT ON COLUMN phoenix_users.password IS '密码（加密存储，普通登录用）';
+COMMENT ON COLUMN phoenix_users."feishuUserId" IS '飞书用户ID';
+COMMENT ON COLUMN phoenix_users."feishuOpenId" IS '飞书OpenID';
+
+-- 授予表权限
+GRANT ALL PRIVILEGES ON TABLE phoenix_users TO "phoenix-function-develop";
+GRANT USAGE, SELECT ON SEQUENCE phoenix_users_id_seq TO "phoenix-function-develop";
+
+-- 创建更新时间触发器
+DROP TRIGGER IF EXISTS update_phoenix_users_updated_at ON phoenix_users;
+CREATE TRIGGER update_phoenix_users_updated_at 
+  BEFORE UPDATE ON phoenix_users 
+  FOR EACH ROW 
+  EXECUTE FUNCTION update_updated_at_column();
+

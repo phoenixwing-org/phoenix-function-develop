@@ -3,6 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import { FunctionEntity } from '../database/entities/function.entity';
+import { UserEntity } from '../database/entities/user.entity';
+import { UserService } from '../user/user.service';
 
 @Injectable()
 export class AuthService {
@@ -10,10 +12,46 @@ export class AuthService {
     private configService: ConfigService,
     @InjectRepository(FunctionEntity)
     private readonly functionRepository: Repository<FunctionEntity>,
+    private readonly userService: UserService,
   ) {}
 
   /**
-   * 验证登录密码
+   * 获取允许的登录方式
+   */
+  getAllowedLoginMethods(): string[] {
+    const methods = this.configService.get<string>('ALLOWED_LOGIN_METHODS', 'normal');
+    return methods.split(',').map(m => m.trim()).filter(m => m);
+  }
+
+  /**
+   * 验证用户登录（普通登录）
+   */
+  async validateUserLogin(username: string, password: string): Promise<{ user: UserEntity | null; error?: string }> {
+    const user = await this.userService.findByUsername(username);
+    if (!user) {
+      return { user: null, error: '用户名或密码错误' };
+    }
+
+    // 检查用户状态
+    if (user.status === 'disabled') {
+      return { user: null, error: '账号已被禁用' };
+    }
+
+    if (user.status === 'pending') {
+      return { user: null, error: '账号待审批，请联系管理员' };
+    }
+
+    // 验证密码
+    const isValid = await this.userService.validatePassword(user, password);
+    if (!isValid) {
+      return { user: null, error: '用户名或密码错误' };
+    }
+
+    return { user };
+  }
+
+  /**
+   * 验证登录密码（兼容旧方式，如果允许普通登录且没有用户表数据）
    * 如果LOGIN_PASSWORD为空，不允许登录
    */
   validatePassword(password: string): boolean {
@@ -55,12 +93,38 @@ export class AuthService {
 
   /**
    * 生成简单的token（实际项目中应该使用JWT）
+   * 包含用户信息
    */
-  generateToken(): string {
+  generateToken(user?: UserEntity): string {
     // 简单的token生成，实际应该使用JWT
     const timestamp = Date.now();
     const random = Math.random().toString(36).substring(2);
-    return Buffer.from(`${timestamp}-${random}`).toString('base64');
+    const userInfo = user ? `${user.id}:${user.username}:${user.role}:${user.status}` : '';
+    return Buffer.from(`${timestamp}-${random}-${userInfo}`).toString('base64');
+  }
+
+  /**
+   * 解析token获取用户信息
+   */
+  parseToken(token: string): { userId?: number; username?: string; role?: string; status?: string } | null {
+    try {
+      const decoded = Buffer.from(token, 'base64').toString();
+      const parts = decoded.split('-');
+      if (parts.length >= 3 && parts[2]) {
+        const userInfo = parts[2].split(':');
+        if (userInfo.length >= 4) {
+          return {
+            userId: parseInt(userInfo[0]),
+            username: userInfo[1],
+            role: userInfo[2],
+            status: userInfo[3],
+          };
+        }
+      }
+      return null;
+    } catch {
+      return null;
+    }
   }
 }
 

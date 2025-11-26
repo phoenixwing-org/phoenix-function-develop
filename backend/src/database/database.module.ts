@@ -8,6 +8,7 @@ import { ConfigEntity } from './entities/config.entity';
 import { PlanScheduleEntity } from './entities/plan-schedule.entity';
 import { PlanScheduleConfigEntity } from './entities/plan-schedule-config.entity';
 import { PlanScheduleChangeLogEntity } from './entities/plan-schedule-change-log.entity';
+import { UserEntity } from './entities/user.entity';
 import { DatabaseService } from './database.service';
 
 @Module({
@@ -21,7 +22,7 @@ import { DatabaseService } from './database.service';
         username: configService.get('DB_USERNAME', 'phoenix-function-develop'),
         password: configService.get('DB_PASSWORD'),
         database: configService.get('DB_NAME', 'phoenix-function-develop'),
-        entities: [FunctionEntity, ActionEntity, EvaluationEntity, ConfigEntity, PlanScheduleEntity, PlanScheduleConfigEntity, PlanScheduleChangeLogEntity],
+        entities: [FunctionEntity, ActionEntity, EvaluationEntity, ConfigEntity, PlanScheduleEntity, PlanScheduleConfigEntity, PlanScheduleChangeLogEntity, UserEntity],
         synchronize: false, // 关闭自动同步，避免创建外键约束（已手动管理表结构）
         logging: false, // 关闭 SQL 查询日志
         // 连接池配置
@@ -32,7 +33,7 @@ import { DatabaseService } from './database.service';
       }),
       inject: [ConfigService],
     }),
-    TypeOrmModule.forFeature([FunctionEntity, ActionEntity, EvaluationEntity, ConfigEntity, PlanScheduleEntity, PlanScheduleConfigEntity, PlanScheduleChangeLogEntity]),
+    TypeOrmModule.forFeature([FunctionEntity, ActionEntity, EvaluationEntity, ConfigEntity, PlanScheduleEntity, PlanScheduleConfigEntity, PlanScheduleChangeLogEntity, UserEntity]),
   ],
   providers: [DatabaseService],
   exports: [TypeOrmModule, DatabaseService],
