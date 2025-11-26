@@ -11,16 +11,12 @@ export interface PlanScheduleData {
 }
 
 export const planScheduleApi = {
-  // 保存计划排期数据到后台 JSON 文件（文件名格式：plan-schedule+时间戳）
+  // 保存计划排期数据到数据库
   savePlanSchedule: (data: PlanScheduleData) =>
-    api.post<{ code: number; message: string; data: { jsonFile?: string; jsonPath?: string; count: number; fileSize?: number } }>('/api/data/plan-schedule/save', { data }),
+    api.post<{ code: number; message: string; data: { count: number; lastPlanId?: number; currentYear?: number } }>('/api/data/plan-schedule/save', { data }),
 
-  // 从后台加载计划排期数据（通过文件名）
-  loadPlanSchedule: (filename?: string) =>
-    api.get<{ code: number; message: string; data: PlanScheduleData | null }>('/api/data/plan-schedule/load', { params: filename ? { filename } : {} }),
-
-  // 获取最新的计划排期数据文件名列表
-  getPlanScheduleFiles: () =>
-    api.get<{ code: number; message: string; data: string[] }>('/api/data/plan-schedule/files'),
+  // 从数据库加载计划排期数据
+  loadPlanSchedule: () =>
+    api.get<{ code: number; message: string; data: PlanScheduleData | null }>('/api/data/plan-schedule/load'),
 };
 
