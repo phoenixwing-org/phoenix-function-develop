@@ -9,15 +9,19 @@ import { ActionModule } from '../action/action.module';
 import { AuthModule } from '../auth/auth.module';
 import { FunctionEntity } from '../database/entities/function.entity';
 import { ConfigEntity } from '../database/entities/config.entity';
+import { PlanScheduleEntity } from '../database/entities/plan-schedule.entity';
+import { PlanScheduleConfigEntity } from '../database/entities/plan-schedule-config.entity';
 import { DatabaseModule } from '../database/database.module';
+import { CommonModule } from '../common/common.module';
 
 @Module({
   imports: [
     forwardRef(() => ExcelModule),
     DatabaseModule,
+    CommonModule, // 导入CommonModule以使用LoggerService
     ActionModule,
     AuthModule, // 导入AuthModule以使用AuthService
-    TypeOrmModule.forFeature([FunctionEntity, ConfigEntity]),
+    TypeOrmModule.forFeature([FunctionEntity, ConfigEntity, PlanScheduleEntity, PlanScheduleConfigEntity]),
   ],
   controllers: [DataController, ConfigController],
   providers: [DataService, ConfigService],

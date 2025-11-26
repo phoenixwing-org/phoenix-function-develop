@@ -2,6 +2,7 @@ import { Controller, Get, Post, Query, Body, HttpStatus } from '@nestjs/common';
 import { DataService } from './data.service';
 import { DatabaseService } from '../database/database.service';
 import { AuthService } from '../auth/auth.service';
+import { LoggerService } from '../common/logger.service';
 
 @Controller('api/data')
 export class DataController {
@@ -9,6 +10,7 @@ export class DataController {
     private readonly dataService: DataService,
     private readonly databaseService: DatabaseService,
     private readonly authService: AuthService,
+    private readonly logger: LoggerService,
   ) {}
 
   @Get('json')
@@ -146,10 +148,12 @@ export class DataController {
           data: null,
         };
       }
-      const result = await this.dataService.savePlanSchedule(data);
+
+      // 只保存到数据库
+      const result = await this.dataService.savePlanScheduleToDatabase(data);
       return {
         code: 200,
-        message: '保存成功',
+        message: '保存到数据库成功',
         data: result,
       };
     } catch (error: any) {
@@ -162,12 +166,13 @@ export class DataController {
   }
 
   @Get('plan-schedule/load')
-  async loadPlanSchedule(@Query('filename') filename?: string) {
+  async loadPlanSchedule() {
     try {
-      const data = await this.dataService.loadPlanSchedule(filename);
+      // 只从数据库加载
+      const data = await this.dataService.loadPlanScheduleFromDatabase();
       return {
         code: 200,
-        message: data ? '加载成功' : '暂无数据',
+        message: data ? '从数据库加载成功' : '暂无数据',
         data,
       };
     } catch (error: any) {

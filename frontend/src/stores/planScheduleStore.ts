@@ -8,6 +8,8 @@ export interface PlanItem {
   endDate: string; // YYYY-MM-DD
   functionId?: number;
   functionName?: string;
+  targetYear?: number; // 目标年份
+  developGroup?: string; // 开发分组
   status?: string;
   progress?: number;
   remark?: string;

@@ -73,9 +73,17 @@
                     <template v-for="month in date.months" :key="`${date.year}-${month.month}`">
                       <!-- 月份单元格 -->
                       <div class="date-cell date-cell-month"
-                        :data-view="'month'">
+                        :data-view="'month'"
+                        @click.stop="month.month === 1 ? toggleYearExpand(date.year) : null">
                         <div class="date-display">
-                          <div class="date-month">{{ month.month }}月</div>
+                          <div v-if="month.month === 1" class="date-month-year-group">
+                            <div class="date-month">{{ month.month }}月</div>
+                            <div class="date-year-small">{{ date.year }}年</div>
+                            <el-icon class="expand-icon expanded" style="margin-left: 4px;">
+                              <ArrowDown />
+                            </el-icon>
+                          </div>
+                          <div v-else class="date-month">{{ month.month }}月</div>
                         </div>
                       </div>
                     </template>
@@ -118,7 +126,7 @@
                           'expanded': isMonthExpanded(date.year, month.month),
                           [task.status]: isDateInTaskRange(month, task)
                         }" :data-view="'month'" :title="getCellTitle(task, month)"
-                        @click.stop="toggleMonthExpand(date.year, month.month)"></div>
+                        @click.stop="month.month === 1 ? toggleYearExpand(date.year) : toggleMonthExpand(date.year, month.month)"></div>
                     </template>
 
                     <!-- 月份单元格（月视图下） -->
@@ -562,8 +570,44 @@ const isDateInTaskRange = (dateItem: any, task: any) => {
     new Date(dateItem.startDate).toDateString() === new Date(dateItem.endDate).toDateString()) ||
     (dateItem.day !== undefined && dateItem.days === undefined && dateItem.months === undefined);
 
-  // 判断单元格类型：优先判断日期单元格（单个日期）
-  if (isSingleDay && dateItem.date) {
+  // 判断单元格类型：优先判断年份单元格（未展开）
+  // 年份单元格（未展开）：有year属性，且没有months属性，且isExpanded为false或undefined
+  if (dateItem.year !== undefined && dateItem.months === undefined && (!dateItem.isExpanded || dateItem.isExpanded === false)) {
+    // 年份单元格（未展开）：使用年份的开始和结束日期，确保使用本地时间创建
+    if (dateItem.startDate instanceof Date) {
+      rangeStart = new Date(dateItem.startDate.getFullYear(), dateItem.startDate.getMonth(), dateItem.startDate.getDate());
+    } else if (typeof dateItem.startDate === 'string') {
+      // 如果是字符串格式，解析为本地时间
+      const startParts = dateItem.startDate.split('-').map(Number);
+      if (startParts.length === 3 && startParts[0] && startParts[1] && startParts[2]) {
+        rangeStart = new Date(startParts[0], startParts[1] - 1, startParts[2]);
+      } else {
+        const d = new Date(dateItem.startDate);
+        rangeStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      }
+    } else {
+      const d = new Date(dateItem.startDate);
+      rangeStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+    
+    if (dateItem.endDate instanceof Date) {
+      rangeEnd = new Date(dateItem.endDate.getFullYear(), dateItem.endDate.getMonth(), dateItem.endDate.getDate());
+    } else if (typeof dateItem.endDate === 'string') {
+      // 如果是字符串格式，解析为本地时间
+      const endParts = dateItem.endDate.split('-').map(Number);
+      if (endParts.length === 3 && endParts[0] && endParts[1] && endParts[2]) {
+        rangeEnd = new Date(endParts[0], endParts[1] - 1, endParts[2]);
+      } else {
+        const d = new Date(dateItem.endDate);
+        rangeEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+      }
+    } else {
+      const d = new Date(dateItem.endDate);
+      rangeEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+  }
+  // 判断是否为单个日期单元格
+  else if (isSingleDay && dateItem.date) {
     // 日期单元格：使用单个日期
     let cellDate: Date;
     if (dateItem.date instanceof Date) {
@@ -582,28 +626,58 @@ const isDateInTaskRange = (dateItem: any, task: any) => {
     rangeStart = new Date(cellDate.getFullYear(), cellDate.getMonth(), cellDate.getDate());
     rangeEnd = new Date(cellDate.getFullYear(), cellDate.getMonth(), cellDate.getDate());
   }
-  // 判断年份单元格（未展开）：有year属性，且没有months属性，且isExpanded为false或undefined
-  else if (dateItem.year !== undefined && dateItem.months === undefined && (!dateItem.isExpanded || dateItem.isExpanded === false)) {
-    // 年份单元格（未展开）：使用年份的开始和结束日期
-    rangeStart = new Date(dateItem.startDate);
-    rangeEnd = new Date(dateItem.endDate);
-  }
   // 判断月份单元格：有month属性，且没有months属性，且不是单个日期
   else if (dateItem.month !== undefined && dateItem.months === undefined && !isSingleDay) {
     // 月份单元格（无论是否展开，都使用月份的开始和结束日期）
-    rangeStart = new Date(dateItem.startDate);
-    rangeEnd = new Date(dateItem.endDate);
+    if (dateItem.startDate instanceof Date) {
+      rangeStart = new Date(dateItem.startDate.getFullYear(), dateItem.startDate.getMonth(), dateItem.startDate.getDate());
+    } else {
+      const d = new Date(dateItem.startDate);
+      rangeStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+    if (dateItem.endDate instanceof Date) {
+      rangeEnd = new Date(dateItem.endDate.getFullYear(), dateItem.endDate.getMonth(), dateItem.endDate.getDate());
+    } else {
+      const d = new Date(dateItem.endDate);
+      rangeEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
   }
   // 年份展开后的月份单元格：有year和month属性，且months是数组
   else if (dateItem.year !== undefined && dateItem.months !== undefined && dateItem.month !== undefined) {
     // 年份展开后的月份单元格
-    rangeStart = new Date(dateItem.startDate);
-    rangeEnd = new Date(dateItem.endDate);
+    if (dateItem.startDate instanceof Date) {
+      rangeStart = new Date(dateItem.startDate.getFullYear(), dateItem.startDate.getMonth(), dateItem.startDate.getDate());
+    } else {
+      const d = new Date(dateItem.startDate);
+      rangeStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+    if (dateItem.endDate instanceof Date) {
+      rangeEnd = new Date(dateItem.endDate.getFullYear(), dateItem.endDate.getMonth(), dateItem.endDate.getDate());
+    } else {
+      const d = new Date(dateItem.endDate);
+      rangeEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
   }
   else {
     // 默认使用startDate和endDate
-    rangeStart = new Date(dateItem.startDate || dateItem.date);
-    rangeEnd = new Date(dateItem.endDate || dateItem.date);
+    if (dateItem.startDate) {
+      const d = new Date(dateItem.startDate);
+      rangeStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    } else if (dateItem.date) {
+      const d = new Date(dateItem.date);
+      rangeStart = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    } else {
+      return false;
+    }
+    if (dateItem.endDate) {
+      const d = new Date(dateItem.endDate);
+      rangeEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    } else if (dateItem.date) {
+      const d = new Date(dateItem.date);
+      rangeEnd = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    } else {
+      rangeEnd = rangeStart;
+    }
   }
 
   // 确保日期对象有效
@@ -1312,6 +1386,14 @@ watch(() => planScheduleStore.plans, () => {
   flex-direction: column;
   align-items: center;
   gap: 2px;
+  position: relative;
+}
+
+.date-month-year-group .expand-icon {
+  position: absolute;
+  top: -2px;
+  right: -8px;
+  font-size: 10px;
 }
 
 .date-day {

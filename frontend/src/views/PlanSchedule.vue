@@ -822,6 +822,11 @@ const handleSubmit = async () => {
     const func = functionOptions.value.find(f => f.id === formData.value.functionId);
     // 如果有关联功能，使用功能名称；否则使用输入的名称
     const planName = func?.function || formData.value.name!;
+    
+    // 从关联功能中获取 targetYear 和 developGroup
+    const relatedFunc = formData.value.functionId ? functionStore.activeFunctionList.find(f => f.id === formData.value.functionId) : null;
+    const targetYear = relatedFunc?.targetYear;
+    const developGroup = relatedFunc?.developGroup;
 
     if (editingPlanId.value) {
       // 编辑
@@ -831,6 +836,8 @@ const handleSubmit = async () => {
         endDate: formData.value.endDate!,
         functionId: formData.value.functionId,
         functionName: func?.function,
+        targetYear: targetYear,
+        developGroup: developGroup,
         status: formData.value.status || '未开始',
         remark: formData.value.remark,
       });
@@ -845,6 +852,8 @@ const handleSubmit = async () => {
         endDate: formData.value.endDate!,
         functionId: formData.value.functionId,
         functionName: func?.function,
+        targetYear: targetYear,
+        developGroup: developGroup,
         status: formData.value.status || '未开始',
         remark: formData.value.remark,
         createdAt: new Date().toISOString(),
@@ -1149,6 +1158,8 @@ const handleImportSubmit = async () => {
       endDate,
       functionId: func.id,
       functionName: func.function,
+      targetYear: func.targetYear,
+      developGroup: func.developGroup,
       status: '未开始',
       remark: `从功能导入，人月数：${func.personMonths ?? '-'}`,
       createdAt: new Date().toISOString(),
@@ -1293,10 +1304,17 @@ const handleAutoArrange = async () => {
           }
         }
 
+        // 从关联功能中获取 targetYear 和 developGroup
+        const func = plan.functionId ? functionStore.activeFunctionList.find(f => f.id === plan.functionId) : null;
+        const targetYear = func?.targetYear ?? plan.targetYear;
+        const developGroup = func?.developGroup ?? plan.developGroup;
+        
         planScheduleStore.updatePlan(plan.id, {
           name: planName,
           startDate: formatDateStr(arrangeStartDate),
           endDate: formatDateStr(endDate),
+          targetYear: targetYear,
+          developGroup: developGroup,
         });
       }
 
@@ -1418,23 +1436,35 @@ watch(viewMode, () => {
   // Pinia 会自动持久化，无需手动保存
 });
 
-// 格式化文件大小
-const formatFileSize = (bytes: number): string => {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return `${(bytes / Math.pow(k, i)).toFixed(2)} ${sizes[i]}`;
-};
-
 // 保存到后台
 const handleSaveToBackend = async () => {
   try {
     saving.value = true;
     
-    // 准备要保存的数据
+    // 准备要保存的数据，补充 targetYear 和 developGroup 字段
+    const plansWithExtraFields = planScheduleStore.plans.map(plan => {
+      // 如果计划中已有这些字段，直接使用；否则从关联功能中获取
+      if (plan.targetYear && plan.developGroup) {
+        return plan;
+      }
+      
+      // 从 functionStore 中查找关联功能，获取 targetYear 和 developGroup
+      if (plan.functionId) {
+        const func = functionStore.activeFunctionList.find(f => f.id === plan.functionId);
+        if (func) {
+          return {
+            ...plan,
+            targetYear: plan.targetYear ?? func.targetYear ?? undefined,
+            developGroup: plan.developGroup ?? func.developGroup ?? undefined,
+          };
+        }
+      }
+      
+      return plan;
+    });
+    
     const dataToSave = {
-      plans: planScheduleStore.plans,
+      plans: plansWithExtraFields,
       lastPlanId: planScheduleStore.lastPlanId,
       currentYear: planScheduleStore.currentYear,
       leftColumnWidth: planScheduleStore.leftColumnWidth,
@@ -1442,23 +1472,15 @@ const handleSaveToBackend = async () => {
       tableWidth: planScheduleStore.tableWidth,
     };
 
-    // 计算数据大小
-    const jsonString = JSON.stringify(dataToSave);
-    const jsonSize = new Blob([jsonString]).size;
-    const fileSizeStr = formatFileSize(jsonSize);
     const dataCount = dataToSave.plans.length;
-    
-    message.info(`开始保存计划排期数据到后台 JSON 文件...（${dataCount} 条计划，${fileSizeStr}）`);
+    message.info(`开始保存计划排期数据到数据库...（${dataCount} 条计划）`);
 
     const res = await planScheduleApi.savePlanSchedule(dataToSave);
     
     if (res.data.code === 200) {
       const result = res.data.data as any;
-      const filePath = result.jsonPath || `backend/data/${result.jsonFile}` || '未知路径';
       const resultCount = result.count || dataCount;
-      const resultFileSize = result.fileSize ? formatFileSize(result.fileSize) : fileSizeStr;
-      
-      message.success(`保存成功！文件路径：${filePath}，数据条数：${resultCount} 条计划，文件大小：${resultFileSize}`);
+      message.success(`保存成功！数据条数：${resultCount} 条计划`);
     } else {
       message.error(res.data.message || '保存失败');
     }
@@ -1476,7 +1498,7 @@ const handleLoadFromBackend = async () => {
   try {
     loadingFromBackend.value = true;
     
-    message.info('正在从后台拉取计划排期数据...');
+    message.info('正在从数据库拉取计划排期数据...');
 
     const res = await planScheduleApi.loadPlanSchedule();
     

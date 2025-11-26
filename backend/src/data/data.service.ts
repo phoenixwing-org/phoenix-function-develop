@@ -6,6 +6,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ExcelService } from '../excel/excel.service';
 import { FunctionEntity } from '../database/entities/function.entity';
+import { PlanScheduleEntity } from '../database/entities/plan-schedule.entity';
+import { PlanScheduleConfigEntity } from '../database/entities/plan-schedule-config.entity';
 import { ActionService } from '../action/action.service';
 import { LoggerService } from '../common/logger.service';
 
@@ -18,6 +20,10 @@ export class DataService {
     private readonly excelService: ExcelService,
     @InjectRepository(FunctionEntity)
     private readonly functionRepository: Repository<FunctionEntity>,
+    @InjectRepository(PlanScheduleEntity)
+    private readonly planScheduleRepository: Repository<PlanScheduleEntity>,
+    @InjectRepository(PlanScheduleConfigEntity)
+    private readonly planScheduleConfigRepository: Repository<PlanScheduleConfigEntity>,
     private readonly actionService: ActionService,
     private readonly configService: ConfigService,
     private readonly logger: LoggerService,
@@ -941,6 +947,190 @@ export class DataService {
       .reverse(); // 最新的在前
     
     return files;
+  }
+
+  /**
+   * 保存计划排期数据到数据库
+   * @param data 计划排期数据对象
+   */
+  async savePlanScheduleToDatabase(data: any): Promise<any> {
+    if (!this.useDatabase) {
+      throw new Error('数据库未连接，无法保存到数据库');
+    }
+
+    try {
+      // 开始事务
+      const queryRunner = this.functionRepository.manager.connection.createQueryRunner();
+      await queryRunner.connect();
+      await queryRunner.startTransaction();
+
+      try {
+        // 1. 获取所有现有计划（未删除的）
+        const existingPlans = await queryRunner.manager.find(PlanScheduleEntity, {
+          where: { deletedAt: null },
+        });
+        const existingPlanIdMap = new Map<number, PlanScheduleEntity>();
+        existingPlans.forEach(plan => {
+          existingPlanIdMap.set(plan.planId, plan);
+        });
+
+        // 2. 保存计划数据（更新或插入）
+        const plans = data.plans || [];
+        const planIdsToKeep = new Set<number>();
+        const entitiesToSave: PlanScheduleEntity[] = [];
+        const entitiesToInsert: PlanScheduleEntity[] = [];
+
+        for (const plan of plans) {
+          planIdsToKeep.add(plan.id);
+          
+          const existingEntity = existingPlanIdMap.get(plan.id);
+          
+          if (existingEntity) {
+            // 更新已有记录
+            existingEntity.planName = plan.name;
+            existingEntity.startDate = plan.startDate;
+            existingEntity.endDate = plan.endDate;
+            existingEntity.functionId = plan.functionId;
+            existingEntity.functionName = plan.functionName;
+            existingEntity.targetYear = plan.targetYear;
+            existingEntity.developGroup = plan.developGroup;
+            existingEntity.status = plan.status || '未开始';
+            existingEntity.progress = plan.progress || 0;
+            existingEntity.remark = plan.remark;
+            existingEntity.color = plan.color;
+            existingEntity.deletedAt = null; // 确保未删除
+            entitiesToSave.push(existingEntity);
+          } else {
+            // 插入新记录
+            const planEntity = new PlanScheduleEntity();
+            planEntity.planId = plan.id;
+            planEntity.planName = plan.name;
+            planEntity.startDate = plan.startDate;
+            planEntity.endDate = plan.endDate;
+            planEntity.functionId = plan.functionId;
+            planEntity.functionName = plan.functionName;
+            planEntity.targetYear = plan.targetYear;
+            planEntity.developGroup = plan.developGroup;
+            planEntity.status = plan.status || '未开始';
+            planEntity.progress = plan.progress || 0;
+            planEntity.remark = plan.remark;
+            planEntity.color = plan.color;
+            planEntity.deletedAt = null;
+            entitiesToInsert.push(planEntity);
+          }
+        }
+
+        // 批量更新已有记录
+        if (entitiesToSave.length > 0) {
+          await queryRunner.manager.save(PlanScheduleEntity, entitiesToSave);
+        }
+
+        // 批量插入新记录
+        if (entitiesToInsert.length > 0) {
+          await queryRunner.manager.save(PlanScheduleEntity, entitiesToInsert);
+        }
+
+        // 3. 软删除不在新数据中的计划
+        const plansToDelete = existingPlans.filter(plan => !planIdsToKeep.has(plan.planId));
+        if (plansToDelete.length > 0) {
+          for (const planToDelete of plansToDelete) {
+            planToDelete.deletedAt = new Date();
+            await queryRunner.manager.save(PlanScheduleEntity, planToDelete);
+          }
+        }
+
+        // 3. 保存配置数据（更新或插入）
+        let configEntity = await queryRunner.manager.findOne(PlanScheduleConfigEntity, {
+          where: { id: 1 },
+        });
+
+        if (!configEntity) {
+          configEntity = new PlanScheduleConfigEntity();
+          configEntity.id = 1;
+        }
+
+        configEntity.lastPlanId = data.lastPlanId || 0;
+        configEntity.currentYear = data.currentYear || 2026;
+        configEntity.leftColumnWidth = data.leftColumnWidth || 200;
+        configEntity.viewMode = data.viewMode || 'timeline';
+        configEntity.tableWidth = data.tableWidth || 1000;
+
+        await queryRunner.manager.save(PlanScheduleConfigEntity, configEntity);
+
+        // 提交事务
+        await queryRunner.commitTransaction();
+
+        return {
+          count: plans.length,
+          lastPlanId: configEntity.lastPlanId,
+          currentYear: configEntity.currentYear,
+        };
+      } catch (error) {
+        // 回滚事务
+        await queryRunner.rollbackTransaction();
+        throw error;
+      } finally {
+        // 释放连接
+        await queryRunner.release();
+      }
+    } catch (error: any) {
+      throw new Error(`保存计划排期数据到数据库失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 从数据库加载计划排期数据
+   */
+  async loadPlanScheduleFromDatabase(): Promise<any | null> {
+    if (!this.useDatabase) {
+      return null;
+    }
+
+    try {
+      // 1. 加载计划数据（排除已删除的）
+      const planEntities = await this.planScheduleRepository.find({
+        where: { deletedAt: null },
+        order: { planId: 'ASC' },
+      });
+
+      // 2. 加载配置数据
+      const configEntity = await this.planScheduleConfigRepository.findOne({
+        where: { id: 1 },
+      });
+
+      if (!configEntity && planEntities.length === 0) {
+        return null;
+      }
+
+      // 3. 转换为前端格式
+      const plans = planEntities.map(entity => ({
+        id: entity.planId,
+        name: entity.planName,
+        startDate: entity.startDate,
+        endDate: entity.endDate,
+        functionId: entity.functionId,
+        functionName: entity.functionName,
+        targetYear: entity.targetYear,
+        developGroup: entity.developGroup,
+        status: entity.status || '未开始',
+        progress: entity.progress || 0,
+        remark: entity.remark,
+        color: entity.color,
+        createdAt: entity.createdAt?.toISOString(),
+        updatedAt: entity.updatedAt?.toISOString(),
+      }));
+
+      return {
+        plans,
+        lastPlanId: configEntity?.lastPlanId || 0,
+        currentYear: configEntity?.currentYear || 2026,
+        leftColumnWidth: configEntity?.leftColumnWidth || 200,
+        viewMode: configEntity?.viewMode || 'timeline',
+        tableWidth: configEntity?.tableWidth || 1000,
+      };
+    } catch (error: any) {
+      throw new Error(`从数据库加载计划排期数据失败: ${error.message}`);
+    }
   }
 
   /**
