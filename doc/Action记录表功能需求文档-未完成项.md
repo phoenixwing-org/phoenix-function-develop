@@ -91,7 +91,7 @@
 - ✅ 变更详情已展示（可展开/收起）
 - ❌ **缺少筛选功能**
 
-**实现位置**：`frontend/src/components/FunctionDetailView.vue` 第 129-169 行
+**实现位置**：`frontend/src/views/FunctionDetailView.vue`
 
 **建议实现**：
 ```vue
@@ -132,7 +132,7 @@
 - ✅ 状态标签已显示
 - ❌ **缺少筛选和搜索功能**
 
-**实现位置**：`frontend/src/components/FunctionDetailView.vue` 第 70-127 行
+**实现位置**：`frontend/src/views/FunctionDetailView.vue`
 
 **建议实现**：
 ```vue

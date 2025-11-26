@@ -380,7 +380,7 @@ import { useAuthStore } from '../stores/authStore';
 import { useOutputStore } from '../stores/outputStore';
 import { DEFAULT_FUNCTION_LIST_COLUMNS } from '../config/columnConfig';
 import PhoenixPage from '../components/PhoenixPage.vue';
-import FunctionDetailView from '../components/FunctionDetailView.vue';
+import FunctionDetailView from './FunctionDetailView.vue';
 import SortableTableHeader from '../components/SortableTableHeader.vue';
 import { dataApi } from '../api/data';
 import type { FunctionItem } from '../api/data';

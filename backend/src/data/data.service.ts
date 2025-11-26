@@ -98,9 +98,15 @@ export class DataService {
 
   /**
    * 清理 attributes 字段（JSONB）
+   * 注意：当传入 null 时，返回 null 以清空数据库字段；传入 undefined 或空字符串时，返回 undefined 表示不更新
    */
-  private cleanAttributes(value: any): Record<string, any> | undefined {
-    if (value === null || value === undefined || value === '') {
+  private cleanAttributes(value: any): Record<string, any> | null | undefined {
+    // 如果明确传入 null，返回 null 以清空数据库字段
+    if (value === null) {
+      return null;
+    }
+    // undefined 或空字符串表示不更新该字段
+    if (value === undefined || value === '') {
       return undefined;
     }
     // 如果已经是对象，直接返回
@@ -1139,7 +1145,12 @@ export class DataService {
       updateData.fatherFunctionName = this.cleanString(data.fatherFunction);
     }
     if (data.attributes !== undefined) {
-      updateData.attributes = this.cleanAttributes(data.attributes);
+      // 如果前端明确传递 null，需要清空数据库字段
+      if (data.attributes === null) {
+        updateData.attributes = null;
+      } else {
+        updateData.attributes = this.cleanAttributes(data.attributes);
+      }
     }
     if (data.remark !== undefined) {
       updateData.remark = this.cleanString(data.remark) || '';

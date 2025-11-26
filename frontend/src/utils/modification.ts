@@ -74,6 +74,16 @@ export function isValueChanged(oldValue: any, newValue: any): boolean {
   const isObjectType = (val: any) => val !== null && typeof val === 'object' && !Array.isArray(val);
   const isArrayType = Array.isArray;
   
+  // 特殊处理：如果 oldValue 是对象，newValue 是 undefined 或 null，认为有变化
+  if (isObjectType(oldValue) && (newValue === undefined || newValue === null)) {
+    return true;
+  }
+  
+  // 特殊处理：如果 oldValue 是 undefined 或 null，newValue 是对象，认为有变化
+  if ((oldValue === undefined || oldValue === null) && isObjectType(newValue)) {
+    return true;
+  }
+  
   if (isObjectType(oldValue) || isObjectType(newValue)) {
     // 如果一个是对象另一个不是，认为有变化
     if (isObjectType(oldValue) !== isObjectType(newValue)) {
@@ -280,9 +290,15 @@ export function calculateModifiedFields(
   const updateData: Partial<FunctionItem> = {};
 
   // 确定要检查的字段列表
-  const fieldsToCheck = onlyEditableFields 
-    ? EDITABLE_FIELDS 
+  // 注意：如果 newData 中某个字段是 undefined，Object.keys 不会包含它，所以需要显式检查 attributes
+  const baseFields = onlyEditableFields 
+    ? [...EDITABLE_FIELDS] as Array<keyof FunctionItem>
     : [...new Set([...Object.keys(originalItem), ...Object.keys(newData)])] as Array<keyof FunctionItem>;
+  
+  // 确保 attributes 字段被包含（即使 newData 中没有，因为可能是 undefined）
+  const fieldsToCheck: Array<keyof FunctionItem> = baseFields.includes('attributes' as keyof FunctionItem) 
+    ? baseFields 
+    : [...baseFields, 'attributes' as keyof FunctionItem];
 
   // 遍历字段，找出真正变化的字段
   for (const key of fieldsToCheck) {
@@ -299,6 +315,13 @@ export function calculateModifiedFields(
       if (clearableStringFields.includes(key as string)) {
         if (newValue === null || newValue === undefined || newValue === '') {
           updateData[key] = '' as any;
+        } else {
+          updateData[key] = newValue;
+        }
+      } else if (key === 'attributes') {
+        // 特殊处理 attributes：如果从有值变为 undefined，传递 null 给后端
+        if (oldValue && (newValue === undefined || newValue === null)) {
+          updateData[key] = null as any;
         } else {
           updateData[key] = newValue;
         }

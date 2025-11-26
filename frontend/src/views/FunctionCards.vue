@@ -431,7 +431,7 @@ import { useTabStore } from '../stores/tabStore';
 import { useAuthStore } from '../stores/authStore';
 import { useOutputStore } from '../stores/outputStore';
 import PhoenixPage from '../components/PhoenixPage.vue';
-import FunctionDetailView from '../components/FunctionDetailView.vue';
+import FunctionDetailView from './FunctionDetailView.vue';
 import { dataApi } from '../api/data';
 import type { FunctionItem } from '../api/data';
 

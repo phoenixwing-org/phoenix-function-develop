@@ -1,191 +1,175 @@
 <template>
-  <PhoenixPage
-    :title="pageTitle"
-    :attributes-expanded="attributesExpanded"
-    :attributes-width="400"
-    config-key="function-detail"
-    @update:attributes-expanded="attributesExpanded = $event"
-    class="function-detail-page"
-  >
+  <PhoenixPage :title="pageTitle" :attributes-expanded="attributesExpanded" :attributes-width="400"
+    config-key="function-detail" @update:attributes-expanded="attributesExpanded = $event" class="function-detail-page">
+    <template #titleCenter>
+      <el-tag v-if="isNew" type="success">新建模式</el-tag>
+      <el-tag v-else-if="editMode" type="primary">编辑模式</el-tag>
+      <el-tag v-else type="info">详情模式</el-tag>
+    </template>
     <template #titleActions>
       <template v-if="!editMode">
         <el-button type="primary" @click="handleEdit">
-          <el-icon><Edit /></el-icon>
+          <el-icon>
+            <Edit />
+          </el-icon>
           编辑
         </el-button>
         <el-button @click="handleClose">
-          <el-icon><Close /></el-icon>
+          <el-icon>
+            <Close />
+          </el-icon>
           关闭
         </el-button>
         <el-button type="default" size="small" @click="handleRefresh" title="刷新">
-          <el-icon><Refresh /></el-icon>
+          <el-icon>
+            <Refresh />
+          </el-icon>
           刷新
         </el-button>
       </template>
       <template v-else>
         <el-button type="primary" @click="handleSave" :disabled="!hasChanges">
-          <el-icon><Check /></el-icon>
+          <el-icon>
+            <Check />
+          </el-icon>
           确定
         </el-button>
         <el-button @click="handleCancel">
-          <el-icon><Close /></el-icon>
+          <el-icon>
+            <Close />
+          </el-icon>
           取消
         </el-button>
       </template>
     </template>
 
     <template #main>
-      <!-- 详情模式 -->
-      <div v-if="!editMode" class="detail-view">
-        <div class="main-content-scroll">
+      <div class="main-content-scroll">
+        <el-form :model="formData" :rules="formRules" ref="formRef" label-width="0">
           <!-- 备注 -->
-          <el-card class="info-card" shadow="never">
+          <el-card class="info-card" shadow="never"
+            :body-style="(!editMode && !functionData?.remark) ? { display: 'none' } : {}">
             <template #header>
               <div class="card-header">
                 <span class="card-title">备注</span>
+                <el-tag v-if="!functionData?.remark" type="danger">无备注</el-tag>
               </div>
             </template>
-            <div class="remark-content">{{ functionData?.remark || '暂无备注' }}</div>
+            <!-- 详情模式 -->
+            <div v-if="!editMode && functionData?.remark" class="remark-content">{{ functionData.remark }}</div>
+            <!-- 编辑模式 -->
+            <el-form-item v-else prop="remark" :class="{ 'field-changed': isFieldChanged('remark') }">
+              <el-input v-model="formData.remark" type="textarea" :rows="6" placeholder="请输入备注信息"
+                :class="{ 'input-changed': isFieldChanged('remark') }" />
+            </el-form-item>
           </el-card>
 
           <!-- 需求详情 -->
-          <el-card class="info-card" shadow="never">
+          <el-card class="info-card" shadow="never"
+            :body-style="(!editMode && !functionData?.requirementDetail) ? { display: 'none' } : {}">
             <template #header>
               <div class="card-header">
                 <span class="card-title">需求详情</span>
                 <span class="card-hint">（Markdown 格式）</span>
-                <div class="card-header-actions" v-if="functionData?.requirementDetail">
+                <el-tag v-if="!(functionData?.requirementDetail)" type="danger">无需求</el-tag>
+                <div class="card-header-actions" v-if="editMode || functionData?.requirementDetail">
                   <el-radio-group v-model="requirementDetailViewMode" size="small">
                     <el-radio-button label="source">源码</el-radio-button>
                     <el-radio-button label="preview">预览</el-radio-button>
                   </el-radio-group>
-                </div>
-              </div>
-            </template>
-            <div v-if="functionData?.requirementDetail">
-              <!-- 源码模式 -->
-              <el-input
-                v-if="requirementDetailViewMode === 'source'"
-                :model-value="functionData.requirementDetail"
-                type="textarea"
-                :rows="10"
-                readonly
-                class="requirement-detail-readonly"
-              />
-              <!-- 预览模式 -->
-              <div
-                v-else
-                class="requirement-detail-preview"
-                v-html="requirementDetailHtml"
-              ></div>
-            </div>
-            <div v-else class="empty-content">暂无需求详情</div>
-          </el-card>
-
-          <!-- 评估记录 -->
-          <el-card class="info-card" shadow="never">
-            <template #header>
-              <div class="card-header">
-                <span class="card-title">评估记录</span>
-                <div class="card-header-actions">
-                  <el-button type="success" size="small" @click="showAdoptAverageDialog" :disabled="evaluations.length <= 1">
-                    采纳平均值
-                  </el-button>
-                  <el-button type="primary" size="small" @click="showEvaluationDialog">
-                    <el-icon><Plus /></el-icon>
-                    进行评估
+                  <el-button v-if="editMode && requirementDetailViewMode === 'source'" type="default" size="small"
+                    @click="handleOptimizeRequirement" title="优化标题级别（使最小级别为4）">
+                    优化
                   </el-button>
                 </div>
               </div>
             </template>
-            <div v-if="evaluations.length === 0" class="empty-content">暂无评估记录</div>
-            <div v-else class="evaluations-list">
-              <div v-for="(evaluation, index) in evaluations" :key="evaluation.id" class="evaluation-item" :class="{ 'evaluation-item-adopted': functionData?.adoptedEvaluationId === evaluation.id }">
-                <div class="evaluation-item-content">
-                  <span class="evaluation-index">#{{ index + 1 }}</span>
-                  <span class="evaluation-evaluator">{{ evaluation.evaluator }}</span>
-                  <span class="evaluation-time">{{ formatDateTime(evaluation.evaluatedAt) }}</span>
-                  <span v-if="evaluation.personMonths" class="evaluation-value evaluation-value-personMonths">人月：{{ evaluation.personMonths }}</span>
-                  <span v-if="evaluation.outsourceCost" class="evaluation-value evaluation-value-outsourceCost">费用：{{ (evaluation.outsourceCost / 10000).toFixed(2) }}万元</span>
-                  <el-tag v-if="functionData?.adoptedEvaluationId === evaluation.id" type="warning" size="small">已采纳</el-tag>
-                  <el-tag v-if="evaluation.status === 'archived'" type="success" size="small">已归档</el-tag>
-                  <el-tag v-if="functionData?.adoptedEvaluationId !== evaluation.id && evaluation.status !== 'archived'" type="info" size="small">草稿</el-tag>
-                  <span v-if="evaluation.reason" class="evaluation-reason">{{ evaluation.reason }}</span>
-                </div>
-                <div class="evaluation-actions">
-                  <el-button v-if="functionData?.adoptedEvaluationId !== evaluation.id" link type="success" size="small" @click="handleAdoptEvaluation(evaluation)">采纳</el-button>
-                  <el-button v-if="evaluation.status !== 'archived'" link type="primary" size="small" @click="handleEditEvaluation(evaluation)">编辑</el-button>
-                  <el-button v-if="evaluation.status !== 'archived'" link type="info" size="small" @click="handleArchiveEvaluation(evaluation)">归档</el-button>
-                  <el-button v-if="evaluation.status !== 'archived'" link type="danger" size="small" @click="handleDeleteEvaluation(evaluation.id)">删除</el-button>
+            <!-- 详情模式 -->
+            <template v-if="!editMode">
+              <div v-if="functionData?.requirementDetail">
+                <!-- 源码模式 -->
+                <el-input v-if="requirementDetailViewMode === 'source'" :model-value="functionData.requirementDetail"
+                  type="textarea" :autosize="{ minRows: 10, maxRows: 30 }" readonly
+                  class="requirement-detail-readonly" />
+                <!-- 预览模式 -->
+                <div v-else class="requirement-detail-preview" v-html="requirementDetailHtml"></div>
+              </div>
+            </template>
+            <!-- 编辑模式 -->
+            <el-form-item v-else prop="requirementDetail"
+              :class="{ 'field-changed': isFieldChanged('requirementDetail') }">
+              <div class="requirement-detail-edit-wrapper" style="min-height: 300px;">
+                <!-- 源码模式：可编辑 -->
+                <el-input v-if="requirementDetailViewMode === 'source'" v-model="formData.requirementDetail"
+                  type="textarea" :autosize="{ minRows: 10, maxRows: 30 }" placeholder="请输入需求详情（Markdown格式）"
+                  :class="{ 'input-changed': isFieldChanged('requirementDetail') }"
+                  class="requirement-detail-textarea" />
+                <!-- 预览模式：只读预览 -->
+                <div v-else class="requirement-detail-preview requirement-detail-preview-edit"
+                  v-html="requirementDetailEditHtml">
                 </div>
               </div>
-            </div>
+            </el-form-item>
           </el-card>
-        </div>
-      </div>
+        </el-form>
 
-      <!-- 编辑模式 -->
-      <div v-else class="edit-view">
-        <el-form :model="formData" label-width="120px" :rules="formRules" ref="formRef">
-          <el-form-item label="功能名称" prop="function" :class="{ 'field-changed': isFieldChanged('function') }">
-            <el-input v-model="formData.function" placeholder="请输入功能名称" :class="{ 'input-changed': isFieldChanged('function') }" />
-          </el-form-item>
-          <el-form-item label="备注" :class="{ 'field-changed': isFieldChanged('remark') }">
-            <el-input
-              v-model="formData.remark"
-              type="textarea"
-              :rows="6"
-              placeholder="请输入备注信息"
-              :class="{ 'input-changed': isFieldChanged('remark') }"
-            />
-          </el-form-item>
-          <el-form-item :class="{ 'field-changed': isFieldChanged('requirementDetail') }">
-            <template #label>
-              <div style="display: flex; flex-direction: column; gap: 8px;">
-                <div style="display: flex; align-items: center; gap: 12px;">
-                  <span>需求详情（Markdown 格式）</span>
-                  <el-radio-group v-model="requirementDetailViewMode" size="small">
-                    <el-radio-button label="source">源码</el-radio-button>
-                    <el-radio-button label="preview">预览</el-radio-button>
-                  </el-radio-group>
-                </div>
-                <el-button 
-                  v-if="requirementDetailViewMode === 'source'"
-                  type="default" 
-                  size="small" 
-                  @click="handleOptimizeRequirement"
-                  title="优化标题级别（使最小级别为4）"
-                  style="width: fit-content;"
-                >
-                  优化
+        <!-- 评估记录（新建模式不显示） -->
+        <el-card v-if="!isNew" class="info-card" shadow="never">
+          <template #header>
+            <div class="card-header">
+              <span class="card-title">评估记录</span>
+              <div class="card-header-actions">
+                <el-button type="success" size="small" @click="showAdoptAverageDialog"
+                  :disabled="evaluations.length <= 1">
+                  采纳平均值
+                </el-button>
+                <el-button type="primary" size="small" @click="showEvaluationDialog">
+                  <el-icon>
+                    <Plus />
+                  </el-icon>
+                  进行评估
                 </el-button>
               </div>
-            </template>
-            <div>
-              <!-- 源码模式：可编辑 -->
-              <el-input
-                v-if="requirementDetailViewMode === 'source'"
-                v-model="formData.requirementDetail"
-                type="textarea"
-                :rows="15"
-                placeholder="请输入需求详情（Markdown格式）"
-                :class="{ 'input-changed': isFieldChanged('requirementDetail') }"
-              />
-              <!-- 预览模式：只读预览 -->
-              <div
-                v-else
-                class="requirement-detail-preview requirement-detail-preview-edit"
-                v-html="requirementDetailEditHtml"
-              ></div>
             </div>
-          </el-form-item>
-        </el-form>
+          </template>
+          <div v-if="evaluations.length === 0" class="empty-content">暂无评估记录</div>
+          <div v-else class="evaluations-list">
+            <div v-for="(evaluation, index) in evaluations" :key="evaluation.id" class="evaluation-item"
+              :class="{ 'evaluation-item-adopted': functionData?.adoptedEvaluationId === evaluation.id }">
+              <div class="evaluation-item-content">
+                <span class="evaluation-index">#{{ index + 1 }}</span>
+                <span class="evaluation-evaluator">{{ evaluation.evaluator }}</span>
+                <span class="evaluation-time">{{ formatDateTime(evaluation.evaluatedAt) }}</span>
+                <span v-if="evaluation.personMonths" class="evaluation-value evaluation-value-personMonths">人月：{{
+                  evaluation.personMonths }}</span>
+                <span v-if="evaluation.outsourceCost" class="evaluation-value evaluation-value-outsourceCost">费用：{{
+                  (evaluation.outsourceCost / 10000).toFixed(2) }}万元</span>
+                <el-tag v-if="functionData?.adoptedEvaluationId === evaluation.id" type="warning"
+                  size="small">已采纳</el-tag>
+                <el-tag v-if="evaluation.status === 'archived'" type="success" size="small">已归档</el-tag>
+                <el-tag v-if="functionData?.adoptedEvaluationId !== evaluation.id && evaluation.status !== 'archived'"
+                  type="info" size="small">草稿</el-tag>
+                <span v-if="evaluation.reason" class="evaluation-reason">{{ evaluation.reason }}</span>
+              </div>
+              <div class="evaluation-actions">
+                <el-button v-if="functionData?.adoptedEvaluationId !== evaluation.id" link type="success" size="small"
+                  @click="handleAdoptEvaluation(evaluation)">采纳</el-button>
+                <el-button v-if="evaluation.status !== 'archived'" link type="primary" size="small"
+                  @click="handleEditEvaluation(evaluation)">编辑</el-button>
+                <el-button v-if="evaluation.status !== 'archived'" link type="info" size="small"
+                  @click="handleArchiveEvaluation(evaluation)">归档</el-button>
+                <el-button v-if="evaluation.status !== 'archived'" link type="danger" size="small"
+                  @click="handleDeleteEvaluation(evaluation.id)">删除</el-button>
+              </div>
+            </div>
+          </div>
+        </el-card>
       </div>
     </template>
 
     <template #attributes>
-      <!-- 详情模式 -->
-      <template v-if="!editMode">
+      <el-form :model="formData" label-width="100px" size="small" label-position="left" class="edit-form" ref="formRef"
+        :rules="formRules">
         <!-- ID -->
         <div class="attributes-section">
           <div class="info-item-row">
@@ -193,354 +177,277 @@
             <span class="info-value">{{ functionData?.id || '-' }}</span>
           </div>
         </div>
-
-        <el-divider />
-
-        <!-- 对标软件 -->
+        <!-- 功能名称 -->
         <div class="attributes-section">
-          <div class="info-item-row">
-            <span class="info-label">对标软件：</span>
-            <span class="info-value">{{ functionData?.competitor || '-' }}</span>
-          </div>
-          <div class="info-item-row" v-if="functionData?.competitorMore">
-            <span class="info-label">多个竞争方：</span>
-            <span class="info-value">{{ functionData.competitorMore }}</span>
-          </div>
+          <el-form-item label="功能名称：" prop="function" class="edit-form-item-row"
+            :class="{ 'field-changed': isFieldChanged('function') }">
+            <!-- 详情模式 -->
+            <span v-if="!editMode" class="info-value">{{ functionData?.function || '-' }}</span>
+            <!-- 编辑模式 -->
+            <el-input v-else v-model="formData.function" placeholder="请输入功能名称" size="small"
+              :class="{ 'input-changed': isFieldChanged('function') }" />
+          </el-form-item>
         </div>
-
-        <el-divider />
 
         <!-- 目标年份 -->
         <div class="attributes-section">
-          <div class="info-item-row">
-            <span class="info-label">目标年份：</span>
-            <span class="info-value">{{ functionData?.targetYear || '-' }}</span>
-          </div>
+          <el-form-item label="目标年份：" class="edit-form-item-row"
+            :class="{ 'field-changed': isFieldChanged('targetYear') }">
+            <!-- 详情模式 -->
+            <span v-if="!editMode" class="info-value">{{ functionData?.targetYear || '-' }}</span>
+            <!-- 编辑模式 -->
+            <el-input-number v-else v-model="formData.targetYear" :min="2000" :max="2100" style="width: 100%;"
+              size="small" :class="{ 'input-changed': isFieldChanged('targetYear') }" />
+          </el-form-item>
         </div>
 
         <el-divider />
 
-        <!-- 分类标签 -->
         <div class="attributes-section">
-          <div class="info-item-row">
-            <span class="info-label">标签：</span>
-            <el-tag v-if="functionData?.tag" size="small">{{ functionData.tag }}</el-tag>
-            <span v-else class="info-value">-</span>
-          </div>
-          <div class="info-item-row">
-            <span class="info-label">自定义分组：</span>
-            <el-tag v-if="functionData?.clientGroup" type="success" size="small">{{ functionData.clientGroup }}</el-tag>
-            <span v-else class="info-value">-</span>
-          </div>
-          <div class="info-item-row">
-            <span class="info-label">开发分组：</span>
-            <el-tag v-if="functionData?.developGroup" type="warning" size="small">{{ functionData.developGroup }}</el-tag>
-            <span v-else class="info-value">-</span>
-          </div>
-          <div class="info-item-row" v-if="functionData?.phase">
-            <span class="info-label">阶段：</span>
-            <el-tag type="info" size="small">{{ functionData.phase }}</el-tag>
-          </div>
+          <!-- 阶段 -->
+          <el-form-item label="阶段：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('phase') }">
+            <!-- 详情模式 -->
+            <template v-if="!editMode">
+              <el-tag v-if="functionData?.phase" type="info" size="small">{{ functionData.phase }}</el-tag>
+              <span v-else class="info-value">-</span>
+            </template>
+            <!-- 编辑模式 -->
+            <el-select v-else v-model="formData.phase" filterable allow-create placeholder="请选择或输入" style="width: 100%;"
+              size="small" :class="{ 'input-changed': isFieldChanged('phase') }">
+              <el-option v-for="item in configOptions.phases" :key="item" :label="item" :value="item" />
+            </el-select>
+          </el-form-item>
+
+          <!-- 分类标签 -->
+          <el-form-item label="标签：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('tag') }">
+            <!-- 详情模式 -->
+            <template v-if="!editMode">
+              <el-tag v-if="functionData?.tag" size="small">{{ functionData.tag }}</el-tag>
+              <span v-else class="info-value">-</span>
+            </template>
+            <!-- 编辑模式 -->
+            <el-select v-else v-model="formData.tag" filterable allow-create clearable placeholder="请选择或输入"
+              style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('tag') }">
+              <el-option v-for="item in configOptions.tags" :key="item" :label="item" :value="item" />
+            </el-select>
+          </el-form-item>
+
+          <!-- 自定义分组 -->
+          <el-form-item label="自定义分组：" class="edit-form-item-row"
+            :class="{ 'field-changed': isFieldChanged('clientGroup') }">
+            <!-- 详情模式 -->
+            <template v-if="!editMode">
+              <el-tag v-if="functionData?.clientGroup" type="success" size="small">{{ functionData.clientGroup
+                }}</el-tag>
+              <span v-else class="info-value">-</span>
+            </template>
+            <!-- 编辑模式 -->
+            <el-select v-else v-model="formData.clientGroup" filterable allow-create placeholder="请选择或输入"
+              style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('clientGroup') }">
+              <el-option v-for="item in configOptions.clientGroups" :key="item" :label="item" :value="item" />
+            </el-select>
+          </el-form-item>
+
+          <!-- 开发分组 -->
+          <el-form-item label="开发分组：" class="edit-form-item-row"
+            :class="{ 'field-changed': isFieldChanged('developGroup') }">
+            <!-- 详情模式 -->
+            <template v-if="!editMode">
+              <el-tag v-if="functionData?.developGroup" type="warning" size="small">{{ functionData.developGroup
+                }}</el-tag>
+              <span v-else class="info-value">-</span>
+            </template>
+            <!-- 编辑模式 -->
+            <el-select v-else v-model="formData.developGroup" filterable allow-create placeholder="请选择或输入"
+              style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('developGroup') }">
+              <el-option v-for="item in configOptions.developGroups" :key="item" :label="item" :value="item" />
+            </el-select>
+          </el-form-item>
+
+          <!-- 对标软件 -->
+          <el-form-item label="对标软件：" class="edit-form-item-row"
+            :class="{ 'field-changed': isFieldChanged('competitor') }">
+            <!-- 详情模式 -->
+            <span v-if="!editMode" class="info-value">{{ functionData?.competitor || '-' }}</span>
+            <!-- 编辑模式 -->
+            <el-select v-else v-model="formData.competitor" filterable allow-create placeholder="请选择或输入"
+              style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('competitor') }">
+              <el-option v-for="item in configOptions.competitors" :key="item" :label="item" :value="item" />
+            </el-select>
+          </el-form-item>
+
+          <!-- 多个竞争方 -->
+          <el-form-item label="多个竞争方：" class="edit-form-item-row"
+            :class="{ 'field-changed': isFieldChanged('competitorMore') }">
+            <!-- 详情模式 -->
+            <span v-if="!editMode" class="info-value">{{ functionData?.competitorMore || '-' }}</span>
+            <!-- 编辑模式 -->
+            <el-input v-else v-model="formData.competitorMore" placeholder="多个竞争方，用逗号分隔" size="small"
+              :class="{ 'input-changed': isFieldChanged('competitorMore') }" />
+          </el-form-item>
         </div>
 
         <el-divider />
 
         <!-- 成本信息 -->
-        <div class="attributes-section">
-          <div class="info-item-row">
-            <span class="info-label">人月数：</span>
-            <span class="info-value">{{ functionData?.personMonths ?? '-' }}</span>
-          </div>
-          <div class="info-item-row">
-            <span class="info-label">外包费用：</span>
-            <span class="info-value">{{ formatOutsourceCost(functionData?.outsourceCost) }}</span>
-          </div>
-        </div>
-
-        <el-divider />
-
-
-        <!-- 关联信息 -->
-        <div class="attributes-section" v-if="functionData?.fatherFunctionId || functionData?.fatherFunction">
-          <div class="info-item-row" v-if="functionData?.fatherFunctionId">
-            <span class="info-label">父功能ID：</span>
-            <span class="info-value">{{ functionData.fatherFunctionId }}</span>
-          </div>
-          <div class="info-item-row" v-if="functionData?.fatherFunction">
-            <span class="info-label">父功能名称：</span>
-            <span class="info-value">{{ functionData.fatherFunction }}</span>
-          </div>
-        </div>
-
-        <el-divider v-if="functionData?.adoptedEvaluationId" />
-
-        <!-- 采纳评估 -->
-        <div class="attributes-section" v-if="functionData?.adoptedEvaluationId">
+        <div v-if="!editMode" class="attributes-section">
           <div class="info-item-row">
             <span class="info-label">采纳评估ID：</span>
-            <span class="info-value">{{ functionData.adoptedEvaluationId }}</span>
+            <span class="info-value">{{ functionData?.adoptedEvaluationId ? functionData.adoptedEvaluationId.toString()
+              : '-'
+            }}</span>
           </div>
+          <div class="info-item-row">
+            <span class="info-label">采纳评估人：</span>
+            <span class="info-value">{{ functionData?.adoptedEvaluator ?? '-' }}</span>
+          </div>
+          <el-form-item label="人月数：" class="edit-form-item-row">
+            <!-- 详情模式 -->
+            <span class="info-value">{{ functionData?.personMonths ?? '-' }}</span>
+          </el-form-item>
+
+          <el-form-item label="外包费用：" class="edit-form-item-row">
+            <!-- 详情模式 -->
+            <span class="info-value">{{ formatOutsourceCost(functionData?.outsourceCost) }}</span>
+          </el-form-item>
         </div>
 
-        <el-divider v-if="functionData?.attributes && Object.keys(functionData.attributes).length > 0" />
+        <el-divider
+          v-if="(editMode && (formData.fatherFunctionId || formData.fatherFunction)) || (!editMode && (functionData?.fatherFunctionId || functionData?.fatherFunction))" />
+
+        <!-- 关联信息 -->
+        <div class="attributes-section"
+          v-if="(editMode && (formData.fatherFunctionId || formData.fatherFunction)) || (!editMode && (functionData?.fatherFunctionId || functionData?.fatherFunction))">
+          <el-form-item label="父功能ID：" class="edit-form-item-row"
+            :class="{ 'field-changed': isFieldChanged('fatherFunctionId') }">
+            <!-- 详情模式 -->
+            <span v-if="!editMode" class="info-value">{{ functionData?.fatherFunctionId || '-' }}</span>
+            <!-- 编辑模式 -->
+            <el-input-number v-else v-model="formData.fatherFunctionId" :min="0" placeholder="父功能ID"
+              style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('fatherFunctionId') }" />
+          </el-form-item>
+
+          <el-form-item label="父功能名称：" class="edit-form-item-row"
+            :class="{ 'field-changed': isFieldChanged('fatherFunction') }">
+            <!-- 详情模式 -->
+            <span v-if="!editMode" class="info-value">{{ functionData?.fatherFunction || '-' }}</span>
+            <!-- 编辑模式 -->
+            <el-input v-else v-model="formData.fatherFunction" placeholder="父功能名称" size="small"
+              :class="{ 'input-changed': isFieldChanged('fatherFunction') }" />
+          </el-form-item>
+        </div>
 
         <!-- 扩展属性 -->
-        <div class="attributes-section">
+        <el-divider v-if="!editMode" />
+        <div class="attributes-section" :class="{ 'field-changed': isFieldChanged('attributes') }">
           <div class="card-header" style="margin-bottom: 12px;">
             <span class="card-title">扩展属性</span>
+            <span class="info-value" style="margin-left: 8px; color: #909399; font-size: 12px;">
+              {{ attributesCount > 0 ? `${attributesCount}个属性` : '无扩展属性' }}
+            </span>
+            <el-button v-if="editMode" type="primary" size="small" @click="handleAddAttribute"
+              :icon="Plus">添加属性</el-button>
           </div>
-          <div v-if="!functionData?.attributes || Object.keys(functionData.attributes).length === 0" class="empty-content" style="padding: 20px 0; text-align: center; color: #909399;">
-            暂无扩展属性
-          </div>
-          <div v-else class="attributes-list">
-            <div v-for="(value, key) in functionData.attributes" :key="key" class="attribute-item">
-              <span class="attribute-key">{{ key }}：</span>
-              <span class="attribute-value">{{ typeof value === 'object' ? JSON.stringify(value) : String(value) }}</span>
-            </div>
-          </div>
-        </div>
-
-        <el-divider />
-
-        <!-- 操作记录 -->
-        <div class="attributes-section">
-          <div class="card-header" style="margin-bottom: 12px;">
-            <span class="card-title">操作记录</span>
-            <el-button type="default" size="small" text @click="loadActions" title="刷新操作记录">
-              <el-icon><Refresh /></el-icon>
-            </el-button>
-          </div>
-          <div v-if="actions.length === 0" class="empty-content" style="padding: 20px 0; text-align: center; color: #909399;">暂无操作记录</div>
-          <div v-else class="actions-list">
-            <div v-for="action in actions" :key="action.id" class="action-item">
-              <div class="action-header">
-                <el-tag :type="getActionTypeTag(action.actionType)" size="small">
-                  {{ getActionTypeLabel(action.actionType) }}
-                </el-tag>
-                <span class="action-author">{{ action.author || '未知' }}</span>
-                <span class="action-time">{{ formatDateTime(action.createdAt) }}</span>
+          <!-- 详情模式 -->
+          <template v-if="!editMode">
+            <div v-if="attributesCount > 0" class="attributes-list">
+              <div v-for="(value, key) in (functionData?.attributes || {})" :key="key" class="attribute-item">
+                <span class="attribute-key">{{ key }}：</span>
+                <span class="attribute-value">{{ typeof value === 'object' ? JSON.stringify(value) : String(value)
+                  }}</span>
               </div>
-              <div v-if="action.description" class="action-description">{{ action.description }}</div>
-              <el-collapse v-if="Object.keys(action.changes).length > 0" class="action-changes">
-                <el-collapse-item title="查看变更详情" name="changes">
-                  <div v-for="(change, field) in action.changes" :key="field" class="change-item">
-                    <span class="change-field">{{ field }}:</span>
-                    <span class="change-old">{{ formatChangeValue(change[0]) }}</span>
-                    <el-icon class="change-arrow"><ArrowRight /></el-icon>
-                    <span class="change-new">{{ formatChangeValue(change[1]) }}</span>
-                  </div>
-                </el-collapse-item>
-              </el-collapse>
             </div>
-          </div>
-        </div>
-      </template>
-
-      <!-- 编辑模式 -->
-      <template v-else>
-        <el-form :model="formData" label-width="100px" size="small" label-position="left" class="edit-form">
-          <div class="attributes-section">
-            <el-form-item label="ID：" v-if="functionData?.id" class="edit-form-item-row">
-              <el-input :value="functionData.id" disabled size="small" />
-            </el-form-item>
-          </div>
-
-          <el-divider />
-
-          <div class="attributes-section">
-            <el-form-item label="对标软件：" class="edit-form-item-row">
-              <el-select v-model="formData.competitor" filterable allow-create placeholder="请选择或输入" style="width: 100%;" size="small">
-                <el-option
-                  v-for="item in configOptions.competitors"
-                  :key="item"
-                  :label="item"
-                  :value="item"
-                />
-              </el-select>
-            </el-form-item>
-
-            <el-form-item label="多个竞争方：" class="edit-form-item-row">
-              <el-input v-model="formData.competitorMore" placeholder="多个竞争方，用逗号分隔" size="small" />
-            </el-form-item>
-          </div>
-
-          <el-divider />
-
-          <div class="attributes-section">
-            <el-form-item label="目标年份：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('targetYear') }">
-              <el-input-number v-model="formData.targetYear" :min="2000" :max="2100" style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('targetYear') }" />
-            </el-form-item>
-          </div>
-
-          <el-divider />
-
-          <div class="attributes-section">
-            <el-form-item label="标签：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('tag') }">
-              <el-select v-model="formData.tag" filterable allow-create clearable placeholder="请选择或输入" style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('tag') }">
-                <el-option
-                  v-for="item in configOptions.tags"
-                  :key="item"
-                  :label="item"
-                  :value="item"
-                />
-              </el-select>
-            </el-form-item>
-
-            <el-form-item label="自定义分组：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('clientGroup') }">
-              <el-select v-model="formData.clientGroup" filterable allow-create placeholder="请选择或输入" style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('clientGroup') }">
-                <el-option
-                  v-for="item in configOptions.clientGroups"
-                  :key="item"
-                  :label="item"
-                  :value="item"
-                />
-              </el-select>
-            </el-form-item>
-
-            <el-form-item label="开发分组：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('developGroup') }">
-              <el-select v-model="formData.developGroup" filterable allow-create placeholder="请选择或输入" style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('developGroup') }">
-                <el-option
-                  v-for="item in configOptions.developGroups"
-                  :key="item"
-                  :label="item"
-                  :value="item"
-                />
-              </el-select>
-            </el-form-item>
-
-            <el-form-item label="阶段：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('phase') }">
-              <el-select v-model="formData.phase" filterable allow-create placeholder="请选择或输入" style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('phase') }">
-                <el-option
-                  v-for="item in configOptions.phases"
-                  :key="item"
-                  :label="item"
-                  :value="item"
-                />
-              </el-select>
-            </el-form-item>
-          </div>
-
-          <el-divider />
-
-          <div class="attributes-section">
-            <el-form-item label="人月数：" class="edit-form-item-row">
-              <el-input-number v-model="formData.personMonths" :min="0" :precision="1" placeholder="人月数（请通过评估功能设置）" style="width: 100%;" size="small" disabled />
-              <div class="field-hint">提示：人月数需要通过评估功能设置，不能直接编辑</div>
-            </el-form-item>
-
-            <el-form-item label="外包费用（万元）：" class="edit-form-item-row">
-              <el-input-number v-model="formDataOutsourceCostWan" :min="0" :precision="1" placeholder="外包费用（万元）（请通过评估功能设置）" style="width: 100%;" size="small" disabled />
-              <div class="field-hint">提示：外包费用需要通过评估功能设置，不能直接编辑</div>
-            </el-form-item>
-          </div>
-
-          <el-divider v-if="formData.fatherFunctionId || formData.fatherFunction" />
-
-          <div class="attributes-section" v-if="formData.fatherFunctionId || formData.fatherFunction">
-            <el-form-item label="父功能ID：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('fatherFunctionId') }">
-              <el-input-number v-model="formData.fatherFunctionId" :min="0" placeholder="父功能ID" style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('fatherFunctionId') }" />
-            </el-form-item>
-
-            <el-form-item label="父功能名称：" class="edit-form-item-row" :class="{ 'field-changed': isFieldChanged('fatherFunction') }">
-              <el-input v-model="formData.fatherFunction" placeholder="父功能名称" size="small" :class="{ 'input-changed': isFieldChanged('fatherFunction') }" />
-            </el-form-item>
-          </div>
-
-          <el-divider />
-
-          <!-- 扩展属性编辑 -->
-          <div class="attributes-section">
-            <div class="card-header" style="margin-bottom: 12px;">
-              <span class="card-title">扩展属性</span>
-              <el-button type="primary" size="small" @click="handleAddAttribute" :icon="Plus">添加属性</el-button>
-            </div>
-            <div v-if="attributeKeys.length === 0" class="empty-content" style="padding: 20px 0; text-align: center; color: #909399;">
+          </template>
+          <!-- 编辑模式 -->
+          <template v-else>
+            <div v-if="attributeKeys.length === 0" class="empty-content"
+              style="padding: 20px 0; text-align: center; color: #909399;">
               暂无扩展属性，点击"添加属性"按钮添加
             </div>
             <div v-else class="attributes-edit-list">
               <div v-for="(key, index) in attributeKeys" :key="`attr-${index}-${key}`" class="attribute-edit-item">
-                <el-input
-                  v-model="attributeKeys[index]"
-                  placeholder="属性名"
-                  size="small"
-                  style="width: 150px; margin-right: 8px;"
-                  @input="handleAttributeKeyInput(index)"
-                  @blur="handleAttributeKeyChange(key, index)"
-                />
-                <el-input
-                  v-model="attributeValues[index]"
-                  placeholder="属性值"
-                  size="small"
-                  style="flex: 1; margin-right: 8px;"
-                  @input="handleAttributeValueChange(key, index)"
-                />
-                <el-button
-                  type="danger"
-                  size="small"
-                  :icon="Delete"
-                  @click="handleRemoveAttributeByIndex(index)"
-                  circle
-                />
+                <el-input v-model="attributeKeys[index]" placeholder="属性名" size="small"
+                  style="width: 150px; margin-right: 8px;" @input="handleAttributeKeyInput(index)"
+                  @blur="handleAttributeKeyChange(key, index)" />
+                <el-input v-model="attributeValues[index]" placeholder="属性值" size="small"
+                  style="flex: 1; margin-right: 8px;" @input="handleAttributeValueChange(key, index)" />
+                <el-button type="danger" size="small" :icon="Delete" @click="handleRemoveAttributeByIndex(index)"
+                  circle />
               </div>
             </div>
+          </template>
+        </div>
+      </el-form>
+
+      <!-- 编辑模式下提示 -->
+      <div v-if="editMode" class="field-hint">
+        <el-divider />
+        提示：人月数需要通过评估功能设置，不能直接编辑
+      </div>
+
+      <!-- 操作记录（仅详情模式显示） -->
+      <div v-if="!editMode" class="attributes-section">
+        <el-divider />
+        <div class="card-header" style="margin-bottom: 12px;">
+          <span class="card-title">操作记录</span>
+          <span class="info-value" style="margin-left: 8px; color: #909399; font-size: 12px;">
+            {{ actionsCount > 0 ? `${actionsCount}条记录` : '无操作记录' }}
+          </span>
+          <el-button type="default" size="small" text @click="loadActions" title="刷新操作记录">
+            <el-icon>
+              <Refresh />
+            </el-icon>
+          </el-button>
+        </div>
+        <!-- 操作记录列表 -->
+        <div v-if="actionsCount > 0" class="actions-list">
+          <div v-for="action in actions" :key="action.id" class="action-item">
+            <div class="action-header">
+              <el-tag :type="getActionTypeTag(action.actionType)" size="small">
+                {{ getActionTypeLabel(action.actionType) }}
+              </el-tag>
+              <span class="action-author">{{ action.author || '未知' }}</span>
+              <span class="action-time">{{ formatDateTime(action.createdAt) }}</span>
+            </div>
+            <div v-if="action.description" class="action-description">{{ action.description }}</div>
+            <el-collapse v-if="Object.keys(action.changes).length > 0" class="action-changes">
+              <el-collapse-item title="查看变更详情" name="changes">
+                <div v-for="(change, field) in action.changes" :key="field" class="change-item">
+                  <span class="change-field">{{ field }}:</span>
+                  <span class="change-old">{{ formatChangeValue(change[0]) }}</span>
+                  <el-icon class="change-arrow">
+                    <ArrowRight />
+                  </el-icon>
+                  <span class="change-new">{{ formatChangeValue(change[1]) }}</span>
+                </div>
+              </el-collapse-item>
+            </el-collapse>
           </div>
-        </el-form>
-      </template>
+        </div>
+      </div>
     </template>
   </PhoenixPage>
 
   <!-- 评估表单对话框 -->
-  <el-dialog
-    v-model="evaluationDialogVisible"
-    :title="editingEvaluationId ? '编辑评估' : '进行评估'"
-    width="600px"
-  >
-    <el-form
-      ref="evaluationFormRef"
-      :model="evaluationForm"
-      :rules="evaluationFormRules"
-      label-width="100px"
-    >
+  <el-dialog v-model="evaluationDialogVisible" :title="editingEvaluationId ? '编辑评估' : '进行评估'" width="600px">
+    <el-form ref="evaluationFormRef" :model="evaluationForm" :rules="evaluationFormRules" label-width="100px">
       <el-form-item label="评估人" prop="evaluator">
         <el-input v-model="evaluationForm.evaluator" placeholder="评估人" disabled />
       </el-form-item>
       <el-form-item label="评估时间">
-        <el-date-picker
-          v-model="evaluationForm.evaluatedAt"
-          type="datetime"
-          placeholder="选择评估时间（默认当前时间）"
-          format="YYYY-MM-DD HH:mm:ss"
-          value-format="YYYY-MM-DDTHH:mm:ss.SSSZ"
-          style="width: 100%"
-        />
+        <el-date-picker v-model="evaluationForm.evaluatedAt" type="datetime" placeholder="选择评估时间（默认当前时间）"
+          format="YYYY-MM-DD HH:mm:ss" value-format="YYYY-MM-DDTHH:mm:ss.SSSZ" style="width: 100%" />
       </el-form-item>
       <el-form-item label="人月数" prop="personMonths">
-        <el-input-number
-          v-model="evaluationForm.personMonths"
-          :min="0"
-          :max="10000"
-          :precision="1"
-          placeholder="请输入人月数（0-10000，默认6）"
-          style="width: 100%"
-        />
+        <el-input-number v-model="evaluationForm.personMonths" :min="0" :max="10000" :precision="1"
+          placeholder="请输入人月数（0-10000，默认6）" style="width: 100%" />
       </el-form-item>
       <el-form-item label="外包费用（万元）" prop="outsourceCost">
-        <el-input-number
-          v-model="evaluationFormOutsourceCostWan"
-          :min="0"
-          :max="1000000"
-          :precision="2"
-          placeholder="请输入外包费用（0-1000000万元，默认0）"
-          style="width: 100%"
-        />
+        <el-input-number v-model="evaluationFormOutsourceCostWan" :min="0" :max="1000000" :precision="2"
+          placeholder="请输入外包费用（0-1000000万元，默认0）" style="width: 100%" />
       </el-form-item>
       <el-form-item label="评估理由" prop="reason">
-        <el-input
-          v-model="evaluationForm.reason"
-          type="textarea"
-          :rows="4"
-          placeholder="请输入评估理由"
-        />
+        <el-input v-model="evaluationForm.reason" type="textarea" :rows="4" placeholder="请输入评估理由" />
       </el-form-item>
     </el-form>
     <template #footer>
@@ -550,11 +457,7 @@
   </el-dialog>
 
   <!-- 采纳平均值对话框 -->
-  <el-dialog
-    v-model="adoptAverageDialogVisible"
-    title="采纳平均值"
-    width="500px"
-  >
+  <el-dialog v-model="adoptAverageDialogVisible" title="采纳平均值" width="500px">
     <div class="average-info">
       <div class="average-item">
         <div class="average-label">人月平均值：</div>
@@ -594,7 +497,7 @@ import { useAuthStore } from '../stores/authStore';
 import { useOutputStore } from '../stores/outputStore';
 import { evaluationApi, type Evaluation, type CreateEvaluationParams } from '../api/evaluation';
 import { actionApi, type Action } from '../api/action';
-import PhoenixPage from './PhoenixPage.vue';
+import PhoenixPage from '../components/PhoenixPage.vue';
 
 interface Props {
   function?: FunctionItem | null;
@@ -654,9 +557,33 @@ const actions = ref<Action[]>([]);
 
 const functionData = computed(() => props.function);
 
+// 扩展属性数量
+const attributesCount = computed(() => {
+  if (!functionData.value?.attributes || typeof functionData.value.attributes !== 'object') {
+    return 0;
+  }
+  return Object.keys(functionData.value.attributes).length;
+});
+
+// 操作记录数量
+const actionsCount = computed(() => actions.value.length);
+
 // 需求详情视图模式：source（源码）或 preview（预览）
 // 详情模式和编辑模式共用同一个视图模式
 const requirementDetailViewMode = ref<'source' | 'preview'>('preview');
+
+// 监听编辑模式变化，进入编辑/新建模式时默认显示源码
+watch(
+  () => [props.editMode, props.isNew],
+  ([editMode, isNew]) => {
+    if (editMode || isNew) {
+      requirementDetailViewMode.value = 'source';
+    } else {
+      requirementDetailViewMode.value = 'preview';
+    }
+  },
+  { immediate: true }
+);
 
 // 需求详情 HTML 预览（详情模式）
 const requirementDetailHtml = computed(() => {
@@ -676,12 +603,6 @@ const requirementDetailEditHtml = computed(() => {
 
 // 页面标题
 const pageTitle = computed(() => {
-  if (props.isNew) {
-    return '新建功能';
-  }
-  if (props.editMode) {
-    return props.function?.function ? `编辑功能：${props.function.function}` : '编辑功能';
-  }
   return props.function?.function || '功能详情';
 });
 
@@ -757,17 +678,6 @@ const formRules = {
   ],
 };
 
-// 外包费用万元输入的计算属性
-const formDataOutsourceCostWan = computed({
-  get: () => {
-    const cost = formData.value.outsourceCost ?? 0;
-    return cost / 10000;
-  },
-  set: (value: number) => {
-    formData.value.outsourceCost = value * 10000;
-  }
-});
-
 // 格式化外包费用显示
 const formatOutsourceCost = (cost: number | null | undefined): string => {
   if (cost === null || cost === undefined || cost === 0) {
@@ -789,21 +699,21 @@ const initFormData = () => {
       remark: props.function.remark ?? '',
       requirementDetail: props.function.requirementDetail ?? '',
     };
-    
+
     // 如果进入编辑模式，保存原始数据副本（深拷贝所有字段，排除只读字段）
     if (props.editMode && !props.isNew) {
       // 排除只读字段：id, createdAt, updatedAt, deletedAt, personMonths, outsourceCost（通过评估设置）
       const excludeFields = ['id', 'createdAt', 'updatedAt', 'deletedAt', 'personMonths', 'outsourceCost', 'adoptedEvaluationId'];
       originalFormData.value = {} as Partial<FunctionItem>;
-      
+
       for (const key in formData.value) {
         if (!excludeFields.includes(key)) {
           const value = formData.value[key as keyof typeof formData.value];
           // 深拷贝值（处理对象和数组）
           // 注意：对于 remark 和 requirementDetail，保存原始值（可能是 null/undefined）
           if (value !== null && value !== undefined) {
-            (originalFormData.value as any)[key] = typeof value === 'object' && !Array.isArray(value) 
-              ? JSON.parse(JSON.stringify(value)) 
+            (originalFormData.value as any)[key] = typeof value === 'object' && !Array.isArray(value)
+              ? JSON.parse(JSON.stringify(value))
               : value;
           } else {
             // 保存 null 或 undefined，用于后续比较
@@ -822,7 +732,7 @@ const initFormData = () => {
         (originalFormData.value as any).attributes = undefined;
       }
     }
-    
+
     // 同步 attributes 到编辑数组
     if (props.editMode) {
       syncAttributesToEditArrays();
@@ -846,14 +756,14 @@ const updateFormDataDefaults = () => {
   const tags = configOptions.value.tags || [];
   const developGroups = configOptions.value.developGroups || [];
   const phases = configOptions.value.phases || [];
-  
+
   // 确保配置选项已加载（至少有一个选项）
-  if (competitors.length === 0 && clientGroups.length === 0 && tags.length === 0 && 
-      developGroups.length === 0 && phases.length === 0) {
+  if (competitors.length === 0 && clientGroups.length === 0 && tags.length === 0 &&
+    developGroups.length === 0 && phases.length === 0) {
     // 配置选项还未加载，稍后重试
     return;
   }
-  
+
   formData.value = {
     function: '',
     competitor: competitors.length > 0 ? competitors[0] : '',
@@ -975,17 +885,17 @@ const handleEditEvaluation = (evaluation: Evaluation) => {
     message.warning('已归档的评估记录不可编辑');
     return;
   }
-  
+
   editingEvaluationId.value = evaluation.id;
-  
+
   // 确保 personMonths 和 outsourceCost 是数字类型（后端可能返回字符串）
-  const personMonths = evaluation.personMonths 
+  const personMonths = evaluation.personMonths
     ? (typeof evaluation.personMonths === 'string' ? parseFloat(evaluation.personMonths) : Number(evaluation.personMonths))
     : undefined;
   const outsourceCost = evaluation.outsourceCost
     ? (typeof evaluation.outsourceCost === 'string' ? parseFloat(evaluation.outsourceCost) : Number(evaluation.outsourceCost))
     : undefined;
-  
+
   evaluationForm.value = {
     functionId: evaluation.functionId,
     evaluator: authStore.username || evaluation.evaluator || '用户', // 编辑时也使用当前登录用户
@@ -1000,10 +910,10 @@ const handleEditEvaluation = (evaluation: Evaluation) => {
 // 保存评估
 const handleSaveEvaluation = async () => {
   if (!evaluationFormRef.value) return;
-  
+
   try {
     await evaluationFormRef.value.validate();
-    
+
     // 验证人月数范围
     if (evaluationForm.value.personMonths !== undefined && evaluationForm.value.personMonths !== null) {
       if (evaluationForm.value.personMonths < 0) {
@@ -1015,7 +925,7 @@ const handleSaveEvaluation = async () => {
         return;
       }
     }
-    
+
     // 验证外包费用范围（单位：元）
     if (evaluationForm.value.outsourceCost !== undefined && evaluationForm.value.outsourceCost !== null) {
       if (evaluationForm.value.outsourceCost < 0) {
@@ -1027,7 +937,7 @@ const handleSaveEvaluation = async () => {
         return;
       }
     }
-    
+
     if (!evaluationForm.value.personMonths && !evaluationForm.value.outsourceCost) {
       message.warning('请至少填写人月数或外包费用');
       return;
@@ -1040,7 +950,7 @@ const handleSaveEvaluation = async () => {
         message.warning('已归档的评估记录不可修改');
         return;
       }
-      
+
       // 更新
       const res = await evaluationApi.updateEvaluation(editingEvaluationId.value, {
         evaluator: evaluationForm.value.evaluator,
@@ -1085,7 +995,7 @@ const handleDeleteEvaluation = async (id: number) => {
       message.warning('已归档的评估记录不可删除');
       return;
     }
-    
+
     await ElMessageBox.confirm('确定要删除这条评估记录吗？', '确认删除', {
       type: 'warning',
     });
@@ -1114,7 +1024,7 @@ const handleAdoptEvaluation = async (evaluation: Evaluation) => {
 
     const updateData: Partial<FunctionItem> = {};
     const changes: Record<string, [any | null, any | null]> = {};
-    
+
     // 更新人月数和外包费用（0表示没有，也需要更新）
     updateData.personMonths = evaluation.personMonths ?? 0;
     updateData.outsourceCost = evaluation.outsourceCost ?? 0;
@@ -1125,11 +1035,11 @@ const handleAdoptEvaluation = async (evaluation: Evaluation) => {
       (evaluation.personMonths ? `人月数：${evaluation.personMonths}\n` : '') +
       (evaluation.outsourceCost ? `外包费用：${(evaluation.outsourceCost / 10000).toFixed(2)}万元\n` : '') +
       (evaluation.reason ? `\n评估理由：${evaluation.reason}` : '');
-    
+
     await ElMessageBox.confirm(
       confirmMessage.trim(),
       '确认采纳评估',
-      { 
+      {
         type: 'warning',
         confirmButtonText: '确定采纳',
         cancelButtonText: '取消'
@@ -1140,7 +1050,7 @@ const handleAdoptEvaluation = async (evaluation: Evaluation) => {
     updateData.adoptedEvaluationId = evaluation.id;
     updateData.adoptedEvaluator = evaluation.evaluator; // 缓存评估人信息
     changes.adoptedEvaluationId = [props.function.adoptedEvaluationId ?? 0, evaluation.id];
-    
+
     const res = await dataApi.updateFunction(props.function.id, updateData, authStore.username || undefined);
     if (res.data.code === 200) {
       const updatedFunction = res.data.data;
@@ -1148,7 +1058,7 @@ const handleAdoptEvaluation = async (evaluation: Evaluation) => {
       if (updatedFunction) {
         (updatedFunction as any).adoptedEvaluator = evaluation.evaluator;
       }
-      
+
       // 标记评估记录为已归档（采纳必须同时归档）
       try {
         await evaluationApi.updateEvaluation(evaluation.id, {
@@ -1163,10 +1073,10 @@ const handleAdoptEvaluation = async (evaluation: Evaluation) => {
       // 注意：Action 记录已由后端 updateFunction 自动完成，无需手动记录
 
       message.success('采纳成功');
-      
+
       // 触发父组件更新，传递完整的功能数据
       emit('save', updatedFunction);
-      
+
       // 重新加载评估和Action记录（确保状态更新）
       await Promise.all([
         loadEvaluations(),
@@ -1198,7 +1108,7 @@ const handleArchiveEvaluation = async (evaluation: Evaluation) => {
     await ElMessageBox.confirm(
       `确定要归档 ${evaluation.evaluator} 的评估吗？\n\n归档后，该评估记录将不可编辑或删除。`,
       '确认归档',
-      { 
+      {
         type: 'warning',
         confirmButtonText: '确定归档',
         cancelButtonText: '取消'
@@ -1226,7 +1136,7 @@ const handleArchiveEvaluation = async (evaluation: Evaluation) => {
       }
 
       message.success('归档成功');
-      
+
       // 重新加载评估和Action记录
       await Promise.all([
         loadEvaluations(),
@@ -1252,7 +1162,7 @@ const calculatePersonMonthsAverage = (): { average: number | null; count: number
       return isNaN(num) ? null : num;
     })
     .filter((v): v is number => v !== null && v !== 0); // 排除 null、undefined 和 0
-  
+
   if (validValues.length === 0) return { average: null, count: 0 };
   const sum = validValues.reduce((acc, val) => acc + val, 0);
   return { average: parseFloat((sum / validValues.length).toFixed(1)), count: validValues.length };
@@ -1268,7 +1178,7 @@ const calculateOutsourceCostAverage = (): { average: number | null; count: numbe
       return isNaN(num) ? null : num;
     })
     .filter((v): v is number => v !== null && v !== 0); // 排除 null、undefined 和 0
-  
+
   if (validValues.length === 0) return { average: null, count: 0 };
   const sum = validValues.reduce((acc, val) => acc + val, 0);
   return { average: Math.round(sum / validValues.length), count: validValues.length };
@@ -1346,19 +1256,6 @@ const handleCreateAverageEvaluation = async () => {
   }
 };
 
-
-// 格式化日期（YYYY-MM-DD）
-const formatDate = (dateStr: string | null | undefined): string => {
-  if (!dateStr) return '-';
-  try {
-    const date = new Date(dateStr as string);
-    const isoString = date.toISOString() as string;
-    return (isoString.split('T')[0] as string);
-  } catch {
-    return '-';
-  }
-};
-
 // 格式化日期时间
 const formatDateTime = (dateStr: string): string => {
   if (!dateStr) return '-';
@@ -1406,7 +1303,7 @@ const evaluationFormRules = {
   evaluator: [{ required: true, message: '请输入评估人', trigger: 'blur' }],
   reason: [{ required: true, message: '请输入评估理由', trigger: 'blur' }],
   personMonths: [
-    { 
+    {
       validator: (_rule: any, _value: any, callback: any) => {
         const personMonths = evaluationForm.value.personMonths;
         if (personMonths !== undefined && personMonths !== null) {
@@ -1421,11 +1318,11 @@ const evaluationFormRules = {
         }
         callback();
       },
-      trigger: 'blur' 
+      trigger: 'blur'
     },
   ],
   outsourceCost: [
-    { 
+    {
       validator: (_rule: any, _value: any, callback: any) => {
         // 注意：这里 value 是万元值，需要转换为元来验证
         const costInYuan = evaluationForm.value.outsourceCost ?? 0;
@@ -1437,7 +1334,7 @@ const evaluationFormRules = {
           callback();
         }
       },
-      trigger: 'blur' 
+      trigger: 'blur'
     },
   ],
 };
@@ -1455,14 +1352,23 @@ const handleAddAttribute = () => {
 
 const handleRemoveAttributeByIndex = (index: number) => {
   if (index >= 0 && index < attributeKeys.value.length) {
+    // 先删除数组项
     attributeKeys.value.splice(index, 1);
     attributeValues.value.splice(index, 1);
-    syncEditArraysToAttributes();
+
+    // 立即同步到 formData.attributes
+    if (attributeKeys.value.length === 0) {
+      // 删除到0个时，设置为 undefined（清空所有属性）
+      formData.value.attributes = undefined;
+    } else {
+      // 还有属性时，同步更新
+      syncEditArraysToAttributes();
+    }
   }
 };
 
 // 属性名输入时实时同步（用于触发修改检测）
-const handleAttributeKeyInput = (index: number) => {
+const handleAttributeKeyInput = (_index: number) => {
   syncEditArraysToAttributes();
 };
 
@@ -1490,7 +1396,7 @@ const handleOptimizeRequirement = () => {
     message.warning('需求详情为空，无需优化');
     return;
   }
-  
+
   const optimized = adjustHeadingLevels(formData.value.requirementDetail);
   formData.value.requirementDetail = optimized;
   message.success('已优化需求详情格式');
@@ -1502,14 +1408,14 @@ const handleEdit = () => {
     // 排除只读字段：id, createdAt, updatedAt, deletedAt, personMonths, outsourceCost（通过评估设置）
     const excludeFields = ['id', 'createdAt', 'updatedAt', 'deletedAt', 'personMonths', 'outsourceCost', 'adoptedEvaluationId'];
     originalFormData.value = {} as Partial<FunctionItem>;
-    
+
     for (const key in formData.value) {
       if (!excludeFields.includes(key)) {
         const value = formData.value[key as keyof typeof formData.value];
         // 深拷贝值（处理对象和数组）
         if (value !== null && value !== undefined) {
-          (originalFormData.value as any)[key] = typeof value === 'object' && !Array.isArray(value) 
-            ? JSON.parse(JSON.stringify(value)) 
+          (originalFormData.value as any)[key] = typeof value === 'object' && !Array.isArray(value)
+            ? JSON.parse(JSON.stringify(value))
             : value;
         } else {
           // 保存 null 或 undefined，用于后续比较
@@ -1517,21 +1423,21 @@ const handleEdit = () => {
         }
       }
     }
-      // 确保 remark 和 requirementDetail 的原始值被正确保存（从 props.function 获取，而不是 formData）
-      // 这样可以正确比较 null/undefined 和空字符串的区别
-      (originalFormData.value as any).remark = props.function.remark ?? null;
-      (originalFormData.value as any).requirementDetail = props.function.requirementDetail ?? null;
-      // 深拷贝 attributes
-      if (props.function.attributes) {
-        (originalFormData.value as any).attributes = JSON.parse(JSON.stringify(props.function.attributes));
-      } else {
-        (originalFormData.value as any).attributes = undefined;
-      }
+    // 确保 remark 和 requirementDetail 的原始值被正确保存（从 props.function 获取，而不是 formData）
+    // 这样可以正确比较 null/undefined 和空字符串的区别
+    (originalFormData.value as any).remark = props.function.remark ?? null;
+    (originalFormData.value as any).requirementDetail = props.function.requirementDetail ?? null;
+    // 深拷贝 attributes
+    if (props.function.attributes) {
+      (originalFormData.value as any).attributes = JSON.parse(JSON.stringify(props.function.attributes));
+    } else {
+      (originalFormData.value as any).attributes = undefined;
     }
-    // 同步 attributes 到编辑数组
-    syncAttributesToEditArrays();
-    emit('update:editMode', true);
-  };
+  }
+  // 同步 attributes 到编辑数组
+  syncAttributesToEditArrays();
+  emit('update:editMode', true);
+};
 
 // 导入修改工具函数
 import { calculateModifiedFields, isValueChanged } from '../utils/modification';
@@ -1549,35 +1455,35 @@ const hasChanges = computed(() => {
   if (props.isNew) {
     return true;
   }
-  
+
   // 编辑模式：检查是否有修改
   if (!originalFormData.value || !props.editMode) {
     return false;
   }
-  
+
   // 排除只读字段
   const excludeFields = ['id', 'createdAt', 'updatedAt', 'deletedAt', 'personMonths', 'outsourceCost', 'adoptedEvaluationId'];
-  
+
   // 检查原始数据中的所有字段
   for (const field in originalFormData.value) {
     if (excludeFields.includes(field)) {
       continue;
     }
-    
+
     const originalValue = originalFormData.value[field as keyof typeof originalFormData.value];
     const currentValue = formData.value[field as keyof typeof formData.value];
-    
+
     if (!isValueEqual(originalValue, currentValue)) {
       return true; // 有修改
     }
   }
-  
+
   // 检查是否有新增的字段（在 formData 中但不在 originalFormData 中）
   for (const field in formData.value) {
     if (excludeFields.includes(field)) {
       continue;
     }
-    
+
     if (!(field in originalFormData.value)) {
       const currentValue = formData.value[field as keyof typeof formData.value];
       if (currentValue !== undefined && currentValue !== null && currentValue !== '') {
@@ -1585,7 +1491,7 @@ const hasChanges = computed(() => {
       }
     }
   }
-  
+
   return false; // 没有修改
 });
 
@@ -1595,42 +1501,42 @@ const isFieldChanged = (fieldName: string): boolean => {
   if (props.isNew || !originalFormData.value || !props.editMode) {
     return false;
   }
-  
+
   // 排除只读字段
   const excludeFields = ['id', 'createdAt', 'updatedAt', 'deletedAt', 'personMonths', 'outsourceCost', 'adoptedEvaluationId'];
   if (excludeFields.includes(fieldName)) {
     return false;
   }
-  
+
   const originalValue = originalFormData.value[fieldName as keyof typeof originalFormData.value];
   const currentValue = formData.value[fieldName as keyof typeof formData.value];
-  
+
   return !isValueEqual(originalValue, currentValue);
 };
 
 // 保存
 const handleSave = async () => {
   if (!formRef.value) return;
-  
+
   try {
     await formRef.value.validate();
     // 同步 attributes 编辑数组到 formData
     syncEditArraysToAttributes();
-    
+
     // 排除只读字段：id, createdAt, updatedAt, deletedAt, personMonths, outsourceCost（通过评估设置）
     const excludeFields = ['id', 'createdAt', 'updatedAt', 'deletedAt', 'personMonths', 'outsourceCost', 'adoptedEvaluationId'];
-    
+
     // 对于可清空的字符串字段（tag, clientGroup, developGroup, phase, competitor, competitorMore），即使为空字符串也要传递
     const clearableStringFields = ['tag', 'clientGroup', 'developGroup', 'phase', 'competitor', 'competitorMore'];
-    
+
     let updateData: Partial<FunctionItem> = {};
-    
+
     if (props.isNew) {
       // 新建模式：传递所有非排除字段
       for (const key in formData.value) {
         if (!excludeFields.includes(key)) {
           const value = formData.value[key as keyof typeof formData.value];
-          
+
           // 对于可清空的字符串字段，即使值为 undefined、null 或空字符串，也要传递（用于清空数据库中的值）
           if (clearableStringFields.includes(key)) {
             if (value === null || value === undefined || value === '') {
@@ -1660,25 +1566,37 @@ const handleSave = async () => {
         clearableStringFields,
         onlyEditableFields: false, // 检查所有字段，不限于 EDITABLE_FIELDS
       });
-      
+
       const outputStore = useOutputStore();
       const changedFields = Object.keys(updateData);
       outputStore.addOutput(`🔍 修改检测: ${changedFields.join(', ')}`, 'info');
-      
+
+      // 特殊处理：如果 attributes 从有值变为 undefined/null，需要显式传递 null 给后端
+      // 因为 calculateModifiedFields 可能不会包含 undefined 值，或者 isValueChanged 可能没有正确检测
+      const originalAttributes = originalFormData.value.attributes;
+      const currentAttributes = formData.value.attributes;
+
+      if (originalAttributes && (currentAttributes === undefined || currentAttributes === null)) {
+        updateData.attributes = null as any;
+      } else if (isValueChanged(originalAttributes, currentAttributes) && !('attributes' in updateData)) {
+        // 如果 calculateModifiedFields 没有包含 attributes，但确实有变化，手动添加
+        updateData.attributes = (currentAttributes === undefined ? null : currentAttributes) as any;
+      }
+
       // 如果没有任何变更，提示并返回
-      if (changedFields.length === 0) {
+      if (Object.keys(updateData).length === 0) {
         message.info('没有修改任何内容');
         // 退出编辑模式，保持在详情视图
         emit('update:editMode', false);
         return;
       }
     }
-    
+
     // 输出更新数据信息到 output
     const outputStore = useOutputStore();
     const updateFields = Object.keys(updateData).join(', ');
     outputStore.addOutput(`📤 发送更新数据 (${updateFields.length} 个字段): ${updateFields}`, 'info');
-    
+
     // 只发送 save 事件，由父组件处理成功消息
     emit('save', updateData);
   } catch (error) {
@@ -1688,9 +1606,15 @@ const handleSave = async () => {
 
 // 取消
 const handleCancel = () => {
-  initFormData(); // 恢复原数据
-  syncAttributesToEditArrays(); // 重置 attributes 编辑数组
-  emit('update:editMode', false);
+  if (props.isNew) {
+    // 新建模式下，取消应该关闭抽屉
+    emit('close');
+  } else {
+    // 编辑模式下，取消只是退出编辑模式
+    initFormData(); // 恢复原数据
+    syncAttributesToEditArrays(); // 重置 attributes 编辑数组
+    emit('update:editMode', false);
+  }
 };
 
 // 关闭
@@ -1724,25 +1648,19 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.detail-view {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
 .main-content-scroll {
-  flex: 1;
-  overflow-y: auto;
-  padding-right: 8px;
-}
-
-.edit-view {
   height: 100%;
   overflow-y: auto;
+  padding: 0px;
 }
 
 .info-card {
   margin-bottom: 20px;
+}
+
+/* 减少卡片 body 的内边距 */
+.info-card :deep(.el-card__body) {
+  padding: 2px !important;
 }
 
 .card-header {
@@ -1826,11 +1744,18 @@ onMounted(() => {
   word-break: break-word;
 }
 
+.requirement-detail-readonly {
+  width: 100%;
+}
+
 .requirement-detail-readonly :deep(.el-textarea__inner) {
+  width: 100%;
+  max-height: 800px;
+  overflow-y: auto;
   background-color: #f5f7fa;
   color: #303133;
   cursor: default;
-  resize: none;
+  resize: vertical;
 }
 
 .requirement-detail-preview {
@@ -1964,6 +1889,25 @@ onMounted(() => {
   border: 0;
 }
 
+.requirement-detail-edit-wrapper {
+  width: 100%;
+  min-height: 200px;
+  /* 确保即使内容为空也能看到输入框 */
+}
+
+.requirement-detail-textarea {
+  width: 100%;
+}
+
+.requirement-detail-textarea :deep(.el-textarea__inner) {
+  width: 100%;
+  min-height: 200px;
+  /* 确保即使内容为空也能看到输入框 */
+  max-height: 800px;
+  overflow-y: auto;
+  resize: vertical;
+}
+
 .requirement-detail-preview-edit {
   min-height: 300px;
   border: 1px solid #dcdfe6;
@@ -1974,6 +1918,11 @@ onMounted(() => {
 
 .attributes-section {
   margin-bottom: 16px;
+  /* 匹配 .attributes-section.field-changed 的 padding、margin 和 border，确保高度一致 */
+  padding: 4px;
+  margin: 2px 0;
+  border: 2px solid transparent; /* 透明边框，占用与 .attributes-section.field-changed 相同的空间 */
+  box-sizing: border-box;
 }
 
 .attributes-section h3 {
@@ -2022,6 +1971,11 @@ onMounted(() => {
 
 .edit-form-item-row {
   margin-bottom: 10px;
+  /* 匹配 .field-changed 的 padding、margin 和 border，确保高度一致 */
+  padding: 4px;
+  margin: 2px 0;
+  border: 2px solid transparent; /* 透明边框，占用与 .field-changed 相同的空间 */
+  box-sizing: border-box;
 }
 
 .edit-form-item-row :deep(.el-form-item__label) {
@@ -2031,44 +1985,80 @@ onMounted(() => {
   padding: 0;
   line-height: 32px;
   min-width: 100px;
+  flex-shrink: 0;
+  min-width: 100px;
 }
 
-/* 标记已修改的字段 */
+/* 标记已修改的字段 - 整个框标记 */
 .field-changed {
   position: relative;
+  background-color: #fffbf0 !important;
+  border: 2px solid #f5a623 !important;
+  border-radius: 4px;
+  /* padding 和 margin 与 .edit-form-item-row 保持一致，确保高度不变 */
+  padding: 4px;
+  margin: 2px 0;
+  box-sizing: border-box;
 }
 
 .field-changed::before {
   content: '';
   position: absolute;
-  left: -4px;
+  left: 0;
   top: 0;
   bottom: 0;
-  width: 3px;
-  background-color: #409eff;
-  border-radius: 2px;
+  width: 4px;
+  background-color: #f5a623;
+  border-radius: 4px 0 0 4px;
+}
+
+/* 扩展属性区域的修改标记 */
+.attributes-section.field-changed {
+  background-color: #fffbf0 !important;
+  border: 2px solid #f5a623 !important;
+  border-radius: 4px;
+  /* padding 和 margin 与 .attributes-section 保持一致，确保高度不变 */
+  padding: 4px;
+  margin: 2px 0;
+  box-sizing: border-box;
 }
 
 /* 标记已修改的输入框 */
 :deep(.input-changed) {
-  border-color: #409eff !important;
-  box-shadow: 0 0 0 1px rgba(64, 158, 255, 0.2) !important;
+  border-color: #f5a623 !important;
+  /* 使用更柔和的阴影效果 */
+  box-shadow: 0 0 0 1px rgba(245, 166, 35, 0.2) !important;
+  background-color: #fffbf0 !important;
 }
 
 :deep(.input-changed .el-input__inner),
 :deep(.input-changed .el-textarea__inner),
 :deep(.input-changed .el-input__wrapper) {
-  border-color: #409eff !important;
+  border-color: #f5a623 !important;
+  background-color: #fffbf0 !important;
 }
 
 :deep(.input-changed.el-input-number),
 :deep(.input-changed.el-select) {
-  border-color: #409eff !important;
+  border-color: #f5a623 !important;
+  background-color: #fffbf0 !important;
+}
+
+:deep(.input-changed .el-select__wrapper) {
+  background-color: #fffbf0 !important;
+  border-color: #f5a623 !important;
 }
 
 .edit-form-item-row :deep(.el-form-item__content) {
   flex: 1;
   margin-left: 0 !important;
+  display: flex;
+  align-items: center;
+}
+
+.edit-form-item-row .info-value {
+  color: #303133;
+  word-break: break-word;
 }
 
 .edit-form-item-row :deep(.el-form-item) {
@@ -2146,10 +2136,35 @@ onMounted(() => {
 
 .function-detail-page {
   height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+/* 覆盖 drawer body 的默认边距 */
+.function-detail-page :deep(.el-drawer__body),
+:deep(.el-drawer__body) {
+  padding: 0 !important;
+  margin: 0 !important;
+  height: 100%;
+  overflow: hidden;
 }
 
 .function-detail-page :deep(.phoenix-page) {
   height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.function-detail-page :deep(.phoenix-main) {
+  padding: 10;
+}
+
+.function-detail-page :deep(.phoenix-header) {
+  padding: 0 16px;
+}
+
+.function-detail-page :deep(.attributes-content) {
+  padding: 16px;
 }
 
 .detail-tabs {
@@ -2380,5 +2395,3 @@ onMounted(() => {
   margin-left: auto;
 }
 </style>
-
-
