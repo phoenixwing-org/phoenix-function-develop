@@ -11,6 +11,7 @@ import { FunctionEntity } from '../database/entities/function.entity';
 import { ConfigEntity } from '../database/entities/config.entity';
 import { PlanScheduleEntity } from '../database/entities/plan-schedule.entity';
 import { PlanScheduleConfigEntity } from '../database/entities/plan-schedule-config.entity';
+import { PlanScheduleChangeLogEntity } from '../database/entities/plan-schedule-change-log.entity';
 import { DatabaseModule } from '../database/database.module';
 import { CommonModule } from '../common/common.module';
 
@@ -21,7 +22,7 @@ import { CommonModule } from '../common/common.module';
     CommonModule, // 导入CommonModule以使用LoggerService
     ActionModule,
     AuthModule, // 导入AuthModule以使用AuthService
-    TypeOrmModule.forFeature([FunctionEntity, ConfigEntity, PlanScheduleEntity, PlanScheduleConfigEntity]),
+    TypeOrmModule.forFeature([FunctionEntity, ConfigEntity, PlanScheduleEntity, PlanScheduleConfigEntity, PlanScheduleChangeLogEntity]),
   ],
   controllers: [DataController, ConfigController],
   providers: [DataService, ConfigService],

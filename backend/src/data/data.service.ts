@@ -1,6 +1,6 @@
 import { Injectable, Inject, forwardRef } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, FindOptionsWhere, Like, In } from 'typeorm';
+import { Repository, FindOptionsWhere, Like, In, IsNull } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -8,6 +8,7 @@ import { ExcelService } from '../excel/excel.service';
 import { FunctionEntity } from '../database/entities/function.entity';
 import { PlanScheduleEntity } from '../database/entities/plan-schedule.entity';
 import { PlanScheduleConfigEntity } from '../database/entities/plan-schedule-config.entity';
+import { PlanScheduleChangeLogEntity } from '../database/entities/plan-schedule-change-log.entity';
 import { ActionService } from '../action/action.service';
 import { LoggerService } from '../common/logger.service';
 
@@ -24,6 +25,8 @@ export class DataService {
     private readonly planScheduleRepository: Repository<PlanScheduleEntity>,
     @InjectRepository(PlanScheduleConfigEntity)
     private readonly planScheduleConfigRepository: Repository<PlanScheduleConfigEntity>,
+    @InjectRepository(PlanScheduleChangeLogEntity)
+    private readonly planScheduleChangeLogRepository: Repository<PlanScheduleChangeLogEntity>,
     private readonly actionService: ActionService,
     private readonly configService: ConfigService,
     private readonly logger: LoggerService,
@@ -967,7 +970,7 @@ export class DataService {
       try {
         // 1. 获取所有现有计划（未删除的）
         const existingPlans = await queryRunner.manager.find(PlanScheduleEntity, {
-          where: { deletedAt: null },
+          where: { deletedAt: IsNull() },
         });
         const existingPlanIdMap = new Map<number, PlanScheduleEntity>();
         existingPlans.forEach(plan => {
@@ -1089,7 +1092,7 @@ export class DataService {
     try {
       // 1. 加载计划数据（排除已删除的）
       const planEntities = await this.planScheduleRepository.find({
-        where: { deletedAt: null },
+        where: { deletedAt: IsNull() },
         order: { planId: 'ASC' },
       });
 
@@ -1130,6 +1133,79 @@ export class DataService {
       };
     } catch (error: any) {
       throw new Error(`从数据库加载计划排期数据失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 保存变更日志到数据库
+   * @param logs 变更日志数组
+   * @param changeUser 变更人
+   */
+  async saveChangeLogs(logs: any[], changeUser?: string): Promise<any> {
+    if (!this.useDatabase) {
+      throw new Error('数据库未连接，无法保存变更日志');
+    }
+
+    try {
+      const logEntities: PlanScheduleChangeLogEntity[] = [];
+
+      for (const log of logs) {
+        const logEntity = new PlanScheduleChangeLogEntity();
+        logEntity.planId = log.planId;
+        logEntity.planName = log.planName;
+        logEntity.changes = log.changes || [];
+        logEntity.changeUser = changeUser || '未知用户';
+        logEntity.changeTime = log.changeTime ? new Date(log.changeTime) : new Date();
+        logEntity.tag = log.tag; // 保存操作类型标签
+        logEntities.push(logEntity);
+      }
+
+      // 批量插入
+      if (logEntities.length > 0) {
+        await this.planScheduleChangeLogRepository.save(logEntities);
+      }
+
+      return {
+        count: logEntities.length,
+      };
+    } catch (error: any) {
+      throw new Error(`保存变更日志到数据库失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 获取变更日志
+   * @param planId 计划ID（可选，不传则获取所有）
+   */
+  async getChangeLogs(planId?: number): Promise<any[]> {
+    if (!this.useDatabase) {
+      return [];
+    }
+
+    try {
+      const where: any = {};
+      if (planId !== undefined) {
+        where.planId = planId;
+      }
+
+      const logEntities = await this.planScheduleChangeLogRepository.find({
+        where,
+        order: { changeTime: 'DESC' },
+        take: 100, // 最多返回100条
+      });
+
+      return logEntities.map(entity => ({
+        id: entity.id,
+        planId: entity.planId,
+        planName: entity.planName,
+        changes: entity.changes,
+        changeUser: entity.changeUser,
+        tag: entity.tag, // 返回操作类型标签
+        changeTime: entity.changeTime?.toISOString(),
+        createdAt: entity.createdAt?.toISOString(),
+      }));
+    } catch (error: any) {
+      throw new Error(`获取变更日志失败: ${error.message}`);
     }
   }
 

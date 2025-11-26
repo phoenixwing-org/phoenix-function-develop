@@ -253,38 +253,120 @@
 
         <el-divider />
 
-        <!-- 数据同步 -->
-        <div class="attributes-section">
+        <!-- 变更日志 -->
+        <div class="attributes-section" v-if="changeLogs.length > 0">
           <div class="section-header">
-            <h3>数据同步</h3>
+            <h3>变更日志</h3>
           </div>
           <div class="section-content">
-            <div class="sync-buttons">
+            <div class="change-logs">
+              <div v-for="log in changeLogs" :key="log.planId" class="change-log-item">
+                <div class="change-log-header">
+                  <div class="change-log-title">
+                    <span class="plan-name">{{ log.planName }}</span>
+                    <el-tag 
+                      :type="getTagType(log.tag)" 
+                      size="small" 
+                      class="change-tag"
+                    >
+                      {{ log.tag }}
+                    </el-tag>
+                  </div>
+                  <span class="change-time">{{ formatChangeTime(log.changeTime) }}</span>
+                </div>
+                <div class="change-details">
+                  <div v-for="change in log.changes" :key="change.field" class="change-detail-item">
+                    <span class="field-name">{{ getFieldName(change.field) }}：</span>
+                    <span class="old-value">{{ formatChangeValue(change.field, change.oldValue) }}</span>
+                    <el-icon class="arrow-icon"><ArrowRight /></el-icon>
+                    <span class="new-value">{{ formatChangeValue(change.field, change.newValue) }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="change-actions">
               <el-button 
                 type="primary" 
                 size="default" 
-                class="sync-button"
-                :loading="saving"
-                @click="handleSaveToBackend"
+                class="change-action-button"
+                :loading="savingChanges"
+                @click="handleSaveChanges"
               >
                 <el-icon style="margin-right: 4px;">
                   <Upload />
                 </el-icon>
-                保存到后台
+                保存变更
               </el-button>
               <el-button 
-                type="success" 
+                type="danger" 
                 size="default" 
-                class="sync-button"
-                :loading="loadingFromBackend"
-                @click="handleLoadFromBackend"
+                class="change-action-button"
+                @click="handleDiscardChanges"
               >
                 <el-icon style="margin-right: 4px;">
-                  <Download />
+                  <RefreshLeft />
                 </el-icon>
-                从后台拉取
+                放弃变更
               </el-button>
             </div>
+          </div>
+        </div>
+
+        <el-divider v-if="changeLogs.length > 0" />
+
+        <!-- 历史变更记录 -->
+        <div class="attributes-section collapsible-section">
+          <div class="section-header" @click="toggleSection('history')">
+            <h3>历史变更记录</h3>
+            <el-icon class="collapse-icon" :class="{ 'expanded': isSectionExpanded('history', true) }">
+              <ArrowDown />
+            </el-icon>
+          </div>
+          <div class="section-content" v-show="isSectionExpanded('history', true)">
+            <div v-if="historyLogs.length === 0" class="empty-history">
+              <el-empty description="暂无历史变更记录" :image-size="80" />
+            </div>
+            <div v-else class="history-logs">
+              <div v-for="log in historyLogs" :key="log.id" class="history-log-item">
+                <div class="history-log-header">
+                  <div class="history-log-title">
+                    <span class="plan-name">{{ log.planName }}</span>
+                    <el-tag 
+                      :type="getTagType(log.tag)" 
+                      size="small" 
+                      class="change-tag"
+                    >
+                      {{ log.tag || '变更' }}
+                    </el-tag>
+                    <span class="change-user" v-if="log.changeUser">
+                      <el-icon style="margin-right: 2px; font-size: 12px;"><User /></el-icon>
+                      {{ log.changeUser }}
+                    </span>
+                  </div>
+                  <span class="change-time">{{ formatChangeTime(log.changeTime) }}</span>
+                </div>
+                <div class="change-details">
+                  <div v-for="change in log.changes" :key="change.field" class="change-detail-item">
+                    <span class="field-name">{{ getFieldName(change.field) }}：</span>
+                    <span class="old-value">{{ formatChangeValue(change.field, change.oldValue) }}</span>
+                    <el-icon class="arrow-icon"><ArrowRight /></el-icon>
+                    <span class="new-value">{{ formatChangeValue(change.field, change.newValue) }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <el-button 
+              type="primary" 
+              size="small" 
+              style="width: 100%; margin-top: 12px;"
+              :loading="loadingHistory"
+              @click="handleLoadHistory"
+            >
+              <el-icon style="margin-right: 4px;">
+                <Refresh />
+              </el-icon>
+              刷新历史记录
+            </el-button>
           </div>
         </div>
       </div>
@@ -403,9 +485,10 @@
 import { ref, onMounted, computed, nextTick, onUnmounted, watch } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
-import { Plus, Refresh, ArrowDown, Upload, Sort, List, Grid, ArrowLeft, ArrowRight, Download } from '@element-plus/icons-vue';
+import { Plus, Refresh, ArrowDown, Upload, Sort, List, Grid, ArrowLeft, ArrowRight, RefreshLeft, User } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { usePlanScheduleStore, type PlanItem } from '../stores/planScheduleStore';
+import { useAuthStore } from '../stores/authStore';
 import type { FunctionItem } from '../api/data';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import { planScheduleApi } from '../api/planSchedule';
@@ -425,9 +508,8 @@ import { planScheduleApi } from '../api/planSchedule';
 const attributesExpanded = ref(true);
 const functionStore = useFunctionStore();
 const planScheduleStore = usePlanScheduleStore();
+const authStore = useAuthStore();
 const loading = ref(false);
-const saving = ref(false);
-const loadingFromBackend = ref(false);
 const dialogVisible = ref(false);
 const dialogTitle = ref('添加计划');
 const editingPlanId = ref<number | null>(null);
@@ -438,6 +520,38 @@ const draggedPlan = ref<PlanItem | null>(null);
 const dragStartX = ref(0);
 const dragOffsetX = ref(0); // 鼠标在计划条上的相对位置偏移量
 const formRef = ref();
+
+// 拖动优化：使用 requestAnimationFrame 节流
+let rafId: number | null = null;
+let pendingUpdate: { id: number; startDate: string; endDate: string } | null = null;
+let lastUpdateTime = 0;
+const UPDATE_THROTTLE_MS = 16; // 约 60fps
+
+// 缓存计算结果
+let cachedYearStart: Date | null = null;
+let cachedYearEnd: Date | null = null;
+let cachedYear: number | null = null;
+
+// 变更日志相关
+interface PlanChangeLog {
+  planId: number;
+  planName: string;
+  originalPlan: PlanItem;
+  modifiedPlan: PlanItem;
+  changes: {
+    field: string;
+    oldValue: any;
+    newValue: any;
+  }[];
+  changeTime: string;
+  tag: '新增' | '删除' | '变更'; // 操作类型标签
+}
+
+const changeLogs = ref<PlanChangeLog[]>([]);
+const originalPlans = ref<Map<number, PlanItem>>(new Map());
+const savingChanges = ref(false);
+const historyLogs = ref<any[]>([]);
+const loadingHistory = ref(false);
 
 // 从 store 获取状态
 const currentYear = computed({
@@ -733,10 +847,82 @@ const handleFilterChange = () => {
 };
 
 // 刷新
-const handleRefresh = () => {
-  // 尝试从旧版 localStorage 迁移数据（如果存在）
-  planScheduleStore.initializeFromLegacyStorage();
-  message.success('已刷新');
+const handleRefresh = async () => {
+  // 保存当前的视图模式，确保刷新后不会被覆盖
+  const currentViewMode = planScheduleStore.viewMode;
+  
+  try {
+    // 从数据库重新加载数据
+    loading.value = true;
+    const res = await planScheduleApi.loadPlanSchedule();
+    
+    if (res.data.code === 200 && res.data.data) {
+      const backendData = res.data.data;
+      
+      // 过滤掉已逻辑删除的记录（deletedAt 有值的记录）
+      const validPlans = (backendData.plans || []).filter((plan: any) => {
+        // 如果计划有 deletedAt 字段且不为 null/undefined，则过滤掉
+        return plan.deletedAt === null || plan.deletedAt === undefined;
+      });
+      
+      // 更新 store 中的数据
+      planScheduleStore.setPlans(validPlans);
+      if (backendData.lastPlanId !== undefined) {
+        planScheduleStore.setLastPlanId(backendData.lastPlanId);
+      }
+      if (backendData.currentYear !== undefined) {
+        planScheduleStore.setCurrentYear(backendData.currentYear);
+      }
+      if (backendData.leftColumnWidth !== undefined) {
+        planScheduleStore.setLeftColumnWidth(backendData.leftColumnWidth);
+      }
+      // 刷新时不覆盖当前的 viewMode，保持用户当前选择的视图模式
+      // if (backendData.viewMode !== undefined) {
+      //   planScheduleStore.setViewMode(backendData.viewMode);
+      // }
+      // 恢复刷新前的视图模式
+      planScheduleStore.setViewMode(currentViewMode);
+      if (backendData.tableWidth !== undefined) {
+        planScheduleStore.setTableWidth(backendData.tableWidth);
+      }
+      
+      // 更新 localStorage（只保存未删除的记录）
+      const storeData = {
+        plans: validPlans,
+        lastPlanId: backendData.lastPlanId || 0,
+        currentYear: backendData.currentYear || planScheduleStore.currentYear,
+        leftColumnWidth: backendData.leftColumnWidth || planScheduleStore.leftColumnWidth,
+        viewMode: currentViewMode, // 保持刷新前的视图模式
+        tableWidth: backendData.tableWidth || planScheduleStore.tableWidth,
+      };
+      localStorage.setItem('plan-schedule-store', JSON.stringify(storeData));
+      
+      // 清空变更日志（因为数据已从数据库重新加载）
+      changeLogs.value = [];
+      originalPlans.value.clear();
+      
+      // 等待 DOM 更新后同步列宽
+      await nextTick();
+      syncColumnWidths();
+      
+      message.success('已刷新');
+    } else {
+      // 如果数据库没有数据，尝试从旧版 localStorage 迁移数据
+      planScheduleStore.initializeFromLegacyStorage();
+      // 恢复刷新前的视图模式
+      planScheduleStore.setViewMode(currentViewMode);
+      message.success('已刷新');
+    }
+  } catch (error: any) {
+    console.error('刷新失败:', error);
+    // 如果刷新失败，尝试从旧版 localStorage 迁移数据
+    planScheduleStore.initializeFromLegacyStorage();
+    // 恢复刷新前的视图模式
+    planScheduleStore.setViewMode(currentViewMode);
+    message.warning('刷新失败，已从本地存储加载数据');
+  } finally {
+    loading.value = false;
+  }
 };
 
 // 添加计划
@@ -766,6 +952,12 @@ const handleEditPlan = (plan: PlanItem) => {
     status: plan.status || '未开始',
     remark: plan.remark || '',
   };
+  
+  // 保存原始计划信息（用于生成变更日志）
+  if (!originalPlans.value.has(plan.id)) {
+    originalPlans.value.set(plan.id, { ...plan });
+  }
+  
   dialogVisible.value = true;
 };
 
@@ -782,9 +974,64 @@ const handleDeletePlan = async (plan: PlanItem) => {
       }
     );
 
+    // 保存原始计划信息，用于生成变更日志和恢复
+    const originalPlan = { ...plan };
+    
+    // 保存到原始计划映射中（用于恢复）
+    if (!originalPlans.value.has(plan.id)) {
+      originalPlans.value.set(plan.id, originalPlan);
+    }
+    
     const success = planScheduleStore.deletePlan(plan.id);
     if (success) {
-      message.success('计划删除成功');
+      // 生成删除操作的变更日志
+      const changeLog: PlanChangeLog = {
+        planId: originalPlan.id,
+        planName: originalPlan.name || '未命名计划',
+        originalPlan: originalPlan,
+        modifiedPlan: {
+          id: originalPlan.id,
+          name: '',
+          startDate: '',
+          endDate: '',
+          status: '已删除',
+        } as PlanItem, // 删除后的状态为空
+        changes: [
+          {
+            field: 'name',
+            oldValue: originalPlan.name,
+            newValue: '',
+          },
+          {
+            field: 'startDate',
+            oldValue: originalPlan.startDate,
+            newValue: '',
+          },
+          {
+            field: 'endDate',
+            oldValue: originalPlan.endDate,
+            newValue: '',
+          },
+        ],
+        changeTime: new Date().toISOString(),
+        tag: '删除', // 删除操作标记为删除
+      };
+      
+      // 添加到变更日志列表（不立即保存到数据库）
+      changeLogs.value.push(changeLog);
+      
+      // 更新 localStorage（删除操作后立即更新，避免刷新时加载旧数据）
+      const storeData = {
+        plans: planScheduleStore.plans,
+        lastPlanId: planScheduleStore.lastPlanId,
+        currentYear: planScheduleStore.currentYear,
+        leftColumnWidth: planScheduleStore.leftColumnWidth,
+        viewMode: planScheduleStore.viewMode,
+        tableWidth: planScheduleStore.tableWidth,
+      };
+      localStorage.setItem('plan-schedule-store', JSON.stringify(storeData));
+      
+      message.success('计划已删除，请点击"保存变更"按钮保存到数据库');
     }
   } catch (error: any) {
     if (error !== 'cancel') {
@@ -830,7 +1077,15 @@ const handleSubmit = async () => {
 
     if (editingPlanId.value) {
       // 编辑
-      const updatedPlan = planScheduleStore.updatePlan(editingPlanId.value, {
+      const planId = editingPlanId.value;
+      const originalPlan = originalPlans.value.get(planId) || planScheduleStore.plans.find(p => p.id === planId);
+      
+      // 如果还没有保存原始计划，先保存
+      if (!originalPlans.value.has(planId) && originalPlan) {
+        originalPlans.value.set(planId, { ...originalPlan });
+      }
+      
+      const updatedPlan = planScheduleStore.updatePlan(planId, {
         name: planName,
         startDate: formData.value.startDate!,
         endDate: formData.value.endDate!,
@@ -841,12 +1096,86 @@ const handleSubmit = async () => {
         status: formData.value.status || '未开始',
         remark: formData.value.remark,
       });
-      if (updatedPlan) {
+      
+      if (updatedPlan && originalPlan) {
+        // 生成变更日志
+        const changes: { field: string; oldValue: any; newValue: any }[] = [];
+        
+        // 比较所有字段的变更
+        if (originalPlan.name !== updatedPlan.name) {
+          changes.push({
+            field: 'name',
+            oldValue: originalPlan.name,
+            newValue: updatedPlan.name,
+          });
+        }
+        if (originalPlan.startDate !== updatedPlan.startDate) {
+          changes.push({
+            field: 'startDate',
+            oldValue: originalPlan.startDate,
+            newValue: updatedPlan.startDate,
+          });
+        }
+        if (originalPlan.endDate !== updatedPlan.endDate) {
+          changes.push({
+            field: 'endDate',
+            oldValue: originalPlan.endDate,
+            newValue: updatedPlan.endDate,
+          });
+        }
+        if (originalPlan.status !== updatedPlan.status) {
+          changes.push({
+            field: 'status',
+            oldValue: originalPlan.status,
+            newValue: updatedPlan.status,
+          });
+        }
+        if (originalPlan.remark !== updatedPlan.remark) {
+          changes.push({
+            field: 'remark',
+            oldValue: originalPlan.remark,
+            newValue: updatedPlan.remark,
+          });
+        }
+        if (originalPlan.functionId !== updatedPlan.functionId) {
+          changes.push({
+            field: 'functionId',
+            oldValue: originalPlan.functionId,
+            newValue: updatedPlan.functionId,
+          });
+        }
+        
+        // 如果有变更，生成变更日志
+        if (changes.length > 0) {
+          const changeLog: PlanChangeLog = {
+            planId: updatedPlan.id,
+            planName: updatedPlan.name || '未命名计划',
+            originalPlan: { ...originalPlan },
+            modifiedPlan: { ...updatedPlan },
+            changes,
+            changeTime: new Date().toISOString(),
+            tag: '变更', // 编辑操作标记为变更
+          };
+          
+          // 查找是否已有该计划的变更日志
+          const existingLogIndex = changeLogs.value.findIndex(log => log.planId === planId);
+          
+          if (existingLogIndex >= 0) {
+            // 更新现有日志
+            changeLogs.value[existingLogIndex] = changeLog;
+          } else {
+            // 添加新日志
+            changeLogs.value.push(changeLog);
+          }
+        }
+        
+        message.success('计划更新成功，请点击"保存变更"按钮保存到数据库');
+      } else {
         message.success('计划更新成功');
       }
     } else {
       // 添加
-      planScheduleStore.addPlan({
+      const newPlan = planScheduleStore.addPlan({
         name: planName,
         startDate: formData.value.startDate!,
         endDate: formData.value.endDate!,
@@ -859,6 +1188,45 @@ const handleSubmit = async () => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
+      
+      // 为添加的计划生成变更日志
+      if (newPlan) {
+        const changeLog: PlanChangeLog = {
+          planId: newPlan.id,
+          planName: newPlan.name || '未命名计划',
+          originalPlan: {
+            id: newPlan.id,
+            name: '',
+            startDate: '',
+            endDate: '',
+            status: '未开始',
+          } as PlanItem, // 原始状态为空（新增）
+          modifiedPlan: { ...newPlan },
+          changes: [
+            {
+              field: 'name',
+              oldValue: '',
+              newValue: newPlan.name,
+            },
+            {
+              field: 'startDate',
+              oldValue: '',
+              newValue: newPlan.startDate,
+            },
+            {
+              field: 'endDate',
+              oldValue: '',
+              newValue: newPlan.endDate,
+            },
+          ],
+          changeTime: new Date().toISOString(),
+          tag: '新增', // 添加操作标记为新增
+        };
+        
+        // 添加到变更日志列表
+        changeLogs.value.push(changeLog);
+      }
+      
       message.success('计划添加成功');
     }
 
@@ -897,16 +1265,98 @@ const handleDragStart = (plan: PlanItem, event: DragEvent) => {
   dragOffsetX.value = event.clientX - planBarRect.left;
   
   // 保存原始值（如果还没有保存）
-  // if (!originalPlans.value.has(plan.id)) {
-  //   originalPlans.value.set(plan.id, { ...plan });
-  // }
+  if (!originalPlans.value.has(plan.id)) {
+    originalPlans.value.set(plan.id, { ...plan });
+  }
   
   if (event.dataTransfer) {
     event.dataTransfer.effectAllowed = 'move';
   }
 };
 
-// 拖动过程中（实时更新）
+// 执行实际的更新操作（节流后）
+const performDragUpdate = () => {
+  if (!pendingUpdate || !draggedPlan.value) {
+    rafId = null;
+    return;
+  }
+
+  const update = pendingUpdate;
+  pendingUpdate = null;
+  rafId = null;
+
+  // 检查日期是否真的改变了
+  const currentPlan = planScheduleStore.plans.find(p => p.id === update.id);
+  if (currentPlan && currentPlan.startDate === update.startDate && currentPlan.endDate === update.endDate) {
+    return; // 日期没有改变，跳过更新
+  }
+
+  // 更新计划
+  planScheduleStore.updatePlan(update.id, {
+    startDate: update.startDate,
+    endDate: update.endDate,
+  });
+
+  // 记录变更日志
+  recordPlanChange(update.id, update.startDate, update.endDate);
+};
+
+// 记录计划变更
+const recordPlanChange = (planId: number, newStartDate: string, newEndDate: string) => {
+  const originalPlan = originalPlans.value.get(planId);
+  if (!originalPlan) return;
+
+  const currentPlan = planScheduleStore.plans.find(p => p.id === planId);
+  if (!currentPlan) return;
+
+  // 检查是否有实际变更
+  const hasChange = originalPlan.startDate !== newStartDate || originalPlan.endDate !== newEndDate;
+  if (!hasChange) return;
+
+  // 构建变更列表
+  const changes: { field: string; oldValue: any; newValue: any }[] = [];
+  
+  if (originalPlan.startDate !== newStartDate) {
+    changes.push({
+      field: 'startDate',
+      oldValue: originalPlan.startDate,
+      newValue: newStartDate,
+    });
+  }
+  
+  if (originalPlan.endDate !== newEndDate) {
+    changes.push({
+      field: 'endDate',
+      oldValue: originalPlan.endDate,
+      newValue: newEndDate,
+    });
+  }
+
+  if (changes.length === 0) return;
+
+  // 查找是否已有该计划的变更日志
+  const existingLogIndex = changeLogs.value.findIndex(log => log.planId === planId);
+  
+  const changeLog: PlanChangeLog = {
+    planId,
+    planName: currentPlan.name || '未命名计划',
+    originalPlan: { ...originalPlan },
+    modifiedPlan: { ...currentPlan },
+    changes,
+    changeTime: new Date().toISOString(),
+    tag: '变更', // 拖动操作标记为变更
+  };
+
+  if (existingLogIndex >= 0) {
+    // 更新现有日志
+    changeLogs.value[existingLogIndex] = changeLog;
+  } else {
+    // 添加新日志
+    changeLogs.value.push(changeLog);
+  }
+};
+
+// 拖动过程中（实时更新，使用节流优化）
 const handleDragOver = (event: DragEvent) => {
   if (!draggedPlan.value) return;
   
@@ -941,19 +1391,26 @@ const handleDragOver = (event: DragEvent) => {
   // 计算新的结束日期
   const newEndDate = new Date(newStartDate.getTime() + duration * 24 * 60 * 60 * 1000);
   
+  // 缓存年份边界日期（避免重复创建）
+  if (cachedYear !== currentYear.value) {
+    cachedYear = currentYear.value;
+    cachedYearStart = new Date(currentYear.value, 0, 1);
+    cachedYearEnd = new Date(currentYear.value, 11, 31);
+  }
+  const yearStart = cachedYearStart!;
+  const yearEnd = cachedYearEnd!;
+  
   // 确保结束日期不超过年底
-  const yearEnd = new Date(currentYear.value, 11, 31);
   if (newEndDate > yearEnd) {
     newEndDate.setTime(yearEnd.getTime());
     // 如果结束日期被限制，需要调整开始日期
     const adjustedStartDate = new Date(newEndDate.getTime() - duration * 24 * 60 * 60 * 1000);
-    if (adjustedStartDate >= new Date(currentYear.value, 0, 1)) {
+    if (adjustedStartDate >= yearStart) {
       newStartDate.setTime(adjustedStartDate.getTime());
     }
   }
   
   // 确保开始日期不早于年初
-  const yearStart = new Date(currentYear.value, 0, 1);
   if (newStartDate < yearStart) {
     newStartDate.setTime(yearStart.getTime());
     // 如果开始日期被限制，需要调整结束日期
@@ -971,19 +1428,49 @@ const handleDragOver = (event: DragEvent) => {
     return `${year}-${month}-${day}`;
   };
 
-  // 实时更新计划（不保存，只在拖动结束时保存）
-  planScheduleStore.updatePlan(draggedPlan.value!.id, {
-    startDate: formatDateStr(newStartDate),
-    endDate: formatDateStr(newEndDate),
-  });
+  const newStartDateStr = formatDateStr(newStartDate);
+  const newEndDateStr = formatDateStr(newEndDate);
+
+  // 检查日期是否真的改变了
+  if (draggedPlan.value.startDate === newStartDateStr && draggedPlan.value.endDate === newEndDateStr) {
+    return; // 日期没有改变，跳过更新
+  }
+
+  // 保存待更新的数据
+  pendingUpdate = {
+    id: draggedPlan.value.id,
+    startDate: newStartDateStr,
+    endDate: newEndDateStr,
+  };
+
+  // 使用 requestAnimationFrame 节流更新
+  const now = Date.now();
+  if (now - lastUpdateTime >= UPDATE_THROTTLE_MS) {
+    lastUpdateTime = now;
+    if (rafId === null) {
+      rafId = requestAnimationFrame(performDragUpdate);
+    }
+  }
 };
 
 // 拖动结束
 const handleDragEnd = () => {
   if (!draggedPlan.value) return;
   
+  // 取消待处理的更新
+  if (rafId !== null) {
+    cancelAnimationFrame(rafId);
+    rafId = null;
+  }
+  
+  // 执行最后一次更新（如果有待处理的更新）
+  if (pendingUpdate) {
+    performDragUpdate();
+  }
+  
   // Pinia 会自动持久化，无需手动保存
   draggedPlan.value = null;
+  pendingUpdate = null;
 };
 
 // 注意：以下函数为预留功能，目前未使用
@@ -1134,6 +1621,7 @@ const handleImportSubmit = async () => {
   
   let importedCount = 0;
   let skippedCount = 0;
+  const importedPlans: PlanItem[] = []; // 记录导入的计划，用于生成变更日志
   
   for (const func of functionsToImport) {
     // 检查是否已有计划（再次确认）
@@ -1152,7 +1640,7 @@ const handleImportSubmit = async () => {
     const { startDate, endDate } = calculatePlanDates(func.personMonths, currentYear.value);
     
     // 创建计划（使用功能名称作为计划名称）
-    planScheduleStore.addPlan({
+    const newPlan = planScheduleStore.addPlan({
       name: func.function || `功能 ${func.id}`, // 使用功能名称
       startDate,
       endDate,
@@ -1166,7 +1654,53 @@ const handleImportSubmit = async () => {
       updatedAt: new Date().toISOString(),
     });
     
+    if (newPlan) {
+      importedPlans.push(newPlan);
+    }
+    
     importedCount++;
+  }
+  
+  // 为导入的计划生成变更日志
+  if (importedPlans.length > 0) {
+    const changeTime = new Date().toISOString();
+    for (const plan of importedPlans) {
+      // 导入操作视为新增计划，记录所有字段
+      const changeLog: PlanChangeLog = {
+        planId: plan.id,
+        planName: plan.name || '未命名计划',
+        originalPlan: {
+          id: plan.id,
+          name: '',
+          startDate: '',
+          endDate: '',
+          status: '未开始',
+        } as PlanItem, // 原始状态为空（新增）
+        modifiedPlan: { ...plan },
+        changes: [
+          {
+            field: 'name',
+            oldValue: '',
+            newValue: plan.name,
+          },
+          {
+            field: 'startDate',
+            oldValue: '',
+            newValue: plan.startDate,
+          },
+          {
+            field: 'endDate',
+            oldValue: '',
+            newValue: plan.endDate,
+          },
+        ],
+        changeTime,
+        tag: '新增', // 导入操作标记为新增
+      };
+      
+      // 添加到变更日志列表
+      changeLogs.value.push(changeLog);
+    }
   }
   
   // Pinia 会自动持久化，无需手动保存
@@ -1249,6 +1783,13 @@ const handleAutoArrange = async () => {
       return { plan, personMonths, targetYear };
     });
 
+    // 保存所有要排列的计划的原始状态（用于生成变更日志）
+    plansWithPersonMonths.forEach(({ plan }) => {
+      if (!originalPlans.value.has(plan.id)) {
+        originalPlans.value.set(plan.id, { ...plan });
+      }
+    });
+
     // 按targetYear分组，然后按人月数降序排序
     plansWithPersonMonths.sort((a, b) => {
       // 先按targetYear排序
@@ -1309,13 +1850,82 @@ const handleAutoArrange = async () => {
         const targetYear = func?.targetYear ?? plan.targetYear;
         const developGroup = func?.developGroup ?? plan.developGroup;
         
-        planScheduleStore.updatePlan(plan.id, {
+        // 保存原始计划状态（如果还没有保存）
+        const originalPlan = originalPlans.value.get(plan.id) || { ...plan };
+        if (!originalPlans.value.has(plan.id)) {
+          originalPlans.value.set(plan.id, originalPlan);
+        }
+        
+        const newStartDateStr = formatDateStr(arrangeStartDate);
+        const newEndDateStr = formatDateStr(endDate);
+        
+        // 更新计划
+        const updatedPlan = planScheduleStore.updatePlan(plan.id, {
           name: planName,
-          startDate: formatDateStr(arrangeStartDate),
-          endDate: formatDateStr(endDate),
+          startDate: newStartDateStr,
+          endDate: newEndDateStr,
           targetYear: targetYear,
           developGroup: developGroup,
         });
+        
+        // 检查是否有变更，如果有则生成变更日志
+        if (updatedPlan) {
+          const changes: { field: string; oldValue: any; newValue: any }[] = [];
+          
+          // 比较开始日期
+          if (originalPlan.startDate !== newStartDateStr) {
+            changes.push({
+              field: 'startDate',
+              oldValue: originalPlan.startDate,
+              newValue: newStartDateStr,
+            });
+          }
+          
+          // 比较结束日期
+          if (originalPlan.endDate !== newEndDateStr) {
+            changes.push({
+              field: 'endDate',
+              oldValue: originalPlan.endDate,
+              newValue: newEndDateStr,
+            });
+          }
+          
+          // 比较计划名称（如果有关联功能，名称可能会变化）
+          if (originalPlan.name !== planName) {
+            changes.push({
+              field: 'name',
+              oldValue: originalPlan.name,
+              newValue: planName,
+            });
+          }
+          
+          // 如果有变更，生成变更日志
+          if (changes.length > 0) {
+            const changeLog: PlanChangeLog = {
+              planId: updatedPlan.id,
+              planName: updatedPlan.name || '未命名计划',
+              originalPlan: { ...originalPlan },
+              modifiedPlan: { ...updatedPlan },
+              changes,
+              changeTime: new Date().toISOString(),
+              tag: '变更', // 自动排列操作标记为变更
+            };
+            
+            // 查找是否已有该计划的变更日志
+            const existingLogIndex = changeLogs.value.findIndex(log => log.planId === updatedPlan.id);
+            
+            if (existingLogIndex >= 0) {
+              // 更新现有日志
+              changeLogs.value[existingLogIndex] = changeLog;
+            } else {
+              // 添加新日志
+              changeLogs.value.push(changeLog);
+            }
+            
+            // 更新 originalPlans 映射，以便后续操作使用最新状态
+            originalPlans.value.set(updatedPlan.id, { ...updatedPlan });
+          }
+        }
       }
 
       // 下一个计划的开始日期 = 当前计划的结束日期 + 1天
@@ -1436,35 +2046,96 @@ watch(viewMode, () => {
   // Pinia 会自动持久化，无需手动保存
 });
 
-// 保存到后台
-const handleSaveToBackend = async () => {
+// 格式化变更时间
+const formatChangeTime = (timeStr: string): string => {
+  const date = new Date(timeStr);
+  const now = new Date();
+  const diff = now.getTime() - date.getTime();
+  const seconds = Math.floor(diff / 1000);
+  const minutes = Math.floor(seconds / 60);
+  const hours = Math.floor(minutes / 60);
+  
+  if (seconds < 60) {
+    return `${seconds}秒前`;
+  } else if (minutes < 60) {
+    return `${minutes}分钟前`;
+  } else if (hours < 24) {
+    return `${hours}小时前`;
+  } else {
+    return date.toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+};
+
+// 获取字段名称
+const getFieldName = (field: string): string => {
+  const fieldMap: Record<string, string> = {
+    startDate: '开始日期',
+    endDate: '结束日期',
+    name: '计划名称',
+    status: '状态',
+    remark: '备注',
+  };
+  return fieldMap[field] || field;
+};
+
+// 格式化变更值
+const formatChangeValue = (field: string, value: any): string => {
+  if (field === 'startDate' || field === 'endDate') {
+    if (!value) return '-';
+    const date = new Date(value);
+    return date.toLocaleDateString('zh-CN');
+  }
+  return value || '-';
+};
+
+// 获取当前用户名
+const getCurrentUsername = (): string => {
+  return authStore.username || '未知用户';
+};
+
+// 获取标签类型（用于 el-tag 的 type 属性）
+const getTagType = (tag: '新增' | '删除' | '变更' | undefined): string => {
+  if (!tag) return 'info';
+  switch (tag) {
+    case '新增':
+      return 'success';
+    case '删除':
+      return 'danger';
+    case '变更':
+      return 'warning';
+    default:
+      return 'info';
+  }
+};
+
+// 保存变更
+const handleSaveChanges = async () => {
+  if (changeLogs.value.length === 0) {
+    message.warning('没有待保存的变更');
+    return;
+  }
+
   try {
-    saving.value = true;
+    savingChanges.value = true;
     
-    // 准备要保存的数据，补充 targetYear 和 developGroup 字段
-    const plansWithExtraFields = planScheduleStore.plans.map(plan => {
-      // 如果计划中已有这些字段，直接使用；否则从关联功能中获取
-      if (plan.targetYear && plan.developGroup) {
-        return plan;
-      }
-      
-      // 从 functionStore 中查找关联功能，获取 targetYear 和 developGroup
-      if (plan.functionId) {
-        const func = functionStore.activeFunctionList.find(f => f.id === plan.functionId);
-        if (func) {
-          return {
-            ...plan,
-            targetYear: plan.targetYear ?? func.targetYear ?? undefined,
-            developGroup: plan.developGroup ?? func.developGroup ?? undefined,
-          };
-        }
-      }
-      
-      return plan;
-    });
+    // 获取当前用户名
+    const currentUser = getCurrentUsername();
     
+    // 准备变更日志数据
+    const logsToSave = changeLogs.value.map(log => ({
+      planId: log.planId,
+      planName: log.planName,
+      changes: log.changes,
+      changeTime: log.changeTime,
+      changeUser: currentUser,
+      tag: log.tag, // 包含操作类型标签
+    }));
+
+    message.info(`正在保存 ${changeLogs.value.length} 条变更记录到数据库...`);
+
+    // 1. 保存变更到数据库（更新计划数据）
     const dataToSave = {
-      plans: plansWithExtraFields,
+      plans: planScheduleStore.plans,
       lastPlanId: planScheduleStore.lastPlanId,
       currentYear: planScheduleStore.currentYear,
       leftColumnWidth: planScheduleStore.leftColumnWidth,
@@ -1472,113 +2143,171 @@ const handleSaveToBackend = async () => {
       tableWidth: planScheduleStore.tableWidth,
     };
 
-    const dataCount = dataToSave.plans.length;
-    message.info(`开始保存计划排期数据到数据库...（${dataCount} 条计划）`);
-
-    const res = await planScheduleApi.savePlanSchedule(dataToSave);
+    const saveRes = await planScheduleApi.savePlanSchedule(dataToSave);
     
-    if (res.data.code === 200) {
-      const result = res.data.data as any;
-      const resultCount = result.count || dataCount;
-      message.success(`保存成功！数据条数：${resultCount} 条计划`);
+    if (saveRes.data.code !== 200) {
+      message.error(saveRes.data.message || '保存计划数据失败');
+      return;
+    }
+
+    // 2. 保存变更日志到数据库
+    const logRes = await planScheduleApi.saveChangeLogs(logsToSave, currentUser);
+    
+    if (logRes.data.code === 200) {
+      // 手动持久化 plans 和 lastPlanId 到 localStorage
+      const storeData = {
+        plans: planScheduleStore.plans,
+        lastPlanId: planScheduleStore.lastPlanId,
+        currentYear: planScheduleStore.currentYear,
+        leftColumnWidth: planScheduleStore.leftColumnWidth,
+        viewMode: planScheduleStore.viewMode,
+        tableWidth: planScheduleStore.tableWidth,
+      };
+      localStorage.setItem('plan-schedule-store', JSON.stringify(storeData));
+      
+      message.success(`成功保存 ${changeLogs.value.length} 条变更记录`);
+      // 清空变更日志和原始值记录
+      changeLogs.value = [];
+      originalPlans.value.clear();
+      // 刷新历史记录
+      await handleLoadHistory();
     } else {
-      message.error(res.data.message || '保存失败');
+      message.error(logRes.data.message || '保存变更日志失败');
     }
   } catch (error: any) {
-    console.error('保存计划排期数据失败:', error);
+    console.error('保存变更失败:', error);
     const errorMessage = error.response?.data?.message || error.message || '保存失败';
     message.error(`保存失败: ${errorMessage}`);
   } finally {
-    saving.value = false;
+    savingChanges.value = false;
   }
 };
 
-// 从后台拉取数据
-const handleLoadFromBackend = async () => {
-  try {
-    loadingFromBackend.value = true;
-    
-    message.info('正在从数据库拉取计划排期数据...');
+// 放弃变更
+const handleDiscardChanges = async () => {
+  if (changeLogs.value.length === 0) {
+    message.warning('没有待放弃的变更');
+    return;
+  }
 
-    const res = await planScheduleApi.loadPlanSchedule();
+  try {
+    await ElMessageBox.confirm(
+      `确定要放弃 ${changeLogs.value.length} 条变更记录吗？此操作将恢复所有计划到拖动前的状态。`,
+      '确认放弃变更',
+      {
+        type: 'warning',
+        confirmButtonText: '确定放弃',
+        cancelButtonText: '取消',
+      }
+    );
+
+    // 恢复所有变更的计划到原始状态
+    for (const log of changeLogs.value) {
+      const originalPlan = originalPlans.value.get(log.planId);
+      if (originalPlan) {
+        // 如果是删除操作，需要恢复计划
+        if (log.tag === '删除') {
+          planScheduleStore.addPlan({
+            name: originalPlan.name,
+            startDate: originalPlan.startDate,
+            endDate: originalPlan.endDate,
+            functionId: originalPlan.functionId,
+            functionName: originalPlan.functionName,
+            targetYear: originalPlan.targetYear,
+            developGroup: originalPlan.developGroup,
+            status: originalPlan.status,
+            remark: originalPlan.remark,
+            createdAt: originalPlan.createdAt,
+            updatedAt: originalPlan.updatedAt,
+          });
+        } else if (log.tag === '新增') {
+          // 如果是新增操作，需要删除计划
+          planScheduleStore.deletePlan(log.planId);
+        } else {
+          // 如果是变更操作，恢复原始值
+          planScheduleStore.updatePlan(log.planId, {
+            startDate: originalPlan.startDate,
+            endDate: originalPlan.endDate,
+            name: originalPlan.name,
+            status: originalPlan.status,
+            remark: originalPlan.remark,
+          });
+        }
+      }
+    }
+
+    // 手动持久化恢复后的状态到 localStorage
+    const storeData = {
+      plans: planScheduleStore.plans,
+      lastPlanId: planScheduleStore.lastPlanId,
+      currentYear: planScheduleStore.currentYear,
+      leftColumnWidth: planScheduleStore.leftColumnWidth,
+      viewMode: planScheduleStore.viewMode,
+      tableWidth: planScheduleStore.tableWidth,
+    };
+    localStorage.setItem('plan-schedule-store', JSON.stringify(storeData));
+
+    // 清空变更日志和原始值记录
+    changeLogs.value = [];
+    originalPlans.value.clear();
+    
+    message.success('已放弃所有变更');
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      console.error('放弃变更失败:', error);
+    }
+  }
+};
+
+// 加载历史变更记录
+const handleLoadHistory = async () => {
+  try {
+    loadingHistory.value = true;
+    const res = await planScheduleApi.getChangeLogs();
     
     if (res.data.code === 200 && res.data.data) {
-      const backendData = res.data.data;
-      
-      // 更新 store 中的数据
-      planScheduleStore.plans = backendData.plans || [];
-      if (backendData.lastPlanId !== undefined) {
-        planScheduleStore.lastPlanId = backendData.lastPlanId;
-      }
-      if (backendData.currentYear !== undefined) {
-        planScheduleStore.setCurrentYear(backendData.currentYear);
-      }
-      if (backendData.leftColumnWidth !== undefined) {
-        planScheduleStore.setLeftColumnWidth(backendData.leftColumnWidth);
-      }
-      if (backendData.viewMode !== undefined) {
-        planScheduleStore.setViewMode(backendData.viewMode);
-      }
-      if (backendData.tableWidth !== undefined) {
-        planScheduleStore.setTableWidth(backendData.tableWidth);
-      }
-      
-      message.success(`已从后台拉取计划排期数据（${backendData.plans?.length || 0} 条计划）`);
-      
-      // 等待 DOM 更新后同步列宽
-      await nextTick();
-      syncColumnWidths();
+      historyLogs.value = res.data.data;
     } else {
-      message.warning(res.data.message || '后台暂无数据');
+      message.warning(res.data.message || '获取历史变更记录失败');
     }
   } catch (error: any) {
-    console.error('拉取计划排期数据失败:', error);
-    const errorMessage = error.response?.data?.message || error.message || '拉取失败';
-    message.error(`拉取失败: ${errorMessage}`);
+    console.error('加载历史变更记录失败:', error);
+    const errorMessage = error.response?.data?.message || error.message || '加载失败';
+    message.error(`加载失败: ${errorMessage}`);
   } finally {
-    loadingFromBackend.value = false;
+    loadingHistory.value = false;
   }
 };
+
 
 // 初始化
 onMounted(async () => {
   // 尝试从旧版 localStorage 迁移数据（如果存在）
   planScheduleStore.initializeFromLegacyStorage();
   
-  // 如果没有数据，尝试从后台拉取
-  if (planScheduleStore.plans.length === 0) {
-    try {
-      loadingFromBackend.value = true;
-      const res = await planScheduleApi.loadPlanSchedule();
-      
-      if (res.data.code === 200 && res.data.data) {
-        const backendData = res.data.data;
-        
-        // 更新 store 中的数据
-        planScheduleStore.plans = backendData.plans || [];
-        if (backendData.lastPlanId !== undefined) {
-          planScheduleStore.lastPlanId = backendData.lastPlanId;
-        }
-        if (backendData.currentYear !== undefined) {
-          planScheduleStore.setCurrentYear(backendData.currentYear);
-        }
-        if (backendData.leftColumnWidth !== undefined) {
-          planScheduleStore.setLeftColumnWidth(backendData.leftColumnWidth);
-        }
-        if (backendData.viewMode !== undefined) {
-          planScheduleStore.setViewMode(backendData.viewMode);
-        }
-        if (backendData.tableWidth !== undefined) {
-          planScheduleStore.setTableWidth(backendData.tableWidth);
-        }
+  // 尝试从 localStorage 加载 plans 和 lastPlanId（因为现在它们不会自动持久化）
+  try {
+    const storedData = localStorage.getItem('plan-schedule-store');
+    if (storedData) {
+      const parsed = JSON.parse(storedData);
+      if (parsed.plans && Array.isArray(parsed.plans)) {
+        // 过滤掉已逻辑删除的记录（deletedAt 有值的记录）
+        const validPlans = parsed.plans.filter((plan: any) => {
+          return plan.deletedAt === null || plan.deletedAt === undefined;
+        });
+        planScheduleStore.setPlans(validPlans);
       }
-    } catch (error: any) {
-      // 静默处理错误，不影响页面正常显示
-      console.warn('自动拉取计划排期数据失败:', error);
-    } finally {
-      loadingFromBackend.value = false;
+      if (parsed.lastPlanId !== undefined && typeof parsed.lastPlanId === 'number') {
+        planScheduleStore.setLastPlanId(parsed.lastPlanId);
+      }
     }
+  } catch (error) {
+    console.warn('从 localStorage 加载计划数据失败:', error);
   }
+  
+  
+  // 初始化时加载历史变更记录
+  await handleLoadHistory();
   
   // 初始化容器宽度
   updateContainerWidth();
@@ -2065,15 +2794,144 @@ onUnmounted(() => {
   overflow: auto;
 }
 
-.sync-buttons {
-  display: flex;
-  gap: 10px;
-  align-items: center;
+
+.change-logs {
+  max-height: 400px;
+  overflow-y: auto;
+  margin-bottom: 12px;
 }
 
-.sync-button {
+.change-log-item {
+  padding: 8px;
+  margin-bottom: 8px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+  border-left: 3px solid #409eff;
+}
+
+.change-log-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.change-log-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.change-tag {
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+
+.plan-name {
+  font-weight: 500;
+  color: #303133;
+  font-size: 13px;
+}
+
+.change-time {
+  font-size: 12px;
+  color: #909399;
+}
+
+.change-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.change-detail-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.field-name {
+  color: #606266;
+  min-width: 60px;
+}
+
+.old-value {
+  color: #909399;
+  text-decoration: line-through;
+}
+
+.arrow-icon {
+  color: #409eff;
+  font-size: 12px;
+}
+
+.new-value {
+  color: #67c23a;
+  font-weight: 500;
+}
+
+.change-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.change-action-button {
   flex: 1;
   min-width: 0;
+}
+
+.history-logs {
+  max-height: 400px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+
+.history-log-item {
+  padding: 8px;
+  margin-bottom: 8px;
+  background-color: #fafafa;
+  border-radius: 4px;
+  border-left: 3px solid #67c23a;
+}
+
+.history-log-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  gap: 8px;
+}
+
+.history-log-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.history-log-header .plan-name {
+  font-weight: 500;
+  color: #303133;
+  font-size: 13px;
+}
+
+.change-user {
+  font-size: 12px;
+  color: #409eff;
+  font-weight: 500;
+  padding: 2px 6px;
+  background-color: #ecf5ff;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.empty-history {
+  padding: 20px 0;
+  text-align: center;
 }
 </style>
 

@@ -109,3 +109,39 @@ INSERT INTO plan_schedule_config (id, "lastPlanId", "currentYear", "leftColumnWi
 VALUES (1, 0, 2026, 200, 'timeline', 1000)
 ON CONFLICT (id) DO NOTHING;
 
+-- ============================================
+-- 创建 plan_schedule_change_logs 表（计划排期变更日志表）
+-- ============================================
+CREATE TABLE IF NOT EXISTS plan_schedule_change_logs (
+  id SERIAL PRIMARY KEY,
+  "planId" INTEGER NOT NULL,
+  "planName" VARCHAR(500),
+  changes JSONB NOT NULL,
+  "changeUser" VARCHAR(100),
+  "tag" VARCHAR(20), -- 操作类型标签：新增、删除、变更
+  "changeTime" TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  "createdAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 创建索引
+CREATE INDEX IF NOT EXISTS idx_plan_schedule_change_logs_plan_id ON plan_schedule_change_logs("planId");
+CREATE INDEX IF NOT EXISTS idx_plan_schedule_change_logs_change_time ON plan_schedule_change_logs("changeTime");
+CREATE INDEX IF NOT EXISTS idx_plan_schedule_change_logs_created_at ON plan_schedule_change_logs("createdAt");
+CREATE INDEX IF NOT EXISTS idx_plan_schedule_change_logs_changes ON plan_schedule_change_logs USING GIN(changes);
+CREATE INDEX IF NOT EXISTS idx_plan_schedule_change_logs_change_user ON plan_schedule_change_logs("changeUser");
+CREATE INDEX IF NOT EXISTS idx_plan_schedule_change_logs_tag ON plan_schedule_change_logs("tag"); -- 新增标签索引
+
+-- 添加字段注释
+COMMENT ON TABLE plan_schedule_change_logs IS '计划排期变更日志表';
+COMMENT ON COLUMN plan_schedule_change_logs."planId" IS '计划ID';
+COMMENT ON COLUMN plan_schedule_change_logs."planName" IS '计划名称';
+COMMENT ON COLUMN plan_schedule_change_logs.changes IS '变更详情（JSONB格式，包含字段、旧值、新值）';
+COMMENT ON COLUMN plan_schedule_change_logs."changeUser" IS '变更人（操作变更的用户）';
+COMMENT ON COLUMN plan_schedule_change_logs."tag" IS '操作类型标签：新增、删除、变更';
+COMMENT ON COLUMN plan_schedule_change_logs."changeTime" IS '变更时间';
+COMMENT ON COLUMN plan_schedule_change_logs."createdAt" IS '创建时间';
+
+-- 授予表权限
+GRANT ALL PRIVILEGES ON TABLE plan_schedule_change_logs TO "phoenix-function-develop";
+GRANT USAGE, SELECT ON SEQUENCE plan_schedule_change_logs_id_seq TO "phoenix-function-develop";
+
