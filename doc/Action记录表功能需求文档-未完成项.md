@@ -6,9 +6,9 @@
 ## ✅ 已完成功能
 
 ### 1. 数据库表设计
-- ✅ `phoenix_actions` 表已创建
-- ✅ `phoenix_evaluations` 表已创建
-- ✅ `phoenix_functions` 表已创建（包含 `adoptedEvaluationId` 字段）
+- ✅ `phoenix_action` 表已创建
+- ✅ `phoenix_evaluation` 表已创建
+- ✅ `phoenix_function` 表已创建（包含 `adoptedEvaluationId` 字段）
 
 ### 2. 后端实现
 - ✅ ActionEntity 实体类已实现

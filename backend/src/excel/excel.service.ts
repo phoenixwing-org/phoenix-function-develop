@@ -44,7 +44,7 @@ export class ExcelService {
   }
   
   private get jsonPath(): string {
-    return path.join(this.dataDir, 'functions.json');
+    return path.join(this.dataDir, 'function.json');
   }
 
   /**

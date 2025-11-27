@@ -1,8 +1,12 @@
-import { Controller, Get, Post, Body, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Body, HttpStatus, UseGuards } from '@nestjs/common';
 import { ConfigService } from './config.service';
 import { AuthService } from '../auth/auth.service';
+import { AuthGuard } from '../auth/guards/auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 
 @Controller('api/config')
+@UseGuards(AuthGuard) // 所有接口都需要认证
 export class ConfigController {
   constructor(
     private readonly configService: ConfigService,
@@ -34,6 +38,8 @@ export class ConfigController {
    * 保存配置到数据库
    */
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'editor') // 只有 admin 和 editor 可以保存配置
   async saveConfig(@Body() body: { data: any }) {
     try {
       const { data } = body;

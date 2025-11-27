@@ -2271,9 +2271,19 @@ const handleLoadHistory = async () => {
       message.warning(res.data.message || '获取历史变更记录失败');
     }
   } catch (error: any) {
-    console.error('加载历史变更记录失败:', error);
-    const errorMessage = error.response?.data?.message || error.message || '加载失败';
-    message.error(`加载失败: ${errorMessage}`);
+    // 如果是网络错误（后端未运行），静默处理
+    if (error.request && !error.response) {
+      // 后端未运行，清空历史记录，不显示错误
+      historyLogs.value = [];
+      if (import.meta.env.DEV) {
+        console.warn('后端服务未运行，无法加载历史变更记录');
+      }
+    } else {
+      // 其他错误（如 401, 500 等），显示错误消息
+      console.error('加载历史变更记录失败:', error);
+      const errorMessage = error.response?.data?.message || error.message || '加载失败';
+      message.error(`加载失败: ${errorMessage}`);
+    }
   } finally {
     loadingHistory.value = false;
   }

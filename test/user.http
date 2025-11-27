@@ -1,0 +1,292 @@
+### Phoenix 用户管理和登录系统 API 测试
+### 使用 VS Code REST Client 或 IntelliJ HTTP Client 插件运行
+### 基础 URL（根据实际配置修改）
+@baseUrl = http://localhost:9201
+@contentType = application/json
+
+### ============================================
+### 1. 认证相关 API
+### ============================================
+
+### 1.1 获取允许的登录方式
+GET {{baseUrl}}/api/auth/login-methods
+Content-Type: {{contentType}}
+
+### 1.2 普通登录（使用用户表）
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+### 1.3 普通登录（兼容旧方式，使用 LOGIN_PASSWORD）
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "viewer1",
+  "password": "viewer123"
+}
+
+### 1.4 验证 Token
+POST {{baseUrl}}/api/auth/verify
+Content-Type: {{contentType}}
+
+{
+  "token": "your_token_here"
+}
+
+### 1.5 飞书登录（待实现）
+POST {{baseUrl}}/api/auth/feishu-login
+Content-Type: {{contentType}}
+
+{
+  "code": "feishu_oauth_code"
+}
+
+### ============================================
+### 2. 用户管理 API（需要管理员权限）
+### ============================================
+
+### 2.1 获取用户列表
+GET {{baseUrl}}/api/users
+Content-Type: {{contentType}}
+
+### 2.2 获取当前用户信息
+GET {{baseUrl}}/api/users/me
+Content-Type: {{contentType}}
+
+{
+  "token": "your_token_here"
+}
+
+### 2.3 获取用户详情
+GET {{baseUrl}}/api/users/1
+Content-Type: {{contentType}}
+
+### 2.4 创建用户（管理员）
+POST {{baseUrl}}/api/users
+Content-Type: {{contentType}}
+
+{
+  "username": "testuser",
+  "realName": "测试用户",
+  "password": "test123",
+  "role": "editor",
+  "status": "active"
+}
+
+### 2.5 创建待审批用户（飞书首次登录会自动创建）
+POST {{baseUrl}}/api/users
+Content-Type: {{contentType}}
+
+{
+  "username": "feishu_user_001",
+  "realName": "飞书用户",
+  "role": "pending",
+  "status": "pending"
+}
+
+### 2.6 更新用户信息
+PUT {{baseUrl}}/api/users/1
+Content-Type: {{contentType}}
+
+{
+  "realName": "更新后的姓名",
+  "role": "viewer",
+  "status": "active"
+}
+
+### 2.7 审批用户（待审批 → 激活）
+PUT {{baseUrl}}/api/users/1/approve
+Content-Type: {{contentType}}
+
+{
+  "role": "editor"
+}
+
+### 2.8 重置用户密码
+PUT {{baseUrl}}/api/users/1/reset-password
+Content-Type: {{contentType}}
+
+{
+  "password": "new_password_123"
+}
+
+### 2.9 删除用户（软删除）
+DELETE {{baseUrl}}/api/users/1
+Content-Type: {{contentType}}
+
+### ============================================
+### 3. 测试流程示例
+### ============================================
+
+### 3.1 创建管理员用户（首次使用）
+POST {{baseUrl}}/api/users
+Content-Type: {{contentType}}
+
+{
+  "username": "admin",
+  "realName": "系统管理员",
+  "password": "admin123",
+  "role": "admin",
+  "status": "active"
+}
+
+### 3.2 使用管理员账号登录
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "admin",
+  "password": "admin123"
+}
+
+### 3.3 创建普通用户
+POST {{baseUrl}}/api/users
+Content-Type: {{contentType}}
+
+{
+  "username": "editor1",
+  "realName": "编辑用户1",
+  "password": "editor123",
+  "role": "editor",
+  "status": "active"
+}
+
+### 3.4 创建浏览用户
+POST {{baseUrl}}/api/users
+Content-Type: {{contentType}}
+
+{
+  "username": "viewer1",
+  "realName": "浏览用户1",
+  "password": "viewer123",
+  "role": "viewer",
+  "status": "active"
+}
+
+### 3.5 创建待审批用户（模拟飞书首次登录）
+POST {{baseUrl}}/api/users
+Content-Type: {{contentType}}
+
+{
+  "username": "feishu_pending_001",
+  "realName": "待审批用户",
+  "role": "pending",
+  "status": "pending"
+}
+
+### 3.6 审批待审批用户
+PUT {{baseUrl}}/api/users/5/approve
+Content-Type: {{contentType}}
+
+{
+  "role": "editor"
+}
+
+### 3.7 测试待审批用户登录（应该失败）
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "feishu_pending_001",
+  "password": "any_password"
+}
+
+### 3.8 禁用用户
+PUT {{baseUrl}}/api/users/2
+Content-Type: {{contentType}}
+
+{
+  "status": "disabled"
+}
+
+### 3.9 测试禁用用户登录（应该失败）
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "editor1",
+  "password": "editor123"
+}
+
+### 3.10 重新激活用户
+PUT {{baseUrl}}/api/users/2
+Content-Type: {{contentType}}
+
+{
+  "status": "active"
+}
+
+### ============================================
+### 4. 错误场景测试
+### ============================================
+
+### 4.1 用户名重复（应该失败）
+POST {{baseUrl}}/api/users
+Content-Type: {{contentType}}
+
+{
+  "username": "admin",
+  "realName": "重复用户",
+  "password": "test123",
+  "role": "editor",
+  "status": "active"
+}
+
+### 4.2 密码错误（应该失败）
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "admin",
+  "password": "wrong_password"
+}
+
+### 4.3 用户不存在（应该失败）
+POST {{baseUrl}}/api/auth/login
+Content-Type: {{contentType}}
+
+{
+  "username": "nonexistent",
+  "password": "any_password"
+}
+
+### 4.4 获取不存在的用户（应该失败）
+GET {{baseUrl}}/api/users/999
+Content-Type: {{contentType}}
+
+### 4.5 更新不存在的用户（应该失败）
+PUT {{baseUrl}}/api/users/999
+Content-Type: {{contentType}}
+
+{
+  "realName": "测试"
+}
+
+### ============================================
+### 5. 变量说明
+### ============================================
+### 
+### 角色 (role):
+###   - admin: 管理员（所有权限）
+###   - editor: 可修改用户（可编辑数据）
+###   - viewer: 浏览用户（只读）
+###   - pending: 待审批（首次飞书登录）
+### 
+### 状态 (status):
+###   - active: 激活（正常使用）
+###   - pending: 待审批（等待管理员审核）
+###   - disabled: 禁用（无法登录）
+### 
+### 注意事项:
+### 1. 首次使用需要创建管理员用户（使用 3.1）
+### 2. 所有用户管理 API 需要管理员权限（目前未实现权限验证，后续需要添加）
+### 3. 密码使用 bcrypt 加密存储
+### 4. 删除用户是软删除，不会真正删除数据
+### 5. 待审批用户无法登录系统，只能查看自己的权限信息
+### 
+

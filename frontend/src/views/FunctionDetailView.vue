@@ -869,7 +869,7 @@ const showEvaluationDialog = () => {
   const now = new Date();
   evaluationForm.value = {
     functionId: props.function.id,
-    evaluator: authStore.username || '用户',
+    evaluator: authStore.user?.username || '用户',
     evaluatedAt: now.toISOString(),
     personMonths: 6,
     outsourceCost: 0,
@@ -898,7 +898,7 @@ const handleEditEvaluation = (evaluation: Evaluation) => {
 
   evaluationForm.value = {
     functionId: evaluation.functionId,
-    evaluator: authStore.username || evaluation.evaluator || '用户', // 编辑时也使用当前登录用户
+    evaluator: authStore.user?.username || evaluation.evaluator || '用户', // 编辑时也使用当前登录用户
     evaluatedAt: evaluation.evaluatedAt,
     personMonths: personMonths,
     outsourceCost: outsourceCost,
@@ -1051,7 +1051,7 @@ const handleAdoptEvaluation = async (evaluation: Evaluation) => {
     updateData.adoptedEvaluator = evaluation.evaluator; // 缓存评估人信息
     changes.adoptedEvaluationId = [props.function.adoptedEvaluationId ?? 0, evaluation.id];
 
-    const res = await dataApi.updateFunction(props.function.id, updateData, authStore.username || undefined);
+    const res = await dataApi.updateFunction(props.function.id, updateData, authStore.user?.username || undefined);
     if (res.data.code === 200) {
       const updatedFunction = res.data.data;
       // 确保前端缓存字段也被更新
@@ -1128,7 +1128,7 @@ const handleArchiveEvaluation = async (evaluation: Evaluation) => {
           targetId: props.function.id,
           actionType: 'edit',
           changes: {},
-          author: authStore.username || undefined,
+          author: authStore.user?.username || undefined,
           description: `归档评估：${evaluation.evaluator}的评估`,
         });
       } catch (error) {
@@ -1237,7 +1237,7 @@ const handleCreateAverageEvaluation = async () => {
     // 创建草稿评估记录
     const res = await evaluationApi.createEvaluation({
       functionId: props.function.id,
-      evaluator: authStore.username || '系统',
+      evaluator: authStore.user?.username || '系统',
       evaluatedAt: new Date().toISOString(),
       personMonths: personMonthsResult.average ?? undefined,
       outsourceCost: outsourceCostResult.average ?? undefined,

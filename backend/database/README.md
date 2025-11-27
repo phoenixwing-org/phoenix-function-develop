@@ -42,9 +42,6 @@ psql -U phoenix-function-develop -d phoenix-function-develop -f backend/database
 # 连接到数据库
 psql -U phoenix-function-develop -d phoenix-function-develop
 
-# 删除旧表（谨慎操作！会删除所有数据）
-DROP TABLE IF EXISTS functions CASCADE;
-
 # 重新执行初始化脚本
 \i backend/database/init.sql
 ```
@@ -53,42 +50,6 @@ DROP TABLE IF EXISTS functions CASCADE;
 - 删除表会丢失所有数据，请先备份
 - 重建后使用小驼峰命名，与 TypeScript Entity 字段名完全一致
 - 如果已有数据，可以先导出，重建后再导入
-
-### 1.4 如果表已存在，删除外键约束（必须）
-
-如果数据库表已经创建了外键约束，**必须**先删除约束以允许非严格数据：
-
-```bash
-# 删除外键约束
-psql -U phoenix-function-develop -d phoenix-function-develop -f backend/database/remove-foreign-key.sql
-```
-
-或者在 psql 中直接执行：
-
-```sql
--- 删除 functions 表上的所有外键约束
-DO $$
-DECLARE
-    r RECORD;
-BEGIN
-    FOR r IN (
-        SELECT conname
-        FROM pg_constraint
-        WHERE conrelid = 'functions'::regclass
-        AND contype = 'f'
-    ) LOOP
-        EXECUTE format('ALTER TABLE functions DROP CONSTRAINT IF EXISTS %I', r.conname);
-        RAISE NOTICE '已删除外键约束: %', r.conname;
-    END LOOP;
-END $$;
-```
-
-或者直接删除已知的约束名：
-
-```sql
--- 删除 TypeORM 自动生成的外键约束
-ALTER TABLE functions DROP CONSTRAINT IF EXISTS FK_aa59bf038ddac20f383f3594725;
-```
 
 **注意：** 
 - 新创建的表不会包含外键约束

@@ -358,7 +358,7 @@ const loadDbStatus = async () => {
       // 输出数据库状态信息
       if (dbStatus.value.connected) {
         if (dbStatus.value.tableExists) {
-          let statusMsg = `数据库连接正常，functions 表已存在`;
+          let statusMsg = `数据库连接正常，function 表已存在`;
           if (dbStatus.value.database) {
             statusMsg += `\n数据库：${dbStatus.value.database} @ ${dbStatus.value.host}`;
           }
@@ -367,7 +367,7 @@ const loadDbStatus = async () => {
           }
           addOutput(statusMsg, 'success');
         } else {
-          let statusMsg = `数据库连接正常，但 functions 表尚未创建`;
+          let statusMsg = `数据库连接正常，但 function 表尚未创建`;
           if (dbStatus.value.database) {
             statusMsg += `\n数据库：${dbStatus.value.database} @ ${dbStatus.value.host}`;
           }

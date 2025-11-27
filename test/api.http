@@ -3,7 +3,8 @@
 ### 点击每个请求上方的 "Send Request" 按钮即可测试
 
 @baseUrl = http://localhost:9201
-@apiBase = {{baseUrl}}/api/data
+@apiBase = {{baseUrl}}/api/function
+@dbBase = {{baseUrl}}/api/database
 @configBase = {{baseUrl}}/api/config
 
 ### ============================================
@@ -11,7 +12,7 @@
 ### ============================================
 
 ### 1. 检查数据库状态
-GET {{apiBase}}/db-status
+GET {{dbBase}}/status
 Content-Type: application/json
 
 ###
@@ -220,13 +221,16 @@ Content-Type: application/json
 ### 认证相关接口（如果需要）
 ### ============================================
 
-### 21. 登录
+### 21. 登录（普通登录）
 POST {{baseUrl}}/api/auth/login
 Content-Type: application/json
 
 {
-  "password": "your_password_here"
+  "username": "admin",
+  "password": "admin123"
 }
+
+###
 
 ###
 

@@ -10,7 +10,7 @@ import {
 } from 'typeorm';
 import { PHOENIX_TABLE } from '../constants';
 
-@Entity(PHOENIX_TABLE.FUNCTIONS)
+@Entity(PHOENIX_TABLE.FUNCTION)
 export class FunctionEntity {
   @PrimaryGeneratedColumn()
   id: number;

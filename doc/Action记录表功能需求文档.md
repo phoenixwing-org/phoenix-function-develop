@@ -6,14 +6,14 @@
 
 ## 2. 数据库表设计
 
-### 2.1 phoenix_actions 表
+### 2.1 phoenix_action 表
 
 用于记录所有的操作历史。
 
 #### 表结构
 
 ```sql
-CREATE TABLE phoenix_actions (
+CREATE TABLE phoenix_action (
     id SERIAL PRIMARY KEY,
     module VARCHAR(100) NOT NULL COMMENT '模块名称（如：function, config等）',
     targetId INTEGER NOT NULL COMMENT '目标记录ID（如：功能ID）',
@@ -26,10 +26,10 @@ CREATE TABLE phoenix_actions (
 );
 
 -- 索引
-CREATE INDEX idx_phoenix_actions_module ON phoenix_actions(module);
-CREATE INDEX idx_phoenix_actions_targetId ON phoenix_actions(targetId);
-CREATE INDEX idx_phoenix_actions_createdAt ON phoenix_actions(createdAt);
-CREATE INDEX idx_phoenix_actions_module_target ON phoenix_actions(module, targetId);
+CREATE INDEX idx_phoenix_action_module ON phoenix_action(module);
+CREATE INDEX idx_phoenix_action_targetId ON phoenix_action(targetId);
+CREATE INDEX idx_phoenix_action_createdAt ON phoenix_action(createdAt);
+CREATE INDEX idx_phoenix_action_module_target ON phoenix_action(module, targetId);
 ```
 
 #### changes JSONB 字段结构示例
@@ -170,9 +170,9 @@ CREATE TABLE phoenix_config (
 CREATE INDEX idx_phoenix_config_key ON phoenix_config(configKey);
 ```
 
-### 2.3 phoenix_functions 表
+### 2.3 phoenix_function 表
 
-将现有的 `functions` 表重命名为 `phoenix_functions`。
+将现有的 `functions` 表重命名为 `phoenix_function`。
 
 **注意**：用户将手动执行表重命名操作，不需要编写迁移脚本。
 
@@ -180,16 +180,16 @@ CREATE INDEX idx_phoenix_config_key ON phoenix_config(configKey);
 
 - **adoptedEvaluationId**: INTEGER NOT NULL DEFAULT 0，采纳的评估记录ID。当某个评估记录被采纳时，会将其ID记录在此字段中。值为 0 表示未采纳任何评估记录。一个功能只能有一个采纳的评估记录。
 
-### 2.4 phoenix_evaluations 表
+### 2.4 phoenix_evaluation 表
 
 用于记录功能的人月和费用评估记录。一个功能可以有多个评估记录（多人评估）。
 
 #### 表结构
 
 ```sql
-CREATE TABLE phoenix_evaluations (
+CREATE TABLE phoenix_evaluation (
     id SERIAL PRIMARY KEY,
-    "functionId" INTEGER NOT NULL COMMENT '功能ID（关联 phoenix_functions.id）',
+    "functionId" INTEGER NOT NULL COMMENT '功能ID（关联 phoenix_function.id）',
     evaluator VARCHAR(100) NOT NULL COMMENT '评估人',
     "evaluatedAt" TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '评估时间',
     "personMonths" NUMERIC(10, 2) NOT NULL DEFAULT 0 COMMENT '评估的人月数（0表示没有）',
@@ -201,14 +201,14 @@ CREATE TABLE phoenix_evaluations (
 );
 
 -- 索引
-CREATE INDEX idx_phoenix_evaluations_functionId ON phoenix_evaluations("functionId");
-CREATE INDEX idx_phoenix_evaluations_evaluator ON phoenix_evaluations(evaluator);
-CREATE INDEX idx_phoenix_evaluations_evaluatedAt ON phoenix_evaluations("evaluatedAt");
-CREATE INDEX idx_phoenix_evaluations_status ON phoenix_evaluations(status);
+CREATE INDEX idx_phoenix_evaluation_functionId ON phoenix_evaluation("functionId");
+CREATE INDEX idx_phoenix_evaluation_evaluator ON phoenix_evaluation(evaluator);
+CREATE INDEX idx_phoenix_evaluation_evaluatedAt ON phoenix_evaluation("evaluatedAt");
+CREATE INDEX idx_phoenix_evaluation_status ON phoenix_evaluation(status);
 
 -- 外键约束（可选）
--- ALTER TABLE phoenix_evaluations ADD CONSTRAINT fk_evaluations_function 
---   FOREIGN KEY ("functionId") REFERENCES phoenix_functions(id) ON DELETE CASCADE;
+-- ALTER TABLE phoenix_evaluation ADD CONSTRAINT fk_evaluations_function 
+--   FOREIGN KEY ("functionId") REFERENCES phoenix_function(id) ON DELETE CASCADE;
 ```
 
 #### 字段说明
@@ -225,10 +225,10 @@ CREATE INDEX idx_phoenix_evaluations_status ON phoenix_evaluations(status);
 
 #### 采纳状态管理
 
-**重要变更**：采纳状态不再存储在评估表中，而是通过 `phoenix_functions` 表的 `adoptedEvaluationId` 字段来管理。
+**重要变更**：采纳状态不再存储在评估表中，而是通过 `phoenix_function` 表的 `adoptedEvaluationId` 字段来管理。
 
 - `adoptedEvaluationId` 字段为 `NOT NULL DEFAULT 0`，值为 0 表示未采纳任何评估记录
-- 当某个评估记录被采纳时，会将其ID（>=1）写入 `phoenix_functions.adoptedEvaluationId`
+- 当某个评估记录被采纳时，会将其ID（>=1）写入 `phoenix_function.adoptedEvaluationId`
 - 一个功能只能有一个采纳的评估记录（采纳新记录时，会自动清除之前的采纳状态）
 - 采纳时必须同时归档（`status` 自动设置为 `archived`）
 - 已归档的评估记录可以再次采纳（如果之前未被采纳）
@@ -360,7 +360,7 @@ CREATE INDEX idx_phoenix_evaluations_status ON phoenix_evaluations(status);
      - 操作按钮（采纳、编辑、归档、删除）
 
 2. **状态显示逻辑**
-   - **已采纳**：当 `phoenix_functions.adoptedEvaluationId === evaluation.id` 时显示"已采纳"标签
+   - **已采纳**：当 `phoenix_function.adoptedEvaluationId === evaluation.id` 时显示"已采纳"标签
    - **已归档**：当 `evaluation.status === 'archived'` 时显示"已归档"标签
    - **草稿**：当既未采纳也未归档时显示"草稿"标签
    - 可以同时显示多个状态标签（如：已采纳 + 已归档）
@@ -377,8 +377,8 @@ CREATE INDEX idx_phoenix_evaluations_status ON phoenix_evaluations(status);
 1. **采纳单条评估**
    - 点击"采纳"按钮可以采纳该评估记录
    - 采纳时会：
-     - 更新 `phoenix_functions.personMonths` 和 `phoenix_functions.outsourceCost` 为评估记录的值
-     - 设置 `phoenix_functions.adoptedEvaluationId = evaluation.id`
+     - 更新 `phoenix_function.personMonths` 和 `phoenix_function.outsourceCost` 为评估记录的值
+     - 设置 `phoenix_function.adoptedEvaluationId = evaluation.id`
      - 自动将评估记录的 `status` 设置为 `archived`（采纳必须同时归档）
      - 记录采纳 Action
    - 需要确认对话框，显示评估详情
@@ -443,7 +443,7 @@ Action 记录表设计为通用结构，未来可以用于记录：
 
 ```typescript
 // backend/src/database/entities/action.entity.ts
-@Entity('phoenix_actions')
+@Entity('phoenix_action')
 export class ActionEntity {
   @PrimaryGeneratedColumn()
   id: number;
@@ -478,7 +478,7 @@ export class ActionEntity {
 
 ```typescript
 // backend/src/database/entities/evaluation.entity.ts
-@Entity('phoenix_evaluations')
+@Entity('phoenix_evaluation')
 export class EvaluationEntity {
   @PrimaryGeneratedColumn()
   id: number;
@@ -512,7 +512,7 @@ export class EvaluationEntity {
 }
 ```
 
-**注意**：评估表中已移除 `adopted`、`adoptedAt`、`adoptedBy` 字段，采纳状态通过 `phoenix_functions.adoptedEvaluationId` 管理。
+**注意**：评估表中已移除 `adopted`、`adoptedAt`、`adoptedBy` 字段，采纳状态通过 `phoenix_function.adoptedEvaluationId` 管理。
 
 #### 4.1.3 Service 层
 
@@ -807,10 +807,10 @@ Response: {
 ## 6. 实施步骤
 
 1. **数据库表创建**
-   - 创建 `phoenix_actions` 表
+   - 创建 `phoenix_action` 表
    - 创建 `phoenix_config` 表
-   - 创建 `phoenix_evaluations` 表
-   - 手动重命名 `functions` 表为 `phoenix_functions`
+   - 创建 `phoenix_evaluation` 表
+   - 手动重命名 `functions` 表为 `phoenix_function`
 
 2. **后端开发**
    - 创建 ActionEntity 实体类
@@ -863,7 +863,7 @@ Response: {
      - 评估人（`evaluator`）从登录信息自动获取，不可编辑
      - 评估时间（`evaluatedAt`）默认当前时间，可修改
    - **采纳机制**：
-     - 采纳状态通过 `phoenix_functions.adoptedEvaluationId` 字段管理，不在评估表中存储
+     - 采纳状态通过 `phoenix_function.adoptedEvaluationId` 字段管理，不在评估表中存储
      - 一个功能只能有一个采纳的评估记录
      - 采纳时必须同时归档（`status` 自动设置为 `archived`）
      - 采纳时会更新功能的 `personMonths` 和 `outsourceCost` 字段

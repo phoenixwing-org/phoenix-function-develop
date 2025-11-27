@@ -7,8 +7,9 @@ import axios from 'axios';
 
 // 配置
 const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:9201';
-const API_BASE = `${BASE_URL}/api/data`;
+const API_BASE = `${BASE_URL}/api/function`;
 const CONFIG_API_BASE = `${BASE_URL}/api/config`;
+const DB_API_BASE = `${BASE_URL}/api/database`;
 
 // 颜色输出
 const colors = {
@@ -77,7 +78,7 @@ async function test(name: string, testFn: () => Promise<void>) {
  * 1. 测试数据库状态
  */
 async function testDatabaseStatus() {
-  const response = await axios.get(`${API_BASE}/db-status`);
+  const response = await axios.get(`${DB_API_BASE}/status`);
   
   if (response.data.code !== 200) {
     throw new Error(`状态码错误: ${response.data.code}`);
@@ -260,7 +261,7 @@ async function testLoadFile() {
  */
 async function testImportData() {
   // 先检查数据库状态
-  const statusResponse = await axios.get(`${API_BASE}/db-status`);
+  const statusResponse = await axios.get(`${DB_API_BASE}/status`);
   const status = statusResponse.data.data;
   
   if (!status.connected) {

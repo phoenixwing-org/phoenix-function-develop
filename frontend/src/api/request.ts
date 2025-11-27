@@ -29,15 +29,22 @@ api.interceptors.response.use(
     return response;
   },
   (error: AxiosError<any>) => {
+    const url = error.config?.url || '';
+    
+    // 某些接口的错误由页面自己处理，不在这里显示
+    const silentErrorUrls = [
+      '/api/auth/login',
+      '/api/auth/login-methods', // 获取登录方式
+      '/api/plan/change-logs', // 历史变更记录
+    ];
+    
+    if (silentErrorUrls.some(silentUrl => url.includes(silentUrl))) {
+      return Promise.reject(error);
+    }
+    
     if (error.response) {
       const status = error.response.status;
       const errorMessage = error.response.data?.message || '请求失败';
-      const url = error.config?.url || '';
-      
-      // 登录接口的错误由登录页面自己处理，不在这里显示
-      if (url.includes('/api/auth/login')) {
-        return Promise.reject(error);
-      }
       
       // 401 未授权，清除 token 并跳转到登录页
       if (status === 401) {
@@ -54,7 +61,11 @@ api.interceptors.response.use(
         message.error(errorMessage);
       }
     } else {
-      message.error('网络错误，请检查网络连接');
+      // 网络错误（后端未运行），只在开发环境显示警告
+      if (import.meta.env.DEV) {
+        console.warn('网络错误，后端服务可能未运行:', url);
+      }
+      // 不显示全局错误消息，让各个页面自己处理
     }
     return Promise.reject(error);
   }

@@ -1,8 +1,12 @@
-import { Controller, Post, Get, Put, Delete, Body, Query, Param, ParseIntPipe } from '@nestjs/common';
+import { Controller, Post, Get, Put, Delete, Body, Query, Param, ParseIntPipe, UseGuards } from '@nestjs/common';
 import { EvaluationService } from './evaluation.service';
 import { EvaluationEntity } from '../database/entities/evaluation.entity';
+import { AuthGuard } from '../auth/guards/auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 
 @Controller('api/evaluations')
+@UseGuards(AuthGuard) // 所有接口都需要认证
 export class EvaluationController {
   constructor(private readonly evaluationService: EvaluationService) {}
 
@@ -10,6 +14,8 @@ export class EvaluationController {
    * 创建评估记录
    */
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'editor') // 只有 admin 和 editor 可以创建评估
   async createEvaluation(@Body() body: {
     functionId: number;
     evaluator: string;
@@ -73,6 +79,8 @@ export class EvaluationController {
    * 更新评估记录
    */
   @Put(':id')
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'editor') // 只有 admin 和 editor 可以更新评估
   async updateEvaluation(
     @Param('id', ParseIntPipe) id: number,
     @Body() body: Partial<{
@@ -117,6 +125,8 @@ export class EvaluationController {
    * 删除评估记录
    */
   @Delete(':id')
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'editor') // 只有 admin 和 editor 可以删除评估
   async deleteEvaluation(@Param('id', ParseIntPipe) id: number): Promise<{ code: number; data: null; message: string }> {
     await this.evaluationService.deleteEvaluation(id);
     return {

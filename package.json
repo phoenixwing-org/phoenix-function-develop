@@ -10,7 +10,8 @@
     "install:all": "pnpm install"
   },
   "devDependencies": {
-    "concurrently": "^9.1.2"
+    "concurrently": "^9.1.2",
+    "axios": "^1.13.2"
   }
 }
 

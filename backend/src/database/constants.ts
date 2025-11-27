@@ -3,10 +3,13 @@
  * 统一管理所有表名，避免硬编码
  */
 export const PHOENIX_TABLE = {
-  FUNCTIONS: 'phoenix_functions',
-  ACTIONS: 'phoenix_actions',
-  EVALUATIONS: 'phoenix_evaluations',
+  FUNCTION: 'phoenix_function',
+  ACTION: 'phoenix_action',
+  EVALUATION: 'phoenix_evaluation',
   CONFIG: 'phoenix_config',
+  USER: 'phoenix_user',
+  PERMISSION: 'phoenix_permission',
+  PLAN: 'phoenix_plan',
 } as const;
 
 /**
