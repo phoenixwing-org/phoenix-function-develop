@@ -5,6 +5,7 @@ import { ConfigService } from '@nestjs/config';
 import { FunctionEntity } from '../database/entities/function.entity';
 import { UserEntity } from '../database/entities/user.entity';
 import { UserService } from '../user/user.service';
+import { ALL_PERMISSIONS, PERMISSIONS } from './permissions.registry';
 
 @Injectable()
 export class AuthService {
@@ -117,6 +118,84 @@ export class AuthService {
     } catch {
       return null;
     }
+  }
+
+  /**
+   * 获取用户权限列表
+   * 与 PermissionGuard 中的逻辑保持一致
+   */
+  getUserPermissions(user: UserEntity): string[] {
+    // 如果 user.permissions 已经存在（如后续从权限组展开），优先使用
+    const runtimePermissions = (user as any).permissions as string[] | undefined;
+    if (Array.isArray(runtimePermissions) && runtimePermissions.length > 0) {
+      return runtimePermissions;
+    }
+
+    const allCodes = ALL_PERMISSIONS.map((p) => p.code);
+
+    // admin 拥有所有权限点
+    if (user.role === 'admin') {
+      return allCodes;
+    }
+
+    // editor：可编辑功能/计划/评估，但不能做高危操作（如 DB 初始化）
+    if (user.role === 'editor') {
+      return [
+        // 功能数据
+        PERMISSIONS.FUNCTION_VIEW.code,
+        PERMISSIONS.FUNCTION_CREATE.code,
+        PERMISSIONS.FUNCTION_UPDATE.code,
+        PERMISSIONS.FUNCTION_DELETE.code,
+        PERMISSIONS.FUNCTION_IMPORT.code,
+
+        // 计划排期
+        PERMISSIONS.PLAN_VIEW.code,
+        PERMISSIONS.PLAN_SAVE.code,
+        PERMISSIONS.PLAN_SAVE_CHANGES.code,
+
+        // 配置（只读 + 修改）
+        PERMISSIONS.CONFIG_VIEW.code,
+        PERMISSIONS.CONFIG_UPDATE.code,
+
+        // Excel 导入导出
+        PERMISSIONS.EXCEL_IMPORT.code,
+        PERMISSIONS.EXCEL_EXPORT.code,
+
+        // 评估
+        PERMISSIONS.EVALUATION_VIEW.code,
+        PERMISSIONS.EVALUATION_STATS.code,
+        PERMISSIONS.EVALUATION_CREATE.code,
+        PERMISSIONS.EVALUATION_UPDATE.code,
+        PERMISSIONS.EVALUATION_DELETE.code,
+
+        // 用户：只能查看自己
+        PERMISSIONS.USERS_ME.code,
+
+        // 变更记录只读
+        PERMISSIONS.ACTIONS_VIEW.code,
+
+        // 数据库状态可见，但不可初始化
+        PERMISSIONS.DATA_DB_STATUS.code,
+      ];
+    }
+
+    // viewer：只读权限
+    if (user.role === 'viewer') {
+      return [
+        PERMISSIONS.FUNCTION_VIEW.code,
+        PERMISSIONS.PLAN_VIEW.code,
+        PERMISSIONS.CONFIG_VIEW.code,
+        PERMISSIONS.EXCEL_EXPORT.code,
+        PERMISSIONS.EVALUATION_VIEW.code,
+        PERMISSIONS.EVALUATION_STATS.code,
+        PERMISSIONS.USERS_ME.code,
+        PERMISSIONS.ACTIONS_VIEW.code,
+        PERMISSIONS.DATA_DB_STATUS.code,
+      ];
+    }
+
+    // pending 或其他未知角色：仅允许最小只读权限
+    return [PERMISSIONS.USERS_ME.code];
   }
 }
 

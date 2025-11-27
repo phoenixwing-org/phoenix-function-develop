@@ -1,7 +1,11 @@
-import { Controller, Post, Get, Body, Res, HttpStatus } from '@nestjs/common';
+import { Controller, Post, Get, Body, Res, HttpStatus, UseGuards } from '@nestjs/common';
 import { Response } from 'express';
 import { AuthService } from './auth.service';
 import { UserService } from '../user/user.service';
+import { AuthGuard } from './guards/auth.guard';
+import { CurrentUser } from './decorators/current-user.decorator';
+import { UserEntity } from '../database/entities/user.entity';
+import { PermissionGuard } from './guards/permission.guard';
 
 @Controller('api/auth')
 export class AuthController {
@@ -221,6 +225,31 @@ export class AuthController {
         message: error.message || '检查失败',
         data: null,
       };
+    }
+  }
+
+  /**
+   * 获取当前用户的权限列表
+   */
+  @Get('me/permissions')
+  @UseGuards(AuthGuard)
+  async getMyPermissions(@CurrentUser() user: UserEntity, @Res() res: Response) {
+    try {
+      // 使用 PermissionGuard 中的逻辑计算用户权限
+      const permissions = this.authService.getUserPermissions(user);
+      return res.json({
+        code: 200,
+        message: '获取成功',
+        data: {
+          permissions,
+        },
+      });
+    } catch (error: any) {
+      return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
+        code: 500,
+        message: error.message || '获取权限失败',
+        data: null,
+      });
     }
   }
 }

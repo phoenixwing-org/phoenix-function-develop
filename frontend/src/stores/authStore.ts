@@ -14,6 +14,10 @@ export const useAuthStore = defineStore('auth', {
     user: null as UserInfo | null,
     // 当前用户拥有的权限点列表（例如：['function.view', 'function.update', ...]）
     permissions: [] as string[],
+    // 权限缓存时间戳（用于判断是否需要刷新）
+    permissionsTimestamp: null as number | null,
+    // 权限检查性能优化：使用 Map 缓存权限检查结果
+    permissionsMap: null as Map<string, boolean> | null,
   }),
   
   getters: {
@@ -35,8 +39,8 @@ export const useAuthStore = defineStore('auth', {
     
     setUser(user: UserInfo) {
       this.user = user;
-      // 根据后端的角色推导权限点集合（保持与后端 PermissionGuard 中的映射一致）
-      this.permissions = this.computePermissionsFromRole(user.role);
+      // 权限将从后端接口获取，不再从 role 推导
+      // 如果后端接口失败，会使用 fallback 逻辑
     },
     
     setUsername(username: string) {
@@ -48,12 +52,64 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
-    // 直接设置权限点列表（预留：未来可使用后端接口返回的 permissions）
+    // 设置权限点列表（从后端接口获取）
     setPermissions(perms: string[]) {
       this.permissions = Array.isArray(perms) ? perms : [];
+      // 更新权限 Map 缓存
+      this.updatePermissionsMap();
     },
 
-    // 基于 role 推导当前用户的权限点列表
+    // 从后端获取权限列表
+    async fetchPermissions(forceRefresh = false): Promise<void> {
+      // 如果权限缓存未过期（5分钟内），且不是强制刷新，则使用缓存
+      const CACHE_DURATION = 5 * 60 * 1000; // 5分钟
+      if (!forceRefresh && this.permissionsTimestamp && this.permissions.length > 0) {
+        const now = Date.now();
+        if (now - this.permissionsTimestamp < CACHE_DURATION) {
+          console.log('[authStore] 使用缓存的权限列表');
+          return;
+        }
+      }
+
+      try {
+        const { authApi } = await import('../api/auth');
+        const res = await authApi.getMyPermissions();
+        if (res.data.code === 200 && res.data.data?.permissions) {
+          this.setPermissions(res.data.data.permissions);
+          this.permissionsTimestamp = Date.now();
+          // 更新权限 Map 缓存
+          this.updatePermissionsMap();
+        } else {
+          // 如果后端接口失败，使用 fallback 逻辑
+          console.warn('[authStore] 获取权限失败，使用 fallback 逻辑');
+          this.permissions = this.computePermissionsFromRole(this.user?.role);
+          this.permissionsTimestamp = Date.now();
+          this.updatePermissionsMap();
+        }
+      } catch (error) {
+        console.error('[authStore] 获取权限异常:', error);
+        // 如果后端接口失败，使用 fallback 逻辑
+        this.permissions = this.computePermissionsFromRole(this.user?.role);
+        this.permissionsTimestamp = Date.now();
+        this.updatePermissionsMap();
+      }
+    },
+
+    // 更新权限 Map 缓存（性能优化）
+    updatePermissionsMap() {
+      this.permissionsMap = new Map<string, boolean>();
+      this.permissions.forEach(perm => {
+        this.permissionsMap!.set(perm, true);
+      });
+    },
+
+    // 刷新权限（强制从后端获取）
+    async refreshPermissions(): Promise<void> {
+      await this.fetchPermissions(true);
+    },
+
+    // 基于 role 推导当前用户的权限点列表（fallback 方法）
+    // 注意：当后端接口失败时，使用此方法作为备用方案
     // 注意：这里的映射需要与后端 PermissionGuard 中的逻辑保持一致
     computePermissionsFromRole(role?: string): string[] {
       if (role === 'admin') {
@@ -161,6 +217,8 @@ export const useAuthStore = defineStore('auth', {
       this.token = null;
       this.user = null;
       this.permissions = [];
+      this.permissionsTimestamp = null;
+      this.permissionsMap = null;
     },
     
     logout() {
@@ -174,8 +232,34 @@ export const useAuthStore = defineStore('auth', {
       {
         key: 'auth-store',
         storage: localStorage,
+        // 不持久化权限 Map 和时间戳，每次启动时重新构建
+        pick: ['token', 'user', 'permissions'],
       },
     ],
   },
 });
+
+// 开发环境：权限调试工具
+if (import.meta.env.DEV) {
+  (window as any).__PERMISSION_DEBUG__ = {
+    getPermissions: () => {
+      const auth = useAuthStore();
+      return {
+        permissions: auth.permissions,
+        permissionsMap: auth.permissionsMap,
+        user: auth.user,
+        hasPermission: (code: string) => {
+          const { hasPermission } = require('./utils/permission');
+          return hasPermission(code);
+        },
+        refreshPermissions: async () => {
+          const auth = useAuthStore();
+          await (auth as any).refreshPermissions();
+          console.log('权限已刷新:', auth.permissions);
+        },
+      };
+    },
+  };
+  console.log('[权限调试] 开发环境已启用权限调试工具，使用 window.__PERMISSION_DEBUG__.getPermissions() 查看权限信息');
+}
 

@@ -48,9 +48,9 @@
                 <el-icon><DataAnalysis /></el-icon>
                 <span>人员需求分析</span>
               </el-button>
-              <!-- 只有 admin 和 editor 可以看到数据管理 -->
+              <!-- 需要数据管理相关权限才能看到数据管理 -->
               <el-button 
-                v-if="(authStore as any).isAdmin || (authStore as any).isEditor"
+                v-if="hasAnyPermission(['function.import', 'excel.import', 'function.update', 'data.db.init'])"
                 :type="activeTab === 'data' ? 'primary' : 'default'" 
                 @click="handleTabClick('data')" 
                 class="tab-button"
@@ -82,9 +82,9 @@
                 <el-icon><Calendar /></el-icon>
                 <span>项目排期管理</span>
               </el-button>
-              <!-- 只有 admin 可以看到用户和权限管理 -->
+              <!-- 需要用户管理相关权限才能看到用户和权限管理 -->
               <el-button 
-                v-if="(authStore as any).isAdmin"
+                v-if="hasPermission('users.list')"
                 :type="activeTab === 'users' ? 'primary' : 'default'" 
                 @click="handleTabClick('users')" 
                 class="tab-button"
@@ -93,7 +93,7 @@
                 <span>用户列表</span>
               </el-button>
               <el-button 
-                v-if="(authStore as any).isAdmin"
+                v-if="hasPermission('users.list')"
                 :type="activeTab === 'permissions' ? 'primary' : 'default'" 
                 @click="handleTabClick('permissions')" 
                 class="tab-button"
@@ -176,8 +176,8 @@
             </template>
             <FunctionAnalysis ref="analysisRef" :active="activeTab === 'analysis'" />
           </el-tab-pane>
-          <!-- 只有 admin 和 editor 可以看到数据管理 -->
-          <el-tab-pane v-if="(authStore as any).isAdmin || (authStore as any).isEditor" name="data">
+          <!-- 需要数据管理相关权限才能看到数据管理 -->
+          <el-tab-pane v-if="hasAnyPermission(['function.import', 'excel.import', 'function.update', 'data.db.init'])" name="data">
             <template #label>
               <span class="tab-label">
                 <el-icon><FolderOpened /></el-icon>
@@ -213,8 +213,8 @@
             </template>
             <PMSView ref="pmsRef" />
           </el-tab-pane>
-          <!-- 只有 admin 可以看到用户和权限管理 -->
-          <el-tab-pane v-if="(authStore as any).isAdmin" name="users">
+          <!-- 需要用户管理相关权限才能看到用户和权限管理 -->
+          <el-tab-pane v-if="hasPermission('users.list')" name="users">
             <template #label>
               <span class="tab-label">
                 <el-icon><User /></el-icon>
@@ -223,7 +223,7 @@
             </template>
             <UserList ref="usersRef" />
           </el-tab-pane>
-          <el-tab-pane v-if="(authStore as any).isAdmin" name="permissions">
+          <el-tab-pane v-if="hasPermission('users.list')" name="permissions">
             <template #label>
               <span class="tab-label">
                 <el-icon><Setting /></el-icon>
@@ -249,6 +249,7 @@ import { useTabStore } from '../stores/tabStore';
 import { useAuthStore } from '../stores/authStore';
 import { useModificationStore } from '../stores/modificationStore';
 import { useRouter } from 'vue-router';
+import { hasPermission, hasAnyPermission } from '../utils/permission';
 import FunctionList from './FunctionList.vue';
 import FunctionCards from './FunctionCards.vue';
 import PanoramaView from './PanoramaView.vue';

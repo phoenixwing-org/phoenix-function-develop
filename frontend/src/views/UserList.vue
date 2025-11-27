@@ -7,7 +7,7 @@
         </el-icon>
         刷新
       </el-button>
-      <el-button type="primary" @click="handleCreate" v-if="(authStore as any).isAdmin">
+      <el-button type="primary" @click="handleCreate" v-if="hasPermission('users.create')">
         <el-icon>
           <Plus />
         </el-icon>
@@ -89,11 +89,12 @@
                 {{ formatDate(row.updatedAt) }}
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="300" fixed="right" v-if="(authStore as any).isAdmin">
+            <el-table-column label="操作" width="300" fixed="right" v-if="hasAnyPermission(['users.update', 'users.approve', 'users.resetPassword', 'users.delete'])">
               <template #default="{ row }">
                 <!-- 已删除的用户只显示恢复按钮 -->
                 <template v-if="row.status === 'deleted'">
                   <el-button
+                    v-if="hasPermission('users.update')"
                     type="success"
                     size="small"
                     @click="handleRestore(row)"
@@ -104,7 +105,7 @@
                 <!-- 未删除的用户显示正常操作按钮 -->
                 <template v-else>
                   <el-button
-                    v-if="row.status === 'pending'"
+                    v-if="hasPermission('users.approve') && row.status === 'pending'"
                     type="success"
                     size="small"
                     @click="handleApprove(row)"
@@ -112,6 +113,7 @@
                     审批
                   </el-button>
                   <el-button
+                    v-if="hasPermission('users.update')"
                     type="primary"
                     size="small"
                     @click="handleEdit(row)"
@@ -119,6 +121,7 @@
                     编辑
                   </el-button>
                   <el-button
+                    v-if="hasPermission('users.resetPassword')"
                     type="warning"
                     size="small"
                     @click="handleResetPassword(row)"
@@ -126,6 +129,7 @@
                     重置密码
                   </el-button>
                   <el-button
+                    v-if="hasPermission('users.delete')"
                     type="danger"
                     size="small"
                     @click="handleDelete(row)"
@@ -276,6 +280,7 @@ import { Plus, Refresh, Search } from '@element-plus/icons-vue';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import { userApi, type User } from '../api/user.ts';
 import { useAuthStore } from '../stores/authStore';
+import { hasPermission, hasAnyPermission } from '../utils/permission';
 
 const authStore = useAuthStore();
 const users = ref<User[]>([]);

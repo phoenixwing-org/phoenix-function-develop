@@ -154,14 +154,18 @@ const loadLoginMethods = async () => {
 };
 
 // 处理登录后的跳转
-const handleLoginSuccess = (user: any) => {
+const handleLoginSuccess = async (user: any) => {
   // 保存token和用户信息
   (authStore as any).setToken(user.token);
   if (user.user) {
     (authStore as any).setUser(user.user);
+    // 从后端获取权限列表
+    await (authStore as any).fetchPermissions();
   } else {
     // 兼容旧代码
     (authStore as any).setUsername(user.username || loginForm.username.trim());
+    // 如果没有用户信息，也尝试获取权限（可能只有 username）
+    await (authStore as any).fetchPermissions();
   }
 
   // 根据用户状态跳转

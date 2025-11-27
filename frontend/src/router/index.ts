@@ -38,7 +38,7 @@ const router = createRouter({
 });
 
 // 路由守卫
-router.beforeEach((to, _from, next) => {
+router.beforeEach(async (to, _from, next) => {
   try {
     console.log(`[路由守卫] 导航到: ${to.path}`, { from: _from.path, requiresAuth: to.meta.requiresAuth })
     
@@ -50,9 +50,13 @@ router.beforeEach((to, _from, next) => {
     if (to.meta.requiresAuth) {
       // 需要登录的页面
       if (isAuthenticated) {
-        const authStore = useAuthStore();
-        const userStatus = authStore.userStatus;
-        const userRole = authStore.userRole;
+        // 如果权限列表为空，尝试从后端获取
+        if (authStore.permissions.length === 0 && authStore.user) {
+          console.log(`[路由守卫] 权限列表为空，从后端获取权限`)
+          await (authStore as any).fetchPermissions();
+        }
+        
+        const userStatus = (authStore as any).userStatus;
         
         // 如果是待审批用户，重定向到待审批页面
         if (userStatus === 'pending' && to.path !== '/pending-approval') {

@@ -30,6 +30,14 @@ export interface VerifyResponse {
   } | null;
 }
 
+export interface PermissionsResponse {
+  code: number;
+  message: string;
+  data: {
+    permissions: string[];
+  } | null;
+}
+
 export const authApi = {
   login: (username: string, password: string) =>
     api.post<LoginResponse>('/api/auth/login', { username, password }),
@@ -45,5 +53,8 @@ export const authApi = {
   
   feishuLogin: (code: string) =>
     api.post<LoginResponse>('/api/auth/feishu-login', { code }),
+
+  getMyPermissions: () =>
+    api.get<PermissionsResponse>('/api/auth/me/permissions'),
 };
 
