@@ -105,10 +105,10 @@ export const dataApi = {
   
   // 获取数据库状态
   getDbStatus: () =>
-    api.get<{ code: number; message: string; data: { connected: boolean; database: string; host: string; totalRecords: number; tableExists: boolean } }>('/api/data/db-status'),
+    api.get<{ code: number; message: string; data: { connected: boolean; database: string; host: string; totalRecords: number; tableExists: boolean } }>('/api/database/status'),
   
   // 初始化数据库
   initializeDatabase: () =>
-    api.post<{ code: number; message: string; data: { executed?: number; errors?: string[]; tableCreated?: boolean } }>('/api/data/db-init'),
+    api.post<{ code: number; message: string; data: { executed?: number; errors?: string[]; tableCreated?: boolean } }>('/api/database/init'),
 };
 

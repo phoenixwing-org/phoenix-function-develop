@@ -9,6 +9,9 @@ import { PlanEntity } from './entities/plan.entity';
 import { UserEntity } from './entities/user.entity';
 import { PermissionEntity } from './entities/permission.entity';
 import { DatabaseService } from './database.service';
+import { DatabaseController } from './database.controller';
+import { AuthModule } from '../auth/auth.module';
+import { UserModule } from '../user/user.module';
 
 @Module({
   imports: [
@@ -33,7 +36,10 @@ import { DatabaseService } from './database.service';
       inject: [ConfigService],
     }),
     TypeOrmModule.forFeature([FunctionEntity, ActionEntity, EvaluationEntity, ConfigEntity, PlanEntity, UserEntity, PermissionEntity]),
+    AuthModule, // 提供 AuthService、AuthGuard、RolesGuard
+    UserModule, // 提供 UserService，满足 AuthGuard 依赖
   ],
+  controllers: [DatabaseController],
   providers: [DatabaseService],
   exports: [TypeOrmModule, DatabaseService],
 })

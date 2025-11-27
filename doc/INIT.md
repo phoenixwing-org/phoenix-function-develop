@@ -170,7 +170,7 @@ curl -X POST http://localhost:9201/api/data/import \
 #### 6.1 检查数据库状态
 
 ```bash
-curl http://localhost:9201/api/data/db-status
+curl http://localhost:9201/api/database/status
 ```
 
 或者使用 REST Client：打开 `api.http`，点击 "检查数据库状态" 请求。

@@ -145,48 +145,6 @@ export class DataController {
     }
   }
 
-  @Get('db-status')
-  async getDbStatus() {
-    try {
-      const stats = await this.databaseService.getStats();
-      return {
-        code: 200,
-        message: 'success',
-        data: stats,
-      };
-    } catch (error: any) {
-      return {
-        code: 500,
-        message: error.message || '获取数据库状态失败',
-        data: {
-          connected: false,
-          tableExists: false,
-          error: error.message,
-        },
-      };
-    }
-  }
-
-  @Post('db-init')
-  @UseGuards(RolesGuard)
-  @Roles('admin') // 只有 admin 可以初始化数据库
-  async initializeDatabase() {
-    try {
-      const result = await this.databaseService.initializeDatabase();
-      return {
-        code: result.success ? 200 : 400,
-        message: result.message,
-        data: result.details || null,
-      };
-    } catch (error: any) {
-      return {
-        code: 500,
-        message: error.message || '数据库初始化失败',
-        data: null,
-      };
-    }
-  }
-
   @Post('delete')
   @UseGuards(RolesGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以删除
