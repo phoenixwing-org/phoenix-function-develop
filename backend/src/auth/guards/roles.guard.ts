@@ -1,4 +1,4 @@
-import { Injectable, CanActivate, ExecutionContext } from '@nestjs/common';
+import { Injectable, CanActivate, ExecutionContext, ForbiddenException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY } from '../decorators/roles.decorator';
 import { AuthenticatedRequest } from './auth.guard';
@@ -24,11 +24,24 @@ export class RolesGuard implements CanActivate {
 
     // 如果没有用户信息，拒绝访问
     if (!user) {
-      return false;
+      throw new ForbiddenException('未授权访问');
     }
 
     // 检查用户角色
-    return requiredRoles.includes(user.role);
+    if (!requiredRoles.includes(user.role)) {
+      // 获取角色中文名称
+      const roleNames: Record<string, string> = {
+        admin: '管理员',
+        editor: '可修改用户',
+        viewer: '浏览用户',
+        pending: '待审批',
+      };
+      const userRoleName = roleNames[user.role] || user.role;
+      const requiredRoleNames = requiredRoles.map(r => roleNames[r] || r).join('或');
+      throw new ForbiddenException(`权限不足：需要${requiredRoleNames}权限，当前为${userRoleName}`);
+    }
+
+    return true;
   }
 }
 

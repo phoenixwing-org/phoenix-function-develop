@@ -286,6 +286,8 @@ export class DataController {
   }
 
   @Post('db-init')
+  @UseGuards(RolesGuard)
+  @Roles('admin') // 只有 admin 可以初始化数据库
   async initializeDatabase() {
     try {
       const result = await this.databaseService.initializeDatabase();
