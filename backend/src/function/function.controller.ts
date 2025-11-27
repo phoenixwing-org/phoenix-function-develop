@@ -6,6 +6,8 @@ import { LoggerService } from '../common/logger.service';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { PermissionGuard } from '../auth/guards/permission.guard';
+import { Permissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('api/function')
 @UseGuards(AuthGuard) // 所有接口都需要认证
@@ -48,8 +50,9 @@ export class FunctionController {
   }
 
   @Post('save')
-  @UseGuards(RolesGuard)
-  @Roles('admin', 'editor') // 只有 admin 和 editor 可以保存
+  @UseGuards(RolesGuard, PermissionGuard)
+  @Roles('admin', 'editor') // 角色仍保留作为兜底
+  @Permissions('function.update')
   async save(@Body() body: { format?: string; data: any[] }) {
     try {
       const { format = 'both', data } = body;
@@ -101,8 +104,9 @@ export class FunctionController {
   }
 
   @Post('import')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以导入
+  @Permissions('function.import')
   async importFromJson(@Body() body: { filename?: string; data?: any[] }) {
     try {
       const { filename, data } = body;
@@ -146,8 +150,9 @@ export class FunctionController {
   }
 
   @Post('delete')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以删除
+  @Permissions('function.delete')
   async deleteFunction(@Body() body: { id: number; author?: string }) {
     try {
       const { id, author } = body;
@@ -174,8 +179,9 @@ export class FunctionController {
   }
 
   @Post('batch-delete')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以批量删除
+  @Permissions('function.delete')
   async batchDeleteFunctions(@Body() body: { ids: number[]; author?: string }) {
     try {
       const { ids, author } = body;
@@ -202,8 +208,9 @@ export class FunctionController {
   }
 
   @Post('create')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以创建
+  @Permissions('function.create')
   async createFunction(@Body() body: { data: any; author?: string }) {
     try {
       const { data, author } = body;
@@ -230,8 +237,9 @@ export class FunctionController {
   }
 
   @Post('update')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以更新
+  @Permissions('function.update')
   async updateFunction(@Body() body: { id: number; data: any; author?: string }) {
     try {
       const { id, data, author } = body;

@@ -12,33 +12,61 @@
       <div class="attributes-panel">
         <h3>数据操作</h3>
         <div class="data-actions">
-          <el-button v-if="canImportData" type="primary" @click="handleImport" size="default" class="data-action-button"
-            style="width: 100%; margin-bottom: 10px;">
+          <!-- 导入数据（需要后端允许导入 && 具备导入相关权限） -->
+          <el-button
+            v-if="canImportData && hasPermission('function.import')"
+            type="primary"
+            @click="handleImport"
+            size="default"
+            class="data-action-button"
+            style="width: 100%; margin-bottom: 10px;"
+          >
             <el-icon>
               <Upload />
             </el-icon>
             <span>导入数据（Excel/JSON）</span>
           </el-button>
 
-          <el-button type="warning" @click="handleExport" size="default" class="data-action-button"
-            style="width: 100%; margin-bottom: 10px;">
+          <!-- 导出 Excel（需要 excel.export 权限） -->
+          <el-button
+            v-if="hasPermission('excel.export')"
+            type="warning"
+            @click="handleExport"
+            size="default"
+            class="data-action-button"
+            style="width: 100%; margin-bottom: 10px;"
+          >
             <el-icon>
               <Download />
             </el-icon>
             <span>导出Excel</span>
           </el-button>
 
-          <el-button type="success" @click="handleSave" size="default" class="data-action-button"
-            style="width: 100%; margin-bottom: 10px;">
+          <!-- 保存 JSON（需要 function.update 权限） -->
+          <el-button
+            v-if="hasPermission('function.update')"
+            type="success"
+            @click="handleSave"
+            size="default"
+            class="data-action-button"
+            style="width: 100%; margin-bottom: 10px;"
+          >
             <el-icon>
               <Document />
             </el-icon>
             <span>保存数据到JSON文件</span>
           </el-button>
 
-          <!-- 初始化数据库按钮（当表不存在时显示） -->
-          <el-button v-if="!dbStatus.tableExists" type="primary" @click="handleInitDatabase" size="default"
-            class="data-action-button" style="width: 100%; margin-bottom: 10px;" :disabled="!dbStatus.connected">
+          <!-- 初始化数据库按钮（当表不存在时显示，且需要 data.db.init 权限） -->
+          <el-button
+            v-if="!dbStatus.tableExists && hasPermission('data.db.init')"
+            type="primary"
+            @click="handleInitDatabase"
+            size="default"
+            class="data-action-button"
+            style="width: 100%; margin-bottom: 10px;"
+            :disabled="!dbStatus.connected"
+          >
             <el-icon>
               <Setting />
             </el-icon>
@@ -104,6 +132,7 @@ import { useConfigStore } from '../stores/configStore';
 import { useOutputStore } from '../stores/outputStore';
 import { dataApi } from '../api/data';
 import { authApi } from '../api/auth';
+import { hasPermission } from '../utils/permission';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import OutputPanel from '../components/OutputPanel.vue';
 

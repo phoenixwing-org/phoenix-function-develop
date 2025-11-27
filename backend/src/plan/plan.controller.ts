@@ -3,6 +3,8 @@ import { FunctionService } from '../function/function.service';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { PermissionGuard } from '../auth/guards/permission.guard';
+import { Permissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('api/plan')
 @UseGuards(AuthGuard) // 所有计划排期接口都需要认证
@@ -10,8 +12,9 @@ export class PlanController {
   constructor(private readonly dataService: FunctionService) {}
 
   @Post('save')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以保存
+  @Permissions('plan.save')
   async savePlanSchedule(@Body() body: { data: any }) {
     try {
       const { data } = body;
@@ -59,8 +62,9 @@ export class PlanController {
   }
 
   @Post('save-changes')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以保存变更
+  @Permissions('plan.saveChanges')
   async saveChangeLogs(
     @Body() body: { logs: any[]; changeUser?: string },
     @Headers('x-username') username?: string,

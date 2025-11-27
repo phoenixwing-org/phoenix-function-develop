@@ -9,6 +9,7 @@ export const PHOENIX_TABLE = {
   CONFIG: 'phoenix_config',
   USER: 'phoenix_user',
   PERMISSION: 'phoenix_permission',
+  PERMISSION_GROUP: 'phoenix_permission_group',
   PLAN: 'phoenix_plan',
 } as const;
 

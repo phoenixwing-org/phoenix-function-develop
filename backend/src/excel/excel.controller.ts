@@ -7,6 +7,8 @@ import { FunctionService } from '../function/function.service';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { PermissionGuard } from '../auth/guards/permission.guard';
+import { Permissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('api/excel')
 @UseGuards(AuthGuard) // 所有接口都需要认证
@@ -32,8 +34,9 @@ export class ExcelController {
   }
 
   @Post('import')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以导入
+  @Permissions('excel.import')
   @UseInterceptors(FileInterceptor('file'))
   async import(@UploadedFile() file: Express.Multer.File) {
     // 检查是否允许导入数据
@@ -69,8 +72,9 @@ export class ExcelController {
   }
 
   @Post('export')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以导出
+  @Permissions('excel.export')
   async export(@Body() body: { data: any[]; columnConfigs?: any[] }, @Res() res: Response) {
     try {
       if (!body.data || !Array.isArray(body.data)) {
