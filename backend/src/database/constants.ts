@@ -8,6 +8,7 @@ export const PHOENIX_TABLE = {
   EVALUATIONS: 'phoenix_evaluations',
   CONFIG: 'phoenix_config',
   USERS: 'phoenix_users',
+  PERMISSIONS: 'phoenix_permissions',
 } as const;
 
 /**

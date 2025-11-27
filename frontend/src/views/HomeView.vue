@@ -82,7 +82,7 @@
                 <el-icon><Calendar /></el-icon>
                 <span>项目排期管理</span>
               </el-button>
-              <!-- 只有 admin 可以看到用户列表 -->
+              <!-- 只有 admin 可以看到用户和权限管理 -->
               <el-button 
                 v-if="(authStore as any).isAdmin"
                 :type="activeTab === 'users' ? 'primary' : 'default'" 
@@ -91,6 +91,15 @@
               >
                 <el-icon><User /></el-icon>
                 <span>用户列表</span>
+              </el-button>
+              <el-button 
+                v-if="(authStore as any).isAdmin"
+                :type="activeTab === 'permissions' ? 'primary' : 'default'" 
+                @click="handleTabClick('permissions')" 
+                class="tab-button"
+              >
+                <el-icon><Setting /></el-icon>
+                <span>权限管理</span>
               </el-button>
             </template>
           </div>
@@ -204,7 +213,7 @@
             </template>
             <PMSView ref="pmsRef" />
           </el-tab-pane>
-          <!-- 只有 admin 可以看到用户列表 -->
+          <!-- 只有 admin 可以看到用户和权限管理 -->
           <el-tab-pane v-if="(authStore as any).isAdmin" name="users">
             <template #label>
               <span class="tab-label">
@@ -213,6 +222,15 @@
               </span>
             </template>
             <UserList ref="usersRef" />
+          </el-tab-pane>
+          <el-tab-pane v-if="(authStore as any).isAdmin" name="permissions">
+            <template #label>
+              <span class="tab-label">
+                <el-icon><Setting /></el-icon>
+                <span>权限管理</span>
+              </span>
+            </template>
+            <PermissionManagementView />
           </el-tab-pane>
         </el-tabs>
       </el-main>
@@ -240,6 +258,7 @@ import DataManagement from './DataManagement.vue';
 import PlanSchedule from './PlanSchedule.vue';
 import PMSView from './PMSView.vue';
 import UserList from './UserList.vue';
+import PermissionManagementView from './PermissionManagementView.vue';
 
 const functionStore = useFunctionStore();
 const configStore = useConfigStore();
