@@ -2,7 +2,7 @@
   <PhoenixPage title="配置管理" :attributes-expanded="attributesExpanded" :attributes-width="420"
     config-key="config-management" @update:attributes-expanded="attributesExpanded = $event">
     <template #titleActions>
-      <el-button type="default" size="small" @click="handleRefresh" title="刷新配置">
+      <el-button v-if="hasPermission('config.view')" type="default" size="small" @click="handleRefresh" title="刷新配置">
         <el-icon>
           <Refresh />
         </el-icon>
@@ -22,13 +22,13 @@
               </template>
               <el-form :model="localConfig.company" label-width="120px">
                 <el-form-item label="公司名称">
-                  <el-input v-model="localConfig.company.name" />
+                  <el-input v-model="localConfig.company.name" :disabled="!hasPermission('config.update')" />
                 </el-form-item>
                 <el-form-item label="编写人">
-                  <el-input v-model="localConfig.company.author" />
+                  <el-input v-model="localConfig.company.author" :disabled="!hasPermission('config.update')" />
                 </el-form-item>
                 <el-form-item label="责任人">
-                  <el-input v-model="localConfig.company.owner" />
+                  <el-input v-model="localConfig.company.owner" :disabled="!hasPermission('config.update')" />
                 </el-form-item>
               </el-form>
             </el-card>
@@ -42,17 +42,17 @@
               </template>
               <el-form :model="localConfig.panorama" label-width="120px">
                 <el-form-item label="标题">
-                  <el-input v-model="localConfig.panorama.title" />
+                  <el-input v-model="localConfig.panorama.title" :disabled="!hasPermission('config.update')" />
                 </el-form-item>
                 <el-form-item label="副标题">
-                  <el-input v-model="localConfig.panorama.subtitle" />
+                  <el-input v-model="localConfig.panorama.subtitle" :disabled="!hasPermission('config.update')" />
                 </el-form-item>
                 <el-form-item label="宽度(px)">
-                  <el-input-number v-model="localConfig.panorama.width" :min="800" :max="5000" :step="100" />
+                  <el-input-number v-model="localConfig.panorama.width" :min="800" :max="5000" :step="100" :disabled="!hasPermission('config.update')" />
                 </el-form-item>
                 <el-form-item label="对比度阈值">
                   <el-input-number v-model="localConfig.panorama.contrastThreshold" :min="0" :max="1" :step="0.1"
-                    :precision="2" placeholder="默认0.4" />
+                    :precision="2" placeholder="默认0.4" :disabled="!hasPermission('config.update')" />
                   <div style="font-size: 12px; color: #909399; margin-top: 5px;">
                     亮度小于此值使用白色文字，否则使用黑色文字（范围：0-1，默认：0.4）
                   </div>
@@ -67,7 +67,7 @@
               <template #header>
                 <div class="card-header">
                   <span>标签图标</span>
-                  <el-button type="primary" size="small" @click="handleAddTagIcon">
+                  <el-button v-if="hasPermission('config.update')" type="primary" size="small" @click="handleAddTagIcon">
                     <el-icon>
                       <Plus />
                     </el-icon>
@@ -79,17 +79,17 @@
                 <el-table-column type="index" label="序号" width="80" />
                 <el-table-column label="标签">
                   <template #default="{ row }">
-                    <el-input v-model="row.tag" />
+                    <el-input v-model="row.tag" :disabled="!hasPermission('config.update')" />
                   </template>
                 </el-table-column>
                 <el-table-column label="图标">
                   <template #default="{ row }">
-                    <el-input v-model="row.icon" />
+                    <el-input v-model="row.icon" :disabled="!hasPermission('config.update')" />
                   </template>
                 </el-table-column>
                 <el-table-column label="操作" width="100">
                   <template #default="{ $index }">
-                    <el-button link type="danger" @click="handleDeleteItem('tagIcons', $index)">删除</el-button>
+                    <el-button v-if="hasPermission('config.update')" link type="danger" @click="handleDeleteItem('tagIcons', $index)">删除</el-button>
                   </template>
                 </el-table-column>
               </el-table>
@@ -102,7 +102,7 @@
               <template #header>
                 <div class="card-header">
                   <span>标签</span>
-                  <el-button type="primary" size="small" @click="handleAddItem('tags')">
+                  <el-button v-if="hasPermission('config.update')" type="primary" size="small" @click="handleAddItem('tags')">
                     <el-icon>
                       <Plus />
                     </el-icon>
@@ -114,12 +114,12 @@
                 <el-table-column type="index" label="序号" width="80" />
                 <el-table-column label="标签名">
                   <template #default="{ $index }">
-                    <el-input v-model="localConfig.tags[$index]" />
+                    <el-input v-model="localConfig.tags[$index]" :disabled="!hasPermission('config.update')" />
                   </template>
                 </el-table-column>
                 <el-table-column label="操作" width="100">
                   <template #default="{ $index }">
-                    <el-button link type="danger" @click="handleDeleteItem('tags', $index)">删除</el-button>
+                    <el-button v-if="hasPermission('config.update')" link type="danger" @click="handleDeleteItem('tags', $index)">删除</el-button>
                   </template>
                 </el-table-column>
               </el-table>
@@ -132,7 +132,7 @@
               <template #header>
                 <div class="card-header">
                   <span>对标软件</span>
-                  <el-button type="primary" size="small" @click="handleAddItem('competitors')">
+                  <el-button v-if="hasPermission('config.update')" type="primary" size="small" @click="handleAddItem('competitors')">
                     <el-icon>
                       <Plus />
                     </el-icon>
@@ -144,12 +144,12 @@
                 <el-table-column type="index" label="序号" width="80" />
                 <el-table-column label="软件名称">
                   <template #default="{ $index }">
-                    <el-input v-model="localConfig.competitors[$index]" />
+                    <el-input v-model="localConfig.competitors[$index]" :disabled="!hasPermission('config.update')" />
                   </template>
                 </el-table-column>
                 <el-table-column label="操作" width="100">
                   <template #default="{ $index }">
-                    <el-button link type="danger" @click="handleDeleteItem('competitors', $index)">删除</el-button>
+                    <el-button v-if="hasPermission('config.update')" link type="danger" @click="handleDeleteItem('competitors', $index)">删除</el-button>
                   </template>
                 </el-table-column>
               </el-table>
@@ -162,7 +162,7 @@
               <template #header>
                 <div class="card-header">
                   <span>自定义分组</span>
-                  <el-button type="primary" size="small" @click="handleAddItem('clientGroups')">
+                  <el-button v-if="hasPermission('config.update')" type="primary" size="small" @click="handleAddItem('clientGroups')">
                     <el-icon>
                       <Plus />
                     </el-icon>
@@ -174,12 +174,12 @@
                 <el-table-column type="index" label="序号" width="80" />
                 <el-table-column label="分组名称">
                   <template #default="{ $index }">
-                    <el-input v-model="localConfig.clientGroups[$index]" />
+                    <el-input v-model="localConfig.clientGroups[$index]" :disabled="!hasPermission('config.update')" />
                   </template>
                 </el-table-column>
                 <el-table-column label="操作" width="100">
                   <template #default="{ $index }">
-                    <el-button link type="danger" @click="handleDeleteItem('clientGroups', $index)">删除</el-button>
+                    <el-button v-if="hasPermission('config.update')" link type="danger" @click="handleDeleteItem('clientGroups', $index)">删除</el-button>
                   </template>
                 </el-table-column>
               </el-table>
@@ -192,7 +192,7 @@
               <template #header>
                 <div class="card-header">
                   <span>开发分组</span>
-                  <el-button type="primary" size="small" @click="handleAddItem('developGroups')">
+                  <el-button v-if="hasPermission('config.update')" type="primary" size="small" @click="handleAddItem('developGroups')">
                     <el-icon>
                       <Plus />
                     </el-icon>
@@ -204,12 +204,12 @@
                 <el-table-column type="index" label="序号" width="80" />
                 <el-table-column label="分组名称">
                   <template #default="{ $index }">
-                    <el-input v-model="localConfig.developGroups[$index]" />
+                    <el-input v-model="localConfig.developGroups[$index]" :disabled="!hasPermission('config.update')" />
                   </template>
                 </el-table-column>
                 <el-table-column label="操作" width="100">
                   <template #default="{ $index }">
-                    <el-button link type="danger" @click="handleDeleteItem('developGroups', $index)">删除</el-button>
+                    <el-button v-if="hasPermission('config.update')" link type="danger" @click="handleDeleteItem('developGroups', $index)">删除</el-button>
                   </template>
                 </el-table-column>
               </el-table>
@@ -222,7 +222,7 @@
               <template #header>
                 <div class="card-header">
                   <span>阶段</span>
-                  <el-button type="primary" size="small" @click="handleAddItem('phases')">
+                  <el-button v-if="hasPermission('config.update')" type="primary" size="small" @click="handleAddItem('phases')">
                     <el-icon>
                       <Plus />
                     </el-icon>
@@ -234,12 +234,12 @@
                 <el-table-column type="index" label="序号" width="80" />
                 <el-table-column label="阶段名称">
                   <template #default="{ $index }">
-                    <el-input v-model="localConfig.phases[$index]" />
+                    <el-input v-model="localConfig.phases[$index]" :disabled="!hasPermission('config.update')" />
                   </template>
                 </el-table-column>
                 <el-table-column label="操作" width="100">
                   <template #default="{ $index }">
-                    <el-button link type="danger" @click="handleDeleteItem('phases', $index)">删除</el-button>
+                    <el-button v-if="hasPermission('config.update')" link type="danger" @click="handleDeleteItem('phases', $index)">删除</el-button>
                   </template>
                 </el-table-column>
               </el-table>
@@ -253,7 +253,7 @@
               <template #header>
                 <div class="card-header">
                   <span>年份颜色</span>
-                  <el-button type="primary" size="small" @click="handleAddYearColor">
+                  <el-button v-if="hasPermission('config.update')" type="primary" size="small" @click="handleAddYearColor">
                     <el-icon>
                       <Plus />
                     </el-icon>
@@ -265,7 +265,7 @@
                 <el-table-column type="index" label="序号" width="80" />
                 <el-table-column label="年份">
                   <template #default="{ row }">
-                    <el-select v-model="row.year" style="width: 100%;">
+                    <el-select v-model="row.year" style="width: 100%;" :disabled="!hasPermission('config.update')">
                       <el-option label="2024年及以前" value="before" />
                       <el-option v-for="year in yearOptions" :key="year" :label="`${year}年`" :value="year" />
                       <el-option label="2030年及以后" value="after" />
@@ -274,17 +274,17 @@
                 </el-table-column>
                 <el-table-column label="标签">
                   <template #default="{ row }">
-                    <el-input v-model="row.label" />
+                    <el-input v-model="row.label" :disabled="!hasPermission('config.update')" />
                   </template>
                 </el-table-column>
                 <el-table-column label="颜色">
                   <template #default="{ row }">
-                    <el-color-picker v-model="row.color" />
+                    <el-color-picker v-model="row.color" :disabled="!hasPermission('config.update')" />
                   </template>
                 </el-table-column>
                 <el-table-column label="操作" width="100">
                   <template #default="{ $index }">
-                    <el-button link type="danger" @click="handleDeleteItem('yearColors', $index)">删除</el-button>
+                    <el-button v-if="hasPermission('config.update')" link type="danger" @click="handleDeleteItem('yearColors', $index)">删除</el-button>
                   </template>
                 </el-table-column>
               </el-table>
@@ -297,7 +297,7 @@
               <template #header>
                 <div class="card-header">
                   <span>列显示配置</span>
-                  <el-button type="primary" size="small" @click="handleResetColumnConfig">
+                  <el-button v-if="hasPermission('config.update')" type="primary" size="small" @click="handleResetColumnConfig">
                     重置为默认
                   </el-button>
                 </div>
@@ -314,18 +314,18 @@
                   <el-table-column prop="prop" label="字段名" width="150" />
                   <el-table-column label="宽度" width="200">
                     <template #default="{ row }">
-                      <el-input-number v-model="row.width" :min="50" :max="500" :step="10" style="width: 100%;" />
+                      <el-input-number v-model="row.width" :min="50" :max="500" :step="10" style="width: 100%;" :disabled="!hasPermission('config.update')" />
                     </template>
                   </el-table-column>
                   <el-table-column label="显示" width="80" align="center">
                     <template #default="{ row }">
-                      <el-checkbox v-model="row.visible" :disabled="row.prop === 'function'"
+                      <el-checkbox v-model="row.visible" :disabled="row.prop === 'function' || !hasPermission('config.update')"
                         @change="handleColumnConfigChange" />
                     </template>
                   </el-table-column>
                   <el-table-column label="固定" width="100">
                     <template #default="{ row }">
-                      <el-select v-model="row.fixed" clearable style="width: 100%;" @change="handleColumnConfigChange">
+                      <el-select v-model="row.fixed" clearable style="width: 100%;" @change="handleColumnConfigChange" :disabled="!hasPermission('config.update')">
                         <el-option label="左侧" value="left" />
                         <el-option label="右侧" value="right" />
                       </el-select>
@@ -333,7 +333,7 @@
                   </el-table-column>
                   <el-table-column label="操作" width="100">
                     <template #default="{ $index }">
-                      <el-button link type="danger" @click="handleDeleteColumnConfig($index)"
+                      <el-button v-if="hasPermission('config.update')" link type="danger" @click="handleDeleteColumnConfig($index)"
                         :disabled="$index === 0 && localConfig.functionListColumns?.[0]?.prop === 'function'">
                         删除
                       </el-button>
@@ -352,14 +352,14 @@
       <div class="config-attributes">
         <h4 class="attributes-title">操作</h4>
         <div class="action-buttons">
-          <el-button type="primary" @click="handleSync" class="action-button" :loading="syncing" size="default">
+          <el-button v-if="hasPermission('config.view')" type="primary" @click="handleSync" class="action-button" :loading="syncing" size="default">
             <el-icon>
               <Refresh />
             </el-icon>
             <span>拉取配置</span>
           </el-button>
 
-          <el-button type="success" @click="handleSave" class="action-button" :loading="saving" :disabled="!hasChanges"
+          <el-button v-if="hasPermission('config.update')" type="success" @click="handleSave" class="action-button" :loading="saving" :disabled="!hasChanges"
             size="default">
             <el-icon>
               <Document />
@@ -367,14 +367,14 @@
             <span>保存配置</span>
           </el-button>
 
-          <el-button type="info" @click="handleBackup" class="action-button" size="default">
+          <el-button v-if="hasPermission('config.view')" type="info" @click="handleBackup" class="action-button" size="default">
             <el-icon>
               <Download />
             </el-icon>
             <span>备份</span>
           </el-button>
 
-          <el-button type="primary" @click="handleImportJson" class="action-button" size="default">
+          <el-button v-if="hasPermission('config.update')" type="primary" @click="handleImportJson" class="action-button" size="default">
             <el-icon>
               <Upload />
             </el-icon>
@@ -423,6 +423,7 @@ import { useConfigStore } from '../stores/configStore';
 import { DEFAULT_FUNCTION_LIST_COLUMNS } from '../config/columnConfig';
 import { YEAR_OPTIONS, DEFAULT_YEAR_COLORS } from '../config/defaultConfig';
 import PhoenixPage from '../components/PhoenixPage.vue';
+import { hasPermission } from '../utils/permission';
 
 const attributesExpanded = ref(true);
 const syncing = ref(false);

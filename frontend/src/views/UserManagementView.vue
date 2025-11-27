@@ -4,11 +4,11 @@
       <div class="user-management">
         <!-- 操作栏 -->
         <div class="toolbar">
-          <el-button type="primary" @click="handleCreateUser">
+          <el-button v-if="hasPermission('users.create')" type="primary" @click="handleCreateUser">
             <el-icon><Plus /></el-icon>
             创建用户
           </el-button>
-          <el-button @click="loadUsers">
+          <el-button v-if="hasPermission('users.list')" @click="loadUsers">
             <el-icon><Refresh /></el-icon>
             刷新
           </el-button>
@@ -46,6 +46,7 @@
               <!-- 已删除的用户只显示恢复按钮 -->
               <template v-if="row.status === 'deleted'">
                 <el-button
+                  v-if="canUsersUpdate"
                   type="success"
                   size="small"
                   @click="handleRestore(row)"
@@ -56,7 +57,7 @@
               <!-- 未删除的用户显示正常操作按钮 -->
               <template v-else>
                 <el-button
-                  v-if="row.status === 'pending'"
+                  v-if="canUsersApprove && row.status === 'pending'"
                   type="success"
                   size="small"
                   @click="handleApprove(row)"
@@ -64,6 +65,7 @@
                   审批
                 </el-button>
                 <el-button
+                  v-if="canUsersUpdate"
                   type="primary"
                   size="small"
                   @click="handleEdit(row)"
@@ -71,6 +73,7 @@
                   编辑
                 </el-button>
                 <el-button
+                  v-if="canUsersResetPassword"
                   type="warning"
                   size="small"
                   @click="handleResetPassword(row)"
@@ -78,6 +81,7 @@
                   重置密码
                 </el-button>
                 <el-button
+                  v-if="canUsersDelete"
                   type="danger"
                   size="small"
                   @click="handleDelete(row)"
@@ -141,7 +145,7 @@
           </el-form>
           <template #footer>
             <el-button @click="dialogVisible = false">取消</el-button>
-            <el-button type="primary" @click="handleSubmit" :loading="submitting">
+            <el-button v-if="hasPermission(isEdit ? 'users.update' : 'users.create')" type="primary" @click="handleSubmit" :loading="submitting">
               确定
             </el-button>
           </template>
@@ -169,7 +173,7 @@
           </el-form>
           <template #footer>
             <el-button @click="approveDialogVisible = false">取消</el-button>
-            <el-button type="primary" @click="handleApproveSubmit" :loading="submitting">
+            <el-button v-if="hasPermission('users.approve')" type="primary" @click="handleApproveSubmit" :loading="submitting">
               确定
             </el-button>
           </template>
@@ -201,7 +205,7 @@
           </el-form>
           <template #footer>
             <el-button @click="resetPasswordDialogVisible = false">取消</el-button>
-            <el-button type="primary" @click="handleResetPasswordSubmit" :loading="submitting">
+            <el-button v-if="hasPermission('users.resetPassword')" type="primary" @click="handleResetPasswordSubmit" :loading="submitting">
               确定
             </el-button>
           </template>
@@ -219,6 +223,7 @@ import { message } from '../utils/message';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import { userApi, type User } from '../api/user.ts';
+import { hasPermission } from '../utils/permission';
 
 const users = ref<User[]>([]);
 const loading = ref(false);
@@ -231,6 +236,12 @@ const currentUser = ref<User | null>(null);
 const approveRole = ref('editor');
 const userFormRef = ref<FormInstance>();
 const passwordFormRef = ref<FormInstance>();
+
+// 权限检查 computed（避免在循环中重复调用函数）
+const canUsersApprove = computed(() => hasPermission('users.approve'));
+const canUsersUpdate = computed(() => hasPermission('users.update'));
+const canUsersResetPassword = computed(() => hasPermission('users.resetPassword'));
+const canUsersDelete = computed(() => hasPermission('users.delete'));
 
 const userForm = reactive({
   username: '',

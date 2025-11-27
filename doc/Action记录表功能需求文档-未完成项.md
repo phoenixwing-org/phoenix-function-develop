@@ -209,7 +209,7 @@ const handleBatchArchive = async (functionIds: number[]) => {
       targetId: id,
       actionType: 'archive',
       changes: { /* 归档前的状态 */ },
-      author: authStore.username,
+      author: authStore.user?.username || '未知用户',
       description: `批量归档：功能ID ${id}`,
     });
   }

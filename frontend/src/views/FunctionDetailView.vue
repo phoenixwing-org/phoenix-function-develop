@@ -8,7 +8,7 @@
     </template>
     <template #titleActions>
       <template v-if="!editMode">
-        <el-button type="primary" @click="handleEdit">
+        <el-button v-if="hasPermission('function.update')" type="primary" @click="handleEdit">
           <el-icon>
             <Edit />
           </el-icon>
@@ -20,7 +20,7 @@
           </el-icon>
           关闭
         </el-button>
-        <el-button type="default" size="small" @click="handleRefresh" title="刷新">
+        <el-button v-if="hasPermission('function.view')" type="default" size="small" @click="handleRefresh" title="刷新">
           <el-icon>
             <Refresh />
           </el-icon>
@@ -28,7 +28,7 @@
         </el-button>
       </template>
       <template v-else>
-        <el-button type="primary" @click="handleSave" :disabled="!hasChanges">
+        <el-button v-if="hasPermission('function.update')" type="primary" @click="handleSave" :disabled="!hasChanges">
           <el-icon>
             <Check />
           </el-icon>
@@ -58,7 +58,7 @@
             <!-- 详情模式 -->
             <div v-if="!editMode && functionData?.remark" class="remark-content">{{ functionData.remark }}</div>
             <!-- 编辑模式 -->
-            <el-form-item v-else prop="remark" :class="{ 'field-changed': isFieldChanged('remark') }">
+            <el-form-item v-else-if="hasPermission('function.update')" prop="remark" :class="{ 'field-changed': isFieldChanged('remark') }">
               <el-input v-model="formData.remark" type="textarea" :rows="6" placeholder="请输入备注信息"
                 :class="{ 'input-changed': isFieldChanged('remark') }" />
             </el-form-item>
@@ -119,11 +119,11 @@
             <div class="card-header">
               <span class="card-title">评估记录</span>
               <div class="card-header-actions">
-                <el-button type="success" size="small" @click="showAdoptAverageDialog"
+                <el-button v-if="hasPermission('evaluation.create')" type="success" size="small" @click="showAdoptAverageDialog"
                   :disabled="evaluations.length <= 1">
                   采纳平均值
                 </el-button>
-                <el-button type="primary" size="small" @click="showEvaluationDialog">
+                <el-button v-if="hasPermission('evaluation.create')" type="primary" size="small" @click="showEvaluationDialog">
                   <el-icon>
                     <Plus />
                   </el-icon>
@@ -152,13 +152,13 @@
                 <span v-if="evaluation.reason" class="evaluation-reason">{{ evaluation.reason }}</span>
               </div>
               <div class="evaluation-actions">
-                <el-button v-if="functionData?.adoptedEvaluationId !== evaluation.id" link type="success" size="small"
+                <el-button v-if="hasPermission('function.update') && functionData?.adoptedEvaluationId !== evaluation.id" link type="success" size="small"
                   @click="handleAdoptEvaluation(evaluation)">采纳</el-button>
-                <el-button v-if="evaluation.status !== 'archived'" link type="primary" size="small"
+                <el-button v-if="hasPermission('evaluation.update') && evaluation.status !== 'archived'" link type="primary" size="small"
                   @click="handleEditEvaluation(evaluation)">编辑</el-button>
-                <el-button v-if="evaluation.status !== 'archived'" link type="info" size="small"
+                <el-button v-if="hasPermission('evaluation.update') && evaluation.status !== 'archived'" link type="info" size="small"
                   @click="handleArchiveEvaluation(evaluation)">归档</el-button>
-                <el-button v-if="evaluation.status !== 'archived'" link type="danger" size="small"
+                <el-button v-if="hasPermission('evaluation.delete') && evaluation.status !== 'archived'" link type="danger" size="small"
                   @click="handleDeleteEvaluation(evaluation.id)">删除</el-button>
               </div>
             </div>
@@ -185,7 +185,7 @@
             <span v-if="!editMode" class="info-value">{{ functionData?.function || '-' }}</span>
             <!-- 编辑模式 -->
             <el-input v-else v-model="formData.function" placeholder="请输入功能名称" size="small"
-              :class="{ 'input-changed': isFieldChanged('function') }" />
+              :class="{ 'input-changed': isFieldChanged('function') }" :disabled="!hasPermission('function.update')" />
           </el-form-item>
         </div>
 
@@ -197,7 +197,7 @@
             <span v-if="!editMode" class="info-value">{{ functionData?.targetYear || '-' }}</span>
             <!-- 编辑模式 -->
             <el-input-number v-else v-model="formData.targetYear" :min="2000" :max="2100" style="width: 100%;"
-              size="small" :class="{ 'input-changed': isFieldChanged('targetYear') }" />
+              size="small" :class="{ 'input-changed': isFieldChanged('targetYear') }" :disabled="!hasPermission('function.update')" />
           </el-form-item>
         </div>
 
@@ -213,7 +213,7 @@
             </template>
             <!-- 编辑模式 -->
             <el-select v-else v-model="formData.phase" filterable allow-create placeholder="请选择或输入" style="width: 100%;"
-              size="small" :class="{ 'input-changed': isFieldChanged('phase') }">
+              size="small" :class="{ 'input-changed': isFieldChanged('phase') }" :disabled="!hasPermission('function.update')">
               <el-option v-for="item in configOptions.phases" :key="item" :label="item" :value="item" />
             </el-select>
           </el-form-item>
@@ -227,7 +227,7 @@
             </template>
             <!-- 编辑模式 -->
             <el-select v-else v-model="formData.tag" filterable allow-create clearable placeholder="请选择或输入"
-              style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('tag') }">
+              style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('tag') }" :disabled="!hasPermission('function.update')">
               <el-option v-for="item in configOptions.tags" :key="item" :label="item" :value="item" />
             </el-select>
           </el-form-item>
@@ -243,7 +243,7 @@
             </template>
             <!-- 编辑模式 -->
             <el-select v-else v-model="formData.clientGroup" filterable allow-create placeholder="请选择或输入"
-              style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('clientGroup') }">
+              style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('clientGroup') }" :disabled="!hasPermission('function.update')">
               <el-option v-for="item in configOptions.clientGroups" :key="item" :label="item" :value="item" />
             </el-select>
           </el-form-item>
@@ -259,7 +259,7 @@
             </template>
             <!-- 编辑模式 -->
             <el-select v-else v-model="formData.developGroup" filterable allow-create placeholder="请选择或输入"
-              style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('developGroup') }">
+              style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('developGroup') }" :disabled="!hasPermission('function.update')">
               <el-option v-for="item in configOptions.developGroups" :key="item" :label="item" :value="item" />
             </el-select>
           </el-form-item>
@@ -271,7 +271,7 @@
             <span v-if="!editMode" class="info-value">{{ functionData?.competitor || '-' }}</span>
             <!-- 编辑模式 -->
             <el-select v-else v-model="formData.competitor" filterable allow-create placeholder="请选择或输入"
-              style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('competitor') }">
+              style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('competitor') }" :disabled="!hasPermission('function.update')">
               <el-option v-for="item in configOptions.competitors" :key="item" :label="item" :value="item" />
             </el-select>
           </el-form-item>
@@ -283,7 +283,7 @@
             <span v-if="!editMode" class="info-value">{{ functionData?.competitorMore || '-' }}</span>
             <!-- 编辑模式 -->
             <el-input v-else v-model="formData.competitorMore" placeholder="多个竞争方，用逗号分隔" size="small"
-              :class="{ 'input-changed': isFieldChanged('competitorMore') }" />
+              :class="{ 'input-changed': isFieldChanged('competitorMore') }" :disabled="!hasPermission('function.update')" />
           </el-form-item>
         </div>
 
@@ -324,7 +324,7 @@
             <span v-if="!editMode" class="info-value">{{ functionData?.fatherFunctionId || '-' }}</span>
             <!-- 编辑模式 -->
             <el-input-number v-else v-model="formData.fatherFunctionId" :min="0" placeholder="父功能ID"
-              style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('fatherFunctionId') }" />
+              style="width: 100%;" size="small" :class="{ 'input-changed': isFieldChanged('fatherFunctionId') }" :disabled="!hasPermission('function.update')" />
           </el-form-item>
 
           <el-form-item label="父功能名称：" class="edit-form-item-row"
@@ -333,7 +333,7 @@
             <span v-if="!editMode" class="info-value">{{ functionData?.fatherFunction || '-' }}</span>
             <!-- 编辑模式 -->
             <el-input v-else v-model="formData.fatherFunction" placeholder="父功能名称" size="small"
-              :class="{ 'input-changed': isFieldChanged('fatherFunction') }" />
+              :class="{ 'input-changed': isFieldChanged('fatherFunction') }" :disabled="!hasPermission('function.update')" />
           </el-form-item>
         </div>
 
@@ -345,7 +345,7 @@
             <span class="info-value" style="margin-left: 8px; color: #909399; font-size: 12px;">
               {{ attributesCount > 0 ? `${attributesCount}个属性` : '无扩展属性' }}
             </span>
-            <el-button v-if="editMode" type="primary" size="small" @click="handleAddAttribute"
+            <el-button v-if="editMode && hasPermission('function.update')" type="primary" size="small" @click="handleAddAttribute"
               :icon="Plus">添加属性</el-button>
           </div>
           <!-- 详情模式 -->
@@ -498,6 +498,7 @@ import { useOutputStore } from '../stores/outputStore';
 import { evaluationApi, type Evaluation, type CreateEvaluationParams } from '../api/evaluation';
 import { actionApi, type Action } from '../api/action';
 import PhoenixPage from '../components/PhoenixPage.vue';
+import { hasPermission } from '../utils/permission';
 
 interface Props {
   function?: FunctionItem | null;

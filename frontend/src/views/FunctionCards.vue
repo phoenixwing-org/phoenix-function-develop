@@ -17,19 +17,19 @@
     </template>
 
     <template #titleActions>
-      <el-button type="default" size="small" @click="handleRefresh" title="刷新">
+      <el-button v-if="hasPermission('function.view')" type="default" size="small" @click="handleRefresh" title="刷新">
         <el-icon>
           <Refresh />
         </el-icon>
         刷新
       </el-button>
-      <el-button type="default" size="small" @click="handleExportMD" title="导出为Markdown文档">
+      <el-button v-if="hasPermission('excel.export')" type="default" size="small" @click="handleExportMD" title="导出为Markdown文档">
         <el-icon>
           <Download />
         </el-icon>
         导出MD
       </el-button>
-      <el-button type="primary" @click="handleAdd">
+      <el-button v-if="hasPermission('function.create')" type="primary" @click="handleAdd">
         <el-icon>
           <Plus />
         </el-icon>
@@ -48,14 +48,15 @@
         <!-- 卡片列表（可滚动） -->
         <div class="cards-scroll-container">
           <div v-for="row in tableData" :key="row.id" class="function-card-item">
-            <el-card class="info-card" shadow="hover" @dblclick="handleViewDetail(row)">
+            <el-card class="info-card" shadow="hover" @dblclick="canFunctionView && handleViewDetail(row)">
               <template #header>
                 <div class="card-header-top">
                   <div class="card-header-left">
                     <span class="card-id">ID: {{ row?.id }}</span>
-                    <el-button link type="primary" @click="handleViewDetail(row)" class="card-function-name">
+                    <el-button v-if="canFunctionView" link type="primary" @click="handleViewDetail(row)" class="card-function-name">
                       {{ row?.function }}
                     </el-button>
+                    <span v-else class="card-function-name">{{ row?.function }}</span>
                     <span v-if="getTagIcon(row.tag)" class="tag-icon">{{ getTagIcon(row.tag) }}</span>
                     <el-tag v-if="row.tag" size="small" type="info" style="margin-left: 8px;">{{ row.tag }}</el-tag>
                   </div>
@@ -455,6 +456,7 @@ import PhoenixPage from '../components/PhoenixPage.vue';
 import FunctionDetailView from './FunctionDetailView.vue';
 import { dataApi } from '../api/data';
 import type { FunctionItem } from '../api/data';
+import { hasPermission } from '../utils/permission';
 
 const attributesExpanded = ref(true);
 
@@ -466,6 +468,9 @@ const configStore = useConfigStore();
 const tabStore = useTabStore();
 const authStore = useAuthStore();
 const loading = ref(false);
+
+// 权限检查 computed（避免在循环中重复调用函数）
+const canFunctionView = computed(() => hasPermission('function.view'));
 const searchKeyword = ref('');
 const selectedIds = ref<number[]>([]);
 const dialogVisible = ref(false);

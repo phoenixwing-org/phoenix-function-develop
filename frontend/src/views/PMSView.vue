@@ -21,13 +21,13 @@
     </template>
 
     <template #titleActions>
-      <el-button type="default" size="small" @click="handleRefresh" title="刷新">
+      <el-button v-if="hasPermission('plan.view')" type="default" size="small" @click="handleRefresh" title="刷新">
         <el-icon>
           <Refresh />
         </el-icon>
         刷新
       </el-button>
-      <el-button type="primary" @click="exportGanttData">
+      <el-button v-if="hasPermission('excel.export')" type="primary" @click="exportGanttData">
         <el-icon>
           <Download />
         </el-icon>
@@ -303,6 +303,7 @@ import { useFunctionStore } from '../stores/functionStore';
 import { usePlanScheduleStore } from '../stores/planScheduleStore';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import ExcelJS from 'exceljs';
+import { hasPermission } from '../utils/permission';
 
 const attributesExpanded = ref(true);
 const functionStore = useFunctionStore();

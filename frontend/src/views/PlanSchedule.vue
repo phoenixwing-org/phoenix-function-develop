@@ -53,25 +53,25 @@
           列表
         </el-button>
       </el-button-group>
-      <el-button type="default" size="small" @click="handleRefresh" title="刷新">
+      <el-button v-if="hasPermission('plan.view')" type="default" size="small" @click="handleRefresh" title="刷新">
         <el-icon>
           <Refresh />
         </el-icon>
         刷新
       </el-button>
-      <el-button type="success" @click="handleImport">
+      <el-button v-if="hasPermission('plan.save')" type="success" @click="handleImport">
         <el-icon>
           <Upload />
         </el-icon>
         导入计划
       </el-button>
-      <el-button type="warning" @click="handleAutoArrange" :disabled="filteredPlans.length === 0">
+      <el-button v-if="hasPermission('plan.save')" type="warning" @click="handleAutoArrange" :disabled="filteredPlans.length === 0">
         <el-icon>
           <Sort />
         </el-icon>
         自动排列
       </el-button>
-      <el-button type="primary" @click="handleAdd">
+      <el-button v-if="hasPermission('plan.save')" type="primary" @click="handleAdd">
         <el-icon>
           <Plus />
         </el-icon>
@@ -130,10 +130,10 @@
                       <div 
                         class="plan-bar" 
                         :style="getPlanBarStyle(plan)"
-                        draggable="true"
+                        :draggable="canPlanSave"
                         @dragstart="handleDragStart(plan, $event)"
                         @dragend="handleDragEnd"
-                        @dblclick="handleEditPlan(plan)">
+                        @dblclick="canPlanSave && handleEditPlan(plan)">
                         <div class="plan-bar-content">
                           <span class="plan-start-date">{{ formatDate(plan.startDate) }}</span>
                           <span class="plan-person-months" v-if="getPlanPersonMonths(plan)">{{ getPlanPersonMonths(plan) }}人月</span>
@@ -200,8 +200,8 @@
           </el-table-column>
           <el-table-column label="操作" width="150" fixed="right">
             <template #default="{ row }">
-              <el-button type="primary" link size="small" @click="handleEditPlan(row)">编辑</el-button>
-              <el-button type="danger" link size="small" @click="handleDeletePlan(row)">删除</el-button>
+              <el-button v-if="hasPermission('plan.save')" type="primary" link size="small" @click="handleEditPlan(row)">编辑</el-button>
+              <el-button v-if="hasPermission('plan.save')" type="danger" link size="small" @click="handleDeletePlan(row)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
@@ -286,6 +286,7 @@
             </div>
             <div class="change-actions">
               <el-button 
+                v-if="hasPermission('plan.saveChanges')"
                 type="primary" 
                 size="default" 
                 class="change-action-button"
@@ -298,6 +299,7 @@
                 保存变更
               </el-button>
               <el-button 
+                v-if="hasPermission('plan.save')"
                 type="danger" 
                 size="default" 
                 class="change-action-button"
@@ -437,7 +439,7 @@
     </div>
     <template #footer>
       <el-button @click="importDialogVisible = false">取消</el-button>
-      <el-button type="primary" @click="handleImportSubmit" :disabled="selectedImportFunctions.filter(f => !hasPlanForFunction(f.id)).length === 0">
+      <el-button v-if="hasPermission('plan.save')" type="primary" @click="handleImportSubmit" :disabled="selectedImportFunctions.filter(f => !hasPlanForFunction(f.id)).length === 0">
         导入选中功能
       </el-button>
     </template>
@@ -476,7 +478,7 @@
     </el-form>
     <template #footer>
       <el-button @click="dialogVisible = false">取消</el-button>
-      <el-button type="primary" @click="handleSubmit">确定</el-button>
+      <el-button v-if="hasPermission('plan.save')" type="primary" @click="handleSubmit">确定</el-button>
     </template>
   </el-dialog>
 </template>
@@ -492,6 +494,7 @@ import { useAuthStore } from '../stores/authStore';
 import type { FunctionItem } from '../api/data';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import { planScheduleApi } from '../api/planSchedule';
+import { hasPermission } from '../utils/permission';
 
 // 修改记录（预留功能，目前未使用）
 // interface PlanModification {
@@ -510,6 +513,9 @@ const functionStore = useFunctionStore();
 const planScheduleStore = usePlanScheduleStore();
 const authStore = useAuthStore();
 const loading = ref(false);
+
+// 权限检查 computed（避免在循环中重复调用函数）
+const canPlanSave = computed(() => hasPermission('plan.save'));
 const dialogVisible = ref(false);
 const dialogTitle = ref('添加计划');
 const editingPlanId = ref<number | null>(null);
@@ -2090,7 +2096,7 @@ const formatChangeValue = (field: string, value: any): string => {
 
 // 获取当前用户名
 const getCurrentUsername = (): string => {
-  return authStore.username || '未知用户';
+  return authStore.user?.username || '未知用户';
 };
 
 // 获取标签类型（用于 el-tag 的 type 属性）

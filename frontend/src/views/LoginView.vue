@@ -77,7 +77,7 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
-import { FormInstance, FormRules } from 'element-plus';
+import type { FormInstance, FormRules } from 'element-plus';
 import { message } from '../utils/message';
 import { Lock, User, Link } from '@element-plus/icons-vue';
 import { useAuthStore } from '../stores/authStore';
@@ -121,8 +121,8 @@ const rules = reactive<FormRules>({
 
 // 恢复上次输入的用户名并加载配置
 onMounted(async () => {
-  if (authStore.username) {
-    loginForm.username = authStore.username;
+  if (authStore.user?.username) {
+    loginForm.username = authStore.user.username;
   }
   // 加载配置
   await configStore.loadConfig();
@@ -156,12 +156,12 @@ const loadLoginMethods = async () => {
 // 处理登录后的跳转
 const handleLoginSuccess = (user: any) => {
   // 保存token和用户信息
-  authStore.setToken(user.token);
+  (authStore as any).setToken(user.token);
   if (user.user) {
-    authStore.setUser(user.user);
+    (authStore as any).setUser(user.user);
   } else {
     // 兼容旧代码
-    authStore.setUsername(user.username || loginForm.username.trim());
+    (authStore as any).setUsername(user.username || loginForm.username.trim());
   }
 
   // 根据用户状态跳转

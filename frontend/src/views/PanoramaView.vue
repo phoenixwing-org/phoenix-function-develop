@@ -1275,7 +1275,7 @@ const handleBatchEvaluation = async () => {
     return;
   }
 
-  if (!authStore.username) {
+  if (!authStore.user?.username) {
     message.error('请先登录');
     return;
   }
@@ -1298,7 +1298,7 @@ const handleBatchEvaluation = async () => {
       // 创建评估记录
       const evaluationPromise = evaluationApi.createEvaluation({
         functionId: item.id,
-        evaluator: authStore.username!,
+        evaluator: authStore.user?.username || '',
         personMonths: modification.personMonths !== undefined ? modification.personMonths : undefined,
         outsourceCost: modification.outsourceCost !== undefined ? modification.outsourceCost : undefined,
         reason: batchEvaluationForm.value.reason,
@@ -1358,7 +1358,7 @@ const saveAllModifications = async () => {
 
     // 批量保存所有修改（会记录 action）
     for (const [id, updateData] of (modificationStore as any).modifiedItemsArray) {
-      const promise = dataApi.updateFunction(id, updateData, authStore.username || undefined)
+      const promise = dataApi.updateFunction(id, updateData, authStore.user?.username || undefined)
         .then(res => {
           if (res.data.code === 200 && res.data.data) {
             // 更新前端缓存

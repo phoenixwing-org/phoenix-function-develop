@@ -23,7 +23,8 @@
         </el-icon>
         刷新
       </el-button>
-      <el-button type="primary" @click="handleAdd">
+      <!-- 添加功能按钮（需要 function.create 权限） -->
+      <el-button v-if="hasPermission('function.create')" type="primary" @click="handleAdd">
         <el-icon>
           <Plus />
         </el-icon>
@@ -81,8 +82,12 @@
             </template>
             <el-table-column label="操作" width="80" fixed="right" align="center">
               <template #default="{ row }">
-                <el-button link type="primary" @click="handleViewDetail(row)" :icon="Document" title="详情" />
-                <el-button link type="primary" @click="handleEdit(row)" :icon="Edit" title="编辑" />
+                <!-- 查看详情（需要 function.view 权限；viewer 也有该权限） -->
+                <el-button v-if="canFunctionView" link type="primary" @click="handleViewDetail(row)"
+                  :icon="Document" title="详情" />
+                <!-- 编辑按钮（需要 function.update 权限） -->
+                <el-button v-if="canFunctionUpdate" link type="primary" @click="handleEdit(row)"
+                  :icon="Edit" title="编辑" />
               </template>
             </el-table-column>
           </el-table>
@@ -384,6 +389,7 @@ import FunctionDetailView from './FunctionDetailView.vue';
 import SortableTableHeader from '../components/SortableTableHeader.vue';
 import { dataApi } from '../api/data';
 import type { FunctionItem } from '../api/data';
+import { hasPermission } from '../utils/permission';
 
 const attributesExpanded = ref(true);
 
@@ -392,6 +398,10 @@ const configStore = useConfigStore();
 const tabStore = useTabStore();
 const authStore = useAuthStore();
 const loading = ref(false);
+
+// 权限检查 computed（避免在循环中重复调用函数）
+const canFunctionView = computed(() => hasPermission('function.view'));
+const canFunctionUpdate = computed(() => hasPermission('function.update'));
 const searchKeyword = ref('');
 const selectedIds = ref<number[]>([]);
 const dialogVisible = ref(false);
@@ -692,18 +702,6 @@ const formatDateTime = (dateStr: string | null | undefined): string => {
   }
 };
 
-// 格式化日期显示（YYYY-MM-DD）
-const formatDate = (dateStr: string | null | undefined): string => {
-  if (!dateStr) return '-';
-  try {
-    const date = new Date(dateStr as string);
-    const isoString = date.toISOString() as string;
-    return (isoString.split('T')[0] as string);
-  } catch {
-    return '-';
-  }
-};
-
 // 格式化外包费用显示（元转万元，保留1位小数）
 const formatOutsourceCost = (cost: number | null | undefined): string => {
   if (cost === null || cost === undefined || cost === 0) {
@@ -989,9 +987,11 @@ const handleDrawerBeforeClose = (done: () => void) => {
 const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
   try {
     let res;
+    const username = authStore.user?.username || undefined;
+
     if (drawerIsNew.value) {
       // 新建功能
-      res = await dataApi.createFunction(data, authStore.username || undefined);
+      res = await dataApi.createFunction(data, username);
       if (res.data.code === 200 && res.data.data) {
         const newItem = res.data.data;
         // 输出新建功能信息到 output
@@ -1038,7 +1038,7 @@ const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
         const updateFields = Object.keys(data).join(', ');
         outputStore.addOutput(`发送更新数据: ${updateFields}`, 'info');
 
-        res = await dataApi.updateFunction(currentFunction.value.id, data, authStore.username || undefined);
+        res = await dataApi.updateFunction(currentFunction.value.id, data, username);
         if (res.data.code === 200 && res.data.data) {
           const updatedItem = res.data.data;
 
@@ -1112,7 +1112,7 @@ const handleEdit = (row: FunctionItem) => {
   drawerEditMode.value = true;
   drawerIsNew.value = false;
   drawerVisible.value = true;
-  
+
   // 兼容旧对话框模式：如果对话框还在使用，也设置formData
   // 注意：这里保留兼容性，但推荐使用抽屉模式
   formData.value = {
@@ -1144,9 +1144,11 @@ const handleSubmit = async () => {
     let res;
     const isNew = !formData.value.id;
 
+    const username = authStore.user?.username || undefined;
+
     if (isNew) {
       // 新建功能
-      res = await dataApi.createFunction(submitData, authStore.username || undefined);
+      res = await dataApi.createFunction(submitData, username);
       if (res.data.code === 200 && res.data.data) {
         const newItem = res.data.data;
         // 添加到前端缓存
@@ -1179,7 +1181,7 @@ const handleSubmit = async () => {
         message.error('无法获取功能ID');
         return;
       }
-      res = await dataApi.updateFunction(formData.value.id, submitData, authStore.username || undefined);
+      res = await dataApi.updateFunction(formData.value.id, submitData, username);
       if (res.data.code === 200 && res.data.data) {
         const updatedItem = res.data.data;
         // 更新前端缓存
