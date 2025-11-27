@@ -33,8 +33,8 @@ export const userApi = {
   getUserById: (id: number) =>
     api.get<{ code: number; message: string; data: User | null }>(`/api/users/${id}`),
   
-  getCurrentUser: (token: string) =>
-    api.post<{ code: number; message: string; data: User | null }>('/api/users/me', { token }),
+  getCurrentUser: () =>
+    api.get<{ code: number; message: string; data: User | null }>('/api/users/me'),
   
   createUser: (dto: CreateUserDto) =>
     api.post<{ code: number; message: string; data: User | null }>('/api/users', dto),

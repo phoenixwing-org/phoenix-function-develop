@@ -6,53 +6,80 @@ import {
   Delete,
   Body,
   Param,
+  UseGuards,
   HttpStatus,
   HttpException,
 } from '@nestjs/common';
 import { UserService, CreateUserDto, UpdateUserDto } from './user.service';
+import { AuthGuard } from '../auth/guards/auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { UserEntity } from '../database/entities/user.entity';
 
 @Controller('api/users')
+@UseGuards(AuthGuard) // 所有接口都需要认证
 export class UserController {
   constructor(
     private readonly userService: UserService,
   ) {}
 
   /**
+   * 移除用户对象中的敏感字段
+   * 确保返回的对象中不包含 password, feishuUserId, feishuOpenId
+   */
+  private removeSensitiveFields(user: any): any {
+    const {
+      id,
+      username,
+      realName,
+      role,
+      status,
+      createdAt,
+      updatedAt,
+      deletedAt,
+    } = user;
+    return {
+      id,
+      username,
+      realName,
+      role,
+      status,
+      createdAt,
+      updatedAt,
+      deletedAt,
+    };
+  }
+
+  /**
    * 获取当前用户信息
    */
   @Get('me')
-  async getCurrentUser(@Body() body: { token: string }) {
-    try {
-      // TODO: 从 token 中解析用户信息
-      // 暂时返回示例
-      return {
-        code: 200,
-        message: '获取成功',
-        data: null,
-      };
-    } catch (error: any) {
-      throw new HttpException(
-        {
-          code: 500,
-          message: error.message || '获取用户信息失败',
-          data: null,
-        },
-        HttpStatus.INTERNAL_SERVER_ERROR,
-      );
-    }
+  async getCurrentUser(@CurrentUser() user: UserEntity) {
+    // 去除敏感字段
+    const userWithoutSensitive = this.removeSensitiveFields(user);
+    return {
+      code: 200,
+      message: '获取成功',
+      data: userWithoutSensitive,
+    };
   }
 
   /**
    * 获取用户列表（管理员）
    */
   @Get()
+  @UseGuards(RolesGuard)
+  @Roles('admin')
   async getUserList() {
     try {
       const users = await this.userService.findAll();
+      // 去除敏感字段
+      const usersWithoutSensitive = users.map(user => this.removeSensitiveFields(user));
       return {
         code: 200,
         message: '获取成功',
-        data: users,
+        data: usersWithoutSensitive,
       };
     } catch (error: any) {
       throw new HttpException(
@@ -84,10 +111,12 @@ export class UserController {
           HttpStatus.NOT_FOUND,
         );
       }
+      // 去除敏感字段
+      const userWithoutSensitive = this.removeSensitiveFields(user);
       return {
         code: 200,
         message: '获取成功',
-        data: user,
+        data: userWithoutSensitive,
       };
     } catch (error: any) {
       if (error instanceof HttpException) {
@@ -108,15 +137,17 @@ export class UserController {
    * 创建用户（管理员）
    */
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles('admin')
   async createUser(@Body() dto: CreateUserDto) {
     try {
       const user = await this.userService.createUser(dto);
-      // 不返回密码
-      const { password, ...userWithoutPassword } = user;
+      // 去除敏感字段
+      const userWithoutSensitive = this.removeSensitiveFields(user);
       return {
         code: 200,
         message: '创建成功',
-        data: userWithoutPassword,
+        data: userWithoutSensitive,
       };
     } catch (error: any) {
       throw new HttpException(
@@ -134,16 +165,18 @@ export class UserController {
    * 更新用户（管理员）
    */
   @Put(':id')
+  @UseGuards(RolesGuard)
+  @Roles('admin')
   async updateUser(@Param('id') id: string, @Body() dto: UpdateUserDto) {
     try {
       const userId = parseInt(id);
       const user = await this.userService.updateUser(userId, dto);
-      // 不返回密码
-      const { password, ...userWithoutPassword } = user;
+      // 去除敏感字段
+      const userWithoutSensitive = this.removeSensitiveFields(user);
       return {
         code: 200,
         message: '更新成功',
-        data: userWithoutPassword,
+        data: userWithoutSensitive,
       };
     } catch (error: any) {
       if (error instanceof HttpException) {
@@ -164,16 +197,18 @@ export class UserController {
    * 审批用户（管理员）
    */
   @Put(':id/approve')
+  @UseGuards(RolesGuard)
+  @Roles('admin')
   async approveUser(@Param('id') id: string, @Body() body: { role: string }) {
     try {
       const userId = parseInt(id);
       const user = await this.userService.approveUser(userId, body.role);
-      // 不返回密码
-      const { password, ...userWithoutPassword } = user;
+      // 去除敏感字段
+      const userWithoutSensitive = this.removeSensitiveFields(user);
       return {
         code: 200,
         message: '审批成功',
-        data: userWithoutPassword,
+        data: userWithoutSensitive,
       };
     } catch (error: any) {
       throw new HttpException(
@@ -191,6 +226,8 @@ export class UserController {
    * 重置密码（管理员）
    */
   @Put(':id/reset-password')
+  @UseGuards(RolesGuard)
+  @Roles('admin')
   async resetPassword(@Param('id') id: string, @Body() body: { password: string }) {
     try {
       const userId = parseInt(id);
@@ -216,6 +253,8 @@ export class UserController {
    * 删除用户（管理员，软删除）
    */
   @Delete(':id')
+  @UseGuards(RolesGuard)
+  @Roles('admin')
   async deleteUser(@Param('id') id: string) {
     try {
       const userId = parseInt(id);

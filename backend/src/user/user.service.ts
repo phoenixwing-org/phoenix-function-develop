@@ -168,7 +168,7 @@ export class UserService {
   }
 
   /**
-   * 删除用户（软删除）
+   * 删除用户（将状态改为 deleted）
    */
   async deleteUser(id: number): Promise<void> {
     const user = await this.findById(id);
@@ -176,7 +176,9 @@ export class UserService {
       throw new NotFoundException('用户不存在');
     }
 
-    await this.userRepository.softDelete(id);
+    // 将状态改为 deleted，而不是软删除
+    user.status = 'deleted';
+    await this.userRepository.save(user);
   }
 
   /**

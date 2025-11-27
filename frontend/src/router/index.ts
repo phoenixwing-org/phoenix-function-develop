@@ -3,6 +3,7 @@ import { useAuthStore } from '../stores/authStore';
 import HomeView from '../views/HomeView.vue';
 import LoginView from '../views/LoginView.vue';
 import PMSView from '../views/PMSView.vue';
+import PendingApprovalView from '../views/PendingApprovalView.vue';
 
 const routes = [
   {
@@ -10,6 +11,12 @@ const routes = [
     name: 'Login',
     component: LoginView,
     meta: { requiresAuth: false },
+  },
+  {
+    path: '/pending-approval',
+    name: 'PendingApproval',
+    component: PendingApprovalView,
+    meta: { requiresAuth: true },
   },
   {
     path: '/',
@@ -43,6 +50,24 @@ router.beforeEach((to, _from, next) => {
     if (to.meta.requiresAuth) {
       // 需要登录的页面
       if (isAuthenticated) {
+        const authStore = useAuthStore();
+        const userStatus = authStore.userStatus;
+        const userRole = authStore.userRole;
+        
+        // 如果是待审批用户，重定向到待审批页面
+        if (userStatus === 'pending' && to.path !== '/pending-approval') {
+          console.log(`[路由守卫] 待审批用户，重定向到待审批页面`)
+          next('/pending-approval');
+          return;
+        }
+        
+        // 如果已激活用户访问待审批页面，重定向到首页
+        if (userStatus === 'active' && to.path === '/pending-approval') {
+          console.log(`[路由守卫] 已激活用户，重定向到首页`)
+          next('/');
+          return;
+        }
+        
         console.log(`[路由守卫] 允许访问: ${to.path}`)
         next();
       } else {

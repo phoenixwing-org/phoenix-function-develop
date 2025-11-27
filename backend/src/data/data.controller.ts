@@ -1,10 +1,14 @@
-import { Controller, Get, Post, Query, Body, HttpStatus, Headers } from '@nestjs/common';
+import { Controller, Get, Post, Query, Body, HttpStatus, UseGuards } from '@nestjs/common';
 import { DataService } from './data.service';
 import { DatabaseService } from '../database/database.service';
 import { AuthService } from '../auth/auth.service';
 import { LoggerService } from '../common/logger.service';
+import { AuthGuard } from '../auth/guards/auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 
 @Controller('api/data')
+@UseGuards(AuthGuard) // 所有接口都需要认证
 export class DataController {
   constructor(
     private readonly dataService: DataService,
@@ -44,6 +48,8 @@ export class DataController {
   }
 
   @Post('save')
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'editor') // 只有 admin 和 editor 可以保存
   async save(@Body() body: { format?: string; data: any[] }) {
     try {
       const { format = 'both', data } = body;
@@ -95,6 +101,8 @@ export class DataController {
   }
 
   @Post('import')
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'editor') // 只有 admin 和 editor 可以导入
   async importFromJson(@Body() body: { filename?: string; data?: any[] }) {
     try {
       const { filename, data } = body;
@@ -138,6 +146,8 @@ export class DataController {
   }
 
   @Post('plan-schedule/save')
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'editor') // 只有 admin 和 editor 可以保存
   async savePlanSchedule(@Body() body: { data: any }) {
     try {
       const { data } = body;
@@ -185,6 +195,8 @@ export class DataController {
   }
 
   @Post('plan-schedule/save-changes')
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'editor') // 只有 admin 和 editor 可以保存变更
   async saveChangeLogs(@Body() body: { logs: any[]; changeUser?: string }, @Headers('x-username') username?: string) {
     try {
       const { logs, changeUser } = body;
@@ -292,6 +304,8 @@ export class DataController {
   }
 
   @Post('delete')
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'editor') // 只有 admin 和 editor 可以删除
   async deleteFunction(@Body() body: { id: number; author?: string }) {
     try {
       const { id, author } = body;
@@ -318,6 +332,8 @@ export class DataController {
   }
 
   @Post('batch-delete')
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'editor') // 只有 admin 和 editor 可以批量删除
   async batchDeleteFunctions(@Body() body: { ids: number[]; author?: string }) {
     try {
       const { ids, author } = body;
@@ -344,6 +360,8 @@ export class DataController {
   }
 
   @Post('create')
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'editor') // 只有 admin 和 editor 可以创建
   async createFunction(@Body() body: { data: any; author?: string }) {
     try {
       const { data, author } = body;
@@ -370,6 +388,8 @@ export class DataController {
   }
 
   @Post('update')
+  @UseGuards(RolesGuard)
+  @Roles('admin', 'editor') // 只有 admin 和 editor 可以更新
   async updateFunction(@Body() body: { id: number; data: any; author?: string }) {
     try {
       const { id, data, author } = body;

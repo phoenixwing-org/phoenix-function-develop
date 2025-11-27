@@ -26,8 +26,8 @@ POST {{baseUrl}}/api/auth/login
 Content-Type: {{contentType}}
 
 {
-  "username": "test",
-  "password": "your_login_password"
+  "username": "viewer1",
+  "password": "viewer123"
 }
 
 ### 1.4 验证 Token

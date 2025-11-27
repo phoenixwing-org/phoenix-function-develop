@@ -22,62 +22,77 @@
           
           <!-- 标签页切换按钮 -->
           <div class="tab-buttons">
-            <el-button 
-              :type="activeTab === 'list' ? 'primary' : 'default'" 
-              @click="handleTabClick('list')" 
-              class="tab-button"
-            >
-              <el-icon><Document /></el-icon>
-              <span>功能列表</span>
-            </el-button>
-            <el-button 
-              :type="activeTab === 'table' ? 'primary' : 'default'" 
-              @click="handleTabClick('table')" 
-              class="tab-button"
-            >
-              <el-icon><Grid /></el-icon>
-              <span>全景图</span>
-            </el-button>
-            <el-button 
-              :type="activeTab === 'analysis' ? 'primary' : 'default'" 
-              @click="handleTabClick('analysis')" 
-              class="tab-button"
-            >
-              <el-icon><DataAnalysis /></el-icon>
-              <span>人员需求分析</span>
-            </el-button>
-            <el-button 
-              :type="activeTab === 'data' ? 'primary' : 'default'" 
-              @click="handleTabClick('data')" 
-              class="tab-button"
-            >
-              <el-icon><FolderOpened /></el-icon>
-              <span>数据管理</span>
-            </el-button>
-            <el-button 
-              :type="activeTab === 'config' ? 'primary' : 'default'" 
-              @click="handleTabClick('config')" 
-              class="tab-button"
-            >
-              <el-icon><Setting /></el-icon>
-              <span>配置管理</span>
-            </el-button>
-            <el-button 
-              :type="activeTab === 'plan' ? 'primary' : 'default'" 
-              @click="handleTabClick('plan')" 
-              class="tab-button"
-            >
-              <el-icon><Calendar /></el-icon>
-              <span>年度计划</span>
-            </el-button>
-            <el-button 
-              :type="activeTab === 'pms' ? 'primary' : 'default'" 
-              @click="handleTabClick('pms')" 
-              class="tab-button"
-            >
-              <el-icon><Calendar /></el-icon>
-              <span>项目排期管理</span>
-            </el-button>
+            <!-- 只有 active 状态的用户才能看到功能 tab -->
+            <template v-if="(authStore as any).isActive">
+              <el-button 
+                :type="activeTab === 'list' ? 'primary' : 'default'" 
+                @click="handleTabClick('list')" 
+                class="tab-button"
+              >
+                <el-icon><Document /></el-icon>
+                <span>功能列表</span>
+              </el-button>
+              <el-button 
+                :type="activeTab === 'table' ? 'primary' : 'default'" 
+                @click="handleTabClick('table')" 
+                class="tab-button"
+              >
+                <el-icon><Grid /></el-icon>
+                <span>全景图</span>
+              </el-button>
+              <el-button 
+                :type="activeTab === 'analysis' ? 'primary' : 'default'" 
+                @click="handleTabClick('analysis')" 
+                class="tab-button"
+              >
+                <el-icon><DataAnalysis /></el-icon>
+                <span>人员需求分析</span>
+              </el-button>
+              <!-- 只有 admin 和 editor 可以看到数据管理 -->
+              <el-button 
+                v-if="(authStore as any).isAdmin || (authStore as any).isEditor"
+                :type="activeTab === 'data' ? 'primary' : 'default'" 
+                @click="handleTabClick('data')" 
+                class="tab-button"
+              >
+                <el-icon><FolderOpened /></el-icon>
+                <span>数据管理</span>
+              </el-button>
+              <el-button 
+                :type="activeTab === 'config' ? 'primary' : 'default'" 
+                @click="handleTabClick('config')" 
+                class="tab-button"
+              >
+                <el-icon><Setting /></el-icon>
+                <span>配置管理</span>
+              </el-button>
+              <el-button 
+                :type="activeTab === 'plan' ? 'primary' : 'default'" 
+                @click="handleTabClick('plan')" 
+                class="tab-button"
+              >
+                <el-icon><Calendar /></el-icon>
+                <span>年度计划</span>
+              </el-button>
+              <el-button 
+                :type="activeTab === 'pms' ? 'primary' : 'default'" 
+                @click="handleTabClick('pms')" 
+                class="tab-button"
+              >
+                <el-icon><Calendar /></el-icon>
+                <span>项目排期管理</span>
+              </el-button>
+              <!-- 只有 admin 可以看到用户列表 -->
+              <el-button 
+                v-if="(authStore as any).isAdmin"
+                :type="activeTab === 'users' ? 'primary' : 'default'" 
+                @click="handleTabClick('users')" 
+                class="tab-button"
+              >
+                <el-icon><User /></el-icon>
+                <span>用户列表</span>
+              </el-button>
+            </template>
           </div>
           
           <el-divider />
@@ -99,7 +114,23 @@
       
       <!-- 中间主内容区 -->
       <el-main>
-        <el-tabs v-model="activeTab" @tab-change="handleTabChangeWithCheck">
+        <!-- 待审批用户提示 -->
+        <div v-if="(authStore as any).isPending" class="pending-warning">
+          <el-alert
+            title="账号待审批"
+            type="warning"
+            :closable="false"
+            show-icon
+          >
+            <template #default>
+              <p>您的账号正在等待管理员审批，请联系管理员。</p>
+              <p>审批通过后即可使用系统功能。</p>
+            </template>
+          </el-alert>
+        </div>
+        
+        <!-- 只有 active 状态的用户才能看到功能 tab -->
+        <el-tabs v-if="(authStore as any).isActive" v-model="activeTab" @tab-change="handleTabChangeWithCheck">
           <el-tab-pane name="list">
             <template #label>
               <span class="tab-label">
@@ -136,7 +167,8 @@
             </template>
             <FunctionAnalysis ref="analysisRef" :active="activeTab === 'analysis'" />
           </el-tab-pane>
-          <el-tab-pane name="data">
+          <!-- 只有 admin 和 editor 可以看到数据管理 -->
+          <el-tab-pane v-if="(authStore as any).isAdmin || (authStore as any).isEditor" name="data">
             <template #label>
               <span class="tab-label">
                 <el-icon><FolderOpened /></el-icon>
@@ -172,6 +204,16 @@
             </template>
             <PMSView ref="pmsRef" />
           </el-tab-pane>
+          <!-- 只有 admin 可以看到用户列表 -->
+          <el-tab-pane v-if="(authStore as any).isAdmin" name="users">
+            <template #label>
+              <span class="tab-label">
+                <el-icon><User /></el-icon>
+                <span>用户列表</span>
+              </span>
+            </template>
+            <UserList ref="usersRef" />
+          </el-tab-pane>
         </el-tabs>
       </el-main>
     </el-container>
@@ -197,6 +239,7 @@ import ConfigManagement from './ConfigManagement.vue';
 import DataManagement from './DataManagement.vue';
 import PlanSchedule from './PlanSchedule.vue';
 import PMSView from './PMSView.vue';
+import UserList from './UserList.vue';
 
 const functionStore = useFunctionStore();
 const configStore = useConfigStore();
@@ -238,6 +281,7 @@ const configRef = ref<InstanceType<typeof ConfigManagement>>();
 const dataRef = ref<InstanceType<typeof DataManagement>>();
 const planRef = ref<InstanceType<typeof PlanSchedule>>();
 const pmsRef = ref<InstanceType<typeof PMSView>>();
+const usersRef = ref<InstanceType<typeof UserList>>();
 const sidebarCollapsed = ref(false); // 侧边栏是否收缩
 
 // 切换侧边栏

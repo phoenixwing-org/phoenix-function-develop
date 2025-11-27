@@ -11,6 +11,33 @@ export class AuthController {
   ) {}
 
   /**
+   * 移除用户对象中的敏感字段
+   * 确保返回的对象中不包含 password, feishuUserId, feishuOpenId
+   */
+  private removeSensitiveFields(user: any): any {
+    const {
+      id,
+      username,
+      realName,
+      role,
+      status,
+      createdAt,
+      updatedAt,
+      deletedAt,
+    } = user;
+    return {
+      id,
+      username,
+      realName,
+      role,
+      status,
+      createdAt,
+      updatedAt,
+      deletedAt,
+    };
+  }
+
+  /**
    * 普通登录
    */
   @Post('login')
@@ -47,13 +74,14 @@ export class AuthController {
       
       if (result.user) {
         const token = this.authService.generateToken(result.user);
-        const { password, ...userWithoutPassword } = result.user;
+        // 去除敏感字段
+        const userWithoutSensitive = this.removeSensitiveFields(result.user);
         return res.json({
           code: 200,
           message: '登录成功',
           data: {
             token,
-            user: userWithoutPassword,
+            user: userWithoutSensitive,
           },
         });
       } else {
@@ -126,13 +154,14 @@ export class AuthController {
         // 验证用户是否仍然存在且状态正常
         const user = await this.userService.findById(userInfo.userId);
         if (user && user.status === 'active') {
-          const { password, ...userWithoutPassword } = user;
+          // 去除敏感字段
+          const userWithoutSensitive = this.removeSensitiveFields(user);
           return res.json({
             code: 200,
             message: 'Token有效',
             data: {
               valid: true,
-              user: userWithoutPassword,
+              user: userWithoutSensitive,
             },
           });
         }
