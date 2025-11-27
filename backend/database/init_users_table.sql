@@ -1,7 +1,7 @@
 -- ============================================
 -- Phoenix 用户表初始化脚本
 -- 文件名: init_users_table.sql
--- 说明: 创建 phoenix_users 表及相关索引、触发器
+-- 说明: 创建 phoenix_user 表及相关索引、触发器
 -- ============================================
 
 -- 连接到数据库 phoenix-function-develop 后执行以下 SQL
@@ -18,9 +18,9 @@ END;
 $$ language 'plpgsql';
 
 -- ============================================
--- 创建 phoenix_users 表
+-- 创建 phoenix_user 表
 -- ============================================
-CREATE TABLE IF NOT EXISTS phoenix_users (
+CREATE TABLE IF NOT EXISTS phoenix_user (
   id SERIAL PRIMARY KEY,
   username VARCHAR(100) NOT NULL UNIQUE,
   "realName" VARCHAR(100) NOT NULL,
@@ -37,40 +37,40 @@ CREATE TABLE IF NOT EXISTS phoenix_users (
 -- ============================================
 -- 创建索引
 -- ============================================
-CREATE INDEX IF NOT EXISTS idx_phoenix_users_username ON phoenix_users(username);
-CREATE INDEX IF NOT EXISTS idx_phoenix_users_role ON phoenix_users(role);
-CREATE INDEX IF NOT EXISTS idx_phoenix_users_status ON phoenix_users(status);
-CREATE INDEX IF NOT EXISTS idx_phoenix_users_feishuUserId ON phoenix_users("feishuUserId");
-CREATE INDEX IF NOT EXISTS idx_phoenix_users_feishuOpenId ON phoenix_users("feishuOpenId");
+CREATE INDEX IF NOT EXISTS idx_phoenix_user_username ON phoenix_user(username);
+CREATE INDEX IF NOT EXISTS idx_phoenix_user_role ON phoenix_user(role);
+CREATE INDEX IF NOT EXISTS idx_phoenix_user_status ON phoenix_user(status);
+CREATE INDEX IF NOT EXISTS idx_phoenix_user_feishuUserId ON phoenix_user("feishuUserId");
+CREATE INDEX IF NOT EXISTS idx_phoenix_user_feishuOpenId ON phoenix_user("feishuOpenId");
 
 -- ============================================
 -- 添加字段注释
 -- ============================================
-COMMENT ON TABLE phoenix_users IS 'Phoenix 用户表';
-COMMENT ON COLUMN phoenix_users.id IS '用户ID（主键，自增）';
-COMMENT ON COLUMN phoenix_users.username IS '用户名（唯一，用于登录）';
-COMMENT ON COLUMN phoenix_users."realName" IS '真实姓名';
-COMMENT ON COLUMN phoenix_users.role IS '角色：admin(管理员), editor(可修改用户), viewer(浏览用户), pending(待审批)';
-COMMENT ON COLUMN phoenix_users.status IS '状态：active(激活), pending(待审批), disabled(禁用)';
-COMMENT ON COLUMN phoenix_users.password IS '密码（加密存储，普通登录用）';
-COMMENT ON COLUMN phoenix_users."feishuUserId" IS '飞书用户ID（唯一）';
-COMMENT ON COLUMN phoenix_users."feishuOpenId" IS '飞书OpenID（唯一）';
-COMMENT ON COLUMN phoenix_users."createdAt" IS '创建时间';
-COMMENT ON COLUMN phoenix_users."updatedAt" IS '更新时间';
-COMMENT ON COLUMN phoenix_users."deletedAt" IS '删除时间（软删除）';
+COMMENT ON TABLE phoenix_user IS 'Phoenix 用户表';
+COMMENT ON COLUMN phoenix_user.id IS '用户ID（主键，自增）';
+COMMENT ON COLUMN phoenix_user.username IS '用户名（唯一，用于登录）';
+COMMENT ON COLUMN phoenix_user."realName" IS '真实姓名';
+COMMENT ON COLUMN phoenix_user.role IS '角色：admin(管理员), editor(可修改用户), viewer(浏览用户), pending(待审批)';
+COMMENT ON COLUMN phoenix_user.status IS '状态：active(激活), pending(待审批), disabled(禁用)';
+COMMENT ON COLUMN phoenix_user.password IS '密码（加密存储，普通登录用）';
+COMMENT ON COLUMN phoenix_user."feishuUserId" IS '飞书用户ID（唯一）';
+COMMENT ON COLUMN phoenix_user."feishuOpenId" IS '飞书OpenID（唯一）';
+COMMENT ON COLUMN phoenix_user."createdAt" IS '创建时间';
+COMMENT ON COLUMN phoenix_user."updatedAt" IS '更新时间';
+COMMENT ON COLUMN phoenix_user."deletedAt" IS '删除时间（软删除）';
 
 -- ============================================
 -- 授予表权限
 -- ============================================
-GRANT ALL PRIVILEGES ON TABLE phoenix_users TO "phoenix-function-develop";
-GRANT USAGE, SELECT ON SEQUENCE phoenix_users_id_seq TO "phoenix-function-develop";
+GRANT ALL PRIVILEGES ON TABLE phoenix_user TO "phoenix-function-develop";
+GRANT USAGE, SELECT ON SEQUENCE phoenix_user_id_seq TO "phoenix-function-develop";
 
 -- ============================================
 -- 创建更新时间触发器
 -- ============================================
-DROP TRIGGER IF EXISTS update_phoenix_users_updated_at ON phoenix_users;
-CREATE TRIGGER update_phoenix_users_updated_at 
-  BEFORE UPDATE ON phoenix_users 
+DROP TRIGGER IF EXISTS update_phoenix_user_updated_at ON phoenix_user;
+CREATE TRIGGER update_phoenix_user_updated_at 
+  BEFORE UPDATE ON phoenix_user 
   FOR EACH ROW 
   EXECUTE FUNCTION update_updated_at_column();
 
@@ -81,7 +81,7 @@ CREATE TRIGGER update_phoenix_users_updated_at
 -- 示例：密码 "admin123" 的 bcrypt 哈希值（salt rounds=10）
 -- 可以使用 Node.js 代码生成：const bcrypt = require('bcrypt'); bcrypt.hash('admin123', 10).then(hash => console.log(hash));
 --
--- INSERT INTO phoenix_users (username, "realName", role, status, password)
+-- INSERT INTO phoenix_user (username, "realName", role, status, password)
 -- VALUES ('admin', '系统管理员', 'admin', 'active', '$2b$10$YOUR_BCRYPT_HASHED_PASSWORD')
 -- ON CONFLICT (username) DO NOTHING;
 

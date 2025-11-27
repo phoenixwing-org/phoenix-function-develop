@@ -1,6 +1,7 @@
 import { Entity, Column, PrimaryGeneratedColumn, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+import { PHOENIX_TABLE } from '../constants';
 
-@Entity('phoenix_plan')
+@Entity(PHOENIX_TABLE.PLAN)
 export class PlanEntity {
   @PrimaryGeneratedColumn()
   id: number;

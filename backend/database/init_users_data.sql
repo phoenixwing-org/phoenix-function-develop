@@ -12,10 +12,10 @@
 --   test123 -> $2b$10$sy/.7XlzX4uC9qUH55s8GOz8oiLJrvLSvl4OayinVL.mbl8by4Cfe
 
 -- 清空现有数据（可选，仅用于测试环境）
--- TRUNCATE TABLE phoenix_users RESTART IDENTITY CASCADE;
+-- TRUNCATE TABLE phoenix_user RESTART IDENTITY CASCADE;
 
 -- 插入测试用户
-INSERT INTO phoenix_users (username, "realName", role, status, password, "createdAt", "updatedAt")
+INSERT INTO phoenix_user (username, "realName", role, status, password, "createdAt", "updatedAt")
 VALUES
   -- 管理员用户
   (
@@ -106,7 +106,7 @@ SELECT
   CASE WHEN password IS NULL THEN '无密码' ELSE '已设置密码' END AS password_status,
   "feishuUserId",
   "createdAt"
-FROM phoenix_users
+FROM phoenix_user
 ORDER BY id;
 
 -- ============================================

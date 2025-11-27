@@ -8,7 +8,7 @@ import {
 } from 'typeorm';
 import { PHOENIX_TABLE } from '../constants';
 
-@Entity(PHOENIX_TABLE.PERMISSIONS)
+@Entity(PHOENIX_TABLE.PERMISSION)
 export class PermissionEntity {
   @PrimaryGeneratedColumn()
   id: number;

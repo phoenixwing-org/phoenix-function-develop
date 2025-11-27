@@ -11,7 +11,7 @@ import {
 import { FunctionEntity } from './function.entity';
 import { PHOENIX_TABLE } from '../constants';
 
-@Entity(PHOENIX_TABLE.EVALUATIONS)
+@Entity(PHOENIX_TABLE.EVALUATION)
 export class EvaluationEntity {
   @PrimaryGeneratedColumn()
   id: number;

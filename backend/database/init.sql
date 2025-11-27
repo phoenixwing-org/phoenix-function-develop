@@ -25,9 +25,9 @@ END;
 $$ language 'plpgsql';
 
 -- ============================================
--- 1. 创建 phoenix_functions 表（原 functions 表）
+-- 1. 创建 phoenix_function 表（原 functions 表）
 -- ============================================
-CREATE TABLE IF NOT EXISTS phoenix_functions (
+CREATE TABLE IF NOT EXISTS phoenix_function (
   id SERIAL PRIMARY KEY,
   "functionName" VARCHAR(500) NOT NULL,
   competitor VARCHAR(200) NOT NULL,
@@ -52,32 +52,32 @@ CREATE TABLE IF NOT EXISTS phoenix_functions (
   -- 注意：不创建外键约束，允许非严格数据
   -- 如果需要外键约束，可以取消下面的注释：
   -- CONSTRAINT fk_father_function FOREIGN KEY ("fatherFunctionId") 
-  --   REFERENCES phoenix_functions(id) ON DELETE SET NULL
+  --   REFERENCES phoenix_function(id) ON DELETE SET NULL
 );
 
 -- 创建索引（使用小驼峰字段名）
-CREATE INDEX IF NOT EXISTS idx_phoenix_functions_competitor ON phoenix_functions(competitor);
-CREATE INDEX IF NOT EXISTS idx_phoenix_functions_targetYear ON phoenix_functions("targetYear");
-CREATE INDEX IF NOT EXISTS idx_phoenix_functions_clientGroup ON phoenix_functions("clientGroup");
-CREATE INDEX IF NOT EXISTS idx_phoenix_functions_tag ON phoenix_functions(tag);
-CREATE INDEX IF NOT EXISTS idx_phoenix_functions_developGroup ON phoenix_functions("developGroup");
-CREATE INDEX IF NOT EXISTS idx_phoenix_functions_fatherFunctionId ON phoenix_functions("fatherFunctionId");
-CREATE INDEX IF NOT EXISTS idx_phoenix_functions_adoptedEvaluationId ON phoenix_functions("adoptedEvaluationId");
-CREATE INDEX IF NOT EXISTS idx_phoenix_functions_createdAt ON phoenix_functions("createdAt");
-CREATE INDEX IF NOT EXISTS idx_phoenix_functions_attributes ON phoenix_functions USING GIN(attributes);
+CREATE INDEX IF NOT EXISTS idx_phoenix_function_competitor ON phoenix_function(competitor);
+CREATE INDEX IF NOT EXISTS idx_phoenix_function_targetYear ON phoenix_function("targetYear");
+CREATE INDEX IF NOT EXISTS idx_phoenix_function_clientGroup ON phoenix_function("clientGroup");
+CREATE INDEX IF NOT EXISTS idx_phoenix_function_tag ON phoenix_function(tag);
+CREATE INDEX IF NOT EXISTS idx_phoenix_function_developGroup ON phoenix_function("developGroup");
+CREATE INDEX IF NOT EXISTS idx_phoenix_function_fatherFunctionId ON phoenix_function("fatherFunctionId");
+CREATE INDEX IF NOT EXISTS idx_phoenix_function_adoptedEvaluationId ON phoenix_function("adoptedEvaluationId");
+CREATE INDEX IF NOT EXISTS idx_phoenix_function_createdAt ON phoenix_function("createdAt");
+CREATE INDEX IF NOT EXISTS idx_phoenix_function_attributes ON phoenix_function USING GIN(attributes);
 
 -- 添加字段注释
-COMMENT ON COLUMN phoenix_functions."fatherFunctionId" IS '父功能ID（0表示没有父功能）';
-COMMENT ON COLUMN phoenix_functions."adoptedEvaluationId" IS '采纳的评估记录ID（0表示未采纳）';
+COMMENT ON COLUMN phoenix_function."fatherFunctionId" IS '父功能ID（0表示没有父功能）';
+COMMENT ON COLUMN phoenix_function."adoptedEvaluationId" IS '采纳的评估记录ID（0表示未采纳）';
 
 -- 授予表权限
-GRANT ALL PRIVILEGES ON TABLE phoenix_functions TO "phoenix-function-develop";
-GRANT USAGE, SELECT ON SEQUENCE phoenix_functions_id_seq TO "phoenix-function-develop";
+GRANT ALL PRIVILEGES ON TABLE phoenix_function TO "phoenix-function-develop";
+GRANT USAGE, SELECT ON SEQUENCE phoenix_function_id_seq TO "phoenix-function-develop";
 
 -- 创建触发器
-DROP TRIGGER IF EXISTS update_phoenix_functions_updated_at ON phoenix_functions;
-CREATE TRIGGER update_phoenix_functions_updated_at 
-  BEFORE UPDATE ON phoenix_functions 
+DROP TRIGGER IF EXISTS update_phoenix_function_updated_at ON phoenix_function;
+CREATE TRIGGER update_phoenix_function_updated_at 
+  BEFORE UPDATE ON phoenix_function 
   FOR EACH ROW 
   EXECUTE FUNCTION update_updated_at_column();
 
@@ -109,9 +109,9 @@ CREATE TRIGGER update_phoenix_config_updated_at
   EXECUTE FUNCTION update_updated_at_column();
 
 -- ============================================
--- 3. 创建 phoenix_actions 表
+-- 3. 创建 phoenix_action 表
 -- ============================================
-CREATE TABLE IF NOT EXISTS phoenix_actions (
+CREATE TABLE IF NOT EXISTS phoenix_action (
     id SERIAL PRIMARY KEY,
     module VARCHAR(100) NOT NULL,
     "targetId" INTEGER NOT NULL,
@@ -124,30 +124,30 @@ CREATE TABLE IF NOT EXISTS phoenix_actions (
 );
 
 -- 创建索引
-CREATE INDEX IF NOT EXISTS idx_phoenix_actions_module ON phoenix_actions(module);
-CREATE INDEX IF NOT EXISTS idx_phoenix_actions_targetId ON phoenix_actions("targetId");
-CREATE INDEX IF NOT EXISTS idx_phoenix_actions_createdAt ON phoenix_actions("createdAt");
-CREATE INDEX IF NOT EXISTS idx_phoenix_actions_module_target ON phoenix_actions(module, "targetId");
-CREATE INDEX IF NOT EXISTS idx_phoenix_actions_actionType ON phoenix_actions("actionType");
+CREATE INDEX IF NOT EXISTS idx_phoenix_action_module ON phoenix_action(module);
+CREATE INDEX IF NOT EXISTS idx_phoenix_action_targetId ON phoenix_action("targetId");
+CREATE INDEX IF NOT EXISTS idx_phoenix_action_createdAt ON phoenix_action("createdAt");
+CREATE INDEX IF NOT EXISTS idx_phoenix_action_module_target ON phoenix_action(module, "targetId");
+CREATE INDEX IF NOT EXISTS idx_phoenix_action_actionType ON phoenix_action("actionType");
 
 -- 创建 JSONB 字段的 GIN 索引（用于高效查询 changes 字段）
-CREATE INDEX IF NOT EXISTS idx_phoenix_actions_changes ON phoenix_actions USING GIN(changes);
+CREATE INDEX IF NOT EXISTS idx_phoenix_action_changes ON phoenix_action USING GIN(changes);
 
 -- 授予表权限
-GRANT ALL PRIVILEGES ON TABLE phoenix_actions TO "phoenix-function-develop";
-GRANT USAGE, SELECT ON SEQUENCE phoenix_actions_id_seq TO "phoenix-function-develop";
+GRANT ALL PRIVILEGES ON TABLE phoenix_action TO "phoenix-function-develop";
+GRANT USAGE, SELECT ON SEQUENCE phoenix_action_id_seq TO "phoenix-function-develop";
 
 -- 创建更新时间触发器
-DROP TRIGGER IF EXISTS update_phoenix_actions_updated_at ON phoenix_actions;
-CREATE TRIGGER update_phoenix_actions_updated_at 
-  BEFORE UPDATE ON phoenix_actions 
+DROP TRIGGER IF EXISTS update_phoenix_action_updated_at ON phoenix_action;
+CREATE TRIGGER update_phoenix_action_updated_at 
+  BEFORE UPDATE ON phoenix_action 
   FOR EACH ROW 
   EXECUTE FUNCTION update_updated_at_column();
 
 -- ============================================
--- 4. 创建 phoenix_evaluations 表
+-- 4. 创建 phoenix_evaluation 表
 -- ============================================
-CREATE TABLE IF NOT EXISTS phoenix_evaluations (
+CREATE TABLE IF NOT EXISTS phoenix_evaluation (
     id SERIAL PRIMARY KEY,
     "functionId" INTEGER NOT NULL,
     evaluator VARCHAR(100) NOT NULL,
@@ -161,49 +161,49 @@ CREATE TABLE IF NOT EXISTS phoenix_evaluations (
 );
 
 -- 创建索引
-CREATE INDEX IF NOT EXISTS idx_phoenix_evaluations_functionId ON phoenix_evaluations("functionId");
-CREATE INDEX IF NOT EXISTS idx_phoenix_evaluations_evaluator ON phoenix_evaluations(evaluator);
-CREATE INDEX IF NOT EXISTS idx_phoenix_evaluations_evaluatedAt ON phoenix_evaluations("evaluatedAt");
-CREATE INDEX IF NOT EXISTS idx_phoenix_evaluations_status ON phoenix_evaluations(status);
+CREATE INDEX IF NOT EXISTS idx_phoenix_evaluation_functionId ON phoenix_evaluation("functionId");
+CREATE INDEX IF NOT EXISTS idx_phoenix_evaluation_evaluator ON phoenix_evaluation(evaluator);
+CREATE INDEX IF NOT EXISTS idx_phoenix_evaluation_evaluatedAt ON phoenix_evaluation("evaluatedAt");
+CREATE INDEX IF NOT EXISTS idx_phoenix_evaluation_status ON phoenix_evaluation(status);
 
 -- 外键约束（可选）
--- ALTER TABLE phoenix_evaluations ADD CONSTRAINT fk_evaluations_function 
---   FOREIGN KEY ("functionId") REFERENCES phoenix_functions(id) ON DELETE CASCADE;
+-- ALTER TABLE phoenix_evaluation ADD CONSTRAINT fk_evaluations_function 
+--   FOREIGN KEY ("functionId") REFERENCES phoenix_function(id) ON DELETE CASCADE;
 
 -- 授予表权限
-GRANT ALL PRIVILEGES ON TABLE phoenix_evaluations TO "phoenix-function-develop";
-GRANT USAGE, SELECT ON SEQUENCE phoenix_evaluations_id_seq TO "phoenix-function-develop";
+GRANT ALL PRIVILEGES ON TABLE phoenix_evaluation TO "phoenix-function-develop";
+GRANT USAGE, SELECT ON SEQUENCE phoenix_evaluation_id_seq TO "phoenix-function-develop";
 
 -- 为现有表添加 adopted 相关字段（如果表已存在）
 DO $$ 
 BEGIN
-    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'phoenix_evaluations') THEN
+    IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'phoenix_evaluation') THEN
         -- 添加 adopted 字段
-        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'phoenix_evaluations' AND column_name = 'adopted') THEN
-            ALTER TABLE phoenix_evaluations ADD COLUMN adopted BOOLEAN DEFAULT FALSE;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'phoenix_evaluation' AND column_name = 'adopted') THEN
+            ALTER TABLE phoenix_evaluation ADD COLUMN adopted BOOLEAN DEFAULT FALSE;
         END IF;
         -- 添加 adoptedAt 字段
-        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'phoenix_evaluations' AND column_name = 'adoptedAt') THEN
-            ALTER TABLE phoenix_evaluations ADD COLUMN "adoptedAt" TIMESTAMP;
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'phoenix_evaluation' AND column_name = 'adoptedAt') THEN
+            ALTER TABLE phoenix_evaluation ADD COLUMN "adoptedAt" TIMESTAMP;
         END IF;
         -- 添加 adoptedBy 字段
-        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'phoenix_evaluations' AND column_name = 'adoptedBy') THEN
-            ALTER TABLE phoenix_evaluations ADD COLUMN "adoptedBy" VARCHAR(100);
+        IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'phoenix_evaluation' AND column_name = 'adoptedBy') THEN
+            ALTER TABLE phoenix_evaluation ADD COLUMN "adoptedBy" VARCHAR(100);
         END IF;
     END IF;
 END $$;
 
 -- 创建更新时间触发器
-DROP TRIGGER IF EXISTS update_phoenix_evaluations_updated_at ON phoenix_evaluations;
-CREATE TRIGGER update_phoenix_evaluations_updated_at 
-  BEFORE UPDATE ON phoenix_evaluations 
+DROP TRIGGER IF EXISTS update_phoenix_evaluation_updated_at ON phoenix_evaluation;
+CREATE TRIGGER update_phoenix_evaluation_updated_at 
+  BEFORE UPDATE ON phoenix_evaluation 
   FOR EACH ROW 
   EXECUTE FUNCTION update_updated_at_column();
 
 -- ============================================
--- 5. 创建 phoenix_users 表（用户表）
+-- 5. 创建 phoenix_user 表（用户表）
 -- ============================================
-CREATE TABLE IF NOT EXISTS phoenix_users (
+CREATE TABLE IF NOT EXISTS phoenix_user (
   id SERIAL PRIMARY KEY,
   username VARCHAR(100) NOT NULL UNIQUE,
   "realName" VARCHAR(100) NOT NULL,
@@ -218,35 +218,35 @@ CREATE TABLE IF NOT EXISTS phoenix_users (
 );
 
 -- 创建索引
-CREATE INDEX IF NOT EXISTS idx_phoenix_users_username ON phoenix_users(username);
-CREATE INDEX IF NOT EXISTS idx_phoenix_users_role ON phoenix_users(role);
-CREATE INDEX IF NOT EXISTS idx_phoenix_users_status ON phoenix_users(status);
-CREATE INDEX IF NOT EXISTS idx_phoenix_users_feishuUserId ON phoenix_users("feishuUserId");
-CREATE INDEX IF NOT EXISTS idx_phoenix_users_feishuOpenId ON phoenix_users("feishuOpenId");
+CREATE INDEX IF NOT EXISTS idx_phoenix_user_username ON phoenix_user(username);
+CREATE INDEX IF NOT EXISTS idx_phoenix_user_role ON phoenix_user(role);
+CREATE INDEX IF NOT EXISTS idx_phoenix_user_status ON phoenix_user(status);
+CREATE INDEX IF NOT EXISTS idx_phoenix_user_feishuUserId ON phoenix_user("feishuUserId");
+CREATE INDEX IF NOT EXISTS idx_phoenix_user_feishuOpenId ON phoenix_user("feishuOpenId");
 
 -- 添加字段注释
-COMMENT ON COLUMN phoenix_users.role IS '角色：admin(管理员), editor(可修改用户), viewer(浏览用户), pending(待审批)';
-COMMENT ON COLUMN phoenix_users.status IS '状态：active(激活), pending(待审批), disabled(禁用)';
-COMMENT ON COLUMN phoenix_users.password IS '密码（加密存储，普通登录用）';
-COMMENT ON COLUMN phoenix_users."feishuUserId" IS '飞书用户ID';
-COMMENT ON COLUMN phoenix_users."feishuOpenId" IS '飞书OpenID';
+COMMENT ON COLUMN phoenix_user.role IS '角色：admin(管理员), editor(可修改用户), viewer(浏览用户), pending(待审批)';
+COMMENT ON COLUMN phoenix_user.status IS '状态：active(激活), pending(待审批), disabled(禁用)';
+COMMENT ON COLUMN phoenix_user.password IS '密码（加密存储，普通登录用）';
+COMMENT ON COLUMN phoenix_user."feishuUserId" IS '飞书用户ID';
+COMMENT ON COLUMN phoenix_user."feishuOpenId" IS '飞书OpenID';
 
 -- 授予表权限
-GRANT ALL PRIVILEGES ON TABLE phoenix_users TO "phoenix-function-develop";
-GRANT USAGE, SELECT ON SEQUENCE phoenix_users_id_seq TO "phoenix-function-develop";
+GRANT ALL PRIVILEGES ON TABLE phoenix_user TO "phoenix-function-develop";
+GRANT USAGE, SELECT ON SEQUENCE phoenix_user_id_seq TO "phoenix-function-develop";
 
 -- 创建更新时间触发器
-DROP TRIGGER IF EXISTS update_phoenix_users_updated_at ON phoenix_users;
-CREATE TRIGGER update_phoenix_users_updated_at 
-  BEFORE UPDATE ON phoenix_users 
+DROP TRIGGER IF EXISTS update_phoenix_user_updated_at ON phoenix_user;
+CREATE TRIGGER update_phoenix_user_updated_at 
+  BEFORE UPDATE ON phoenix_user 
   FOR EACH ROW 
   EXECUTE FUNCTION update_updated_at_column();
 
 
 -- ============================================
--- 6. 创建 phoenix_permissions 表（权限点表）
+-- 6. 创建 phoenix_permission 表（权限点表）
 -- ============================================
-CREATE TABLE IF NOT EXISTS phoenix_permissions (
+CREATE TABLE IF NOT EXISTS phoenix_permission (
   id SERIAL PRIMARY KEY,
   code VARCHAR(100) NOT NULL UNIQUE,
   module VARCHAR(50) NOT NULL,
@@ -259,25 +259,25 @@ CREATE TABLE IF NOT EXISTS phoenix_permissions (
 );
 
 -- 创建索引
-CREATE INDEX IF NOT EXISTS idx_phoenix_permissions_code ON phoenix_permissions(code);
-CREATE INDEX IF NOT EXISTS idx_phoenix_permissions_module ON phoenix_permissions(module);
-CREATE INDEX IF NOT EXISTS idx_phoenix_permissions_action ON phoenix_permissions(action);
-CREATE INDEX IF NOT EXISTS idx_phoenix_permissions_enabled ON phoenix_permissions(enabled);
+CREATE INDEX IF NOT EXISTS idx_phoenix_permission_code ON phoenix_permission(code);
+CREATE INDEX IF NOT EXISTS idx_phoenix_permission_module ON phoenix_permission(module);
+CREATE INDEX IF NOT EXISTS idx_phoenix_permission_action ON phoenix_permission(action);
+CREATE INDEX IF NOT EXISTS idx_phoenix_permission_enabled ON phoenix_permission(enabled);
 
 -- 字段注释
-COMMENT ON COLUMN phoenix_permissions.code IS '权限代码，例如 data.update';
-COMMENT ON COLUMN phoenix_permissions.module IS '所属模块，例如 data/users/config';
-COMMENT ON COLUMN phoenix_permissions.action IS '动作，例如 view/create/update/delete/import/export';
-COMMENT ON COLUMN phoenix_permissions.enabled IS '是否启用（废弃权限点会标记为 false）';
+COMMENT ON COLUMN phoenix_permission.code IS '权限代码，例如 data.update';
+COMMENT ON COLUMN phoenix_permission.module IS '所属模块，例如 data/users/config';
+COMMENT ON COLUMN phoenix_permission.action IS '动作，例如 view/create/update/delete/import/export';
+COMMENT ON COLUMN phoenix_permission.enabled IS '是否启用（废弃权限点会标记为 false）';
 
 -- 授予表权限
-GRANT ALL PRIVILEGES ON TABLE phoenix_permissions TO "phoenix-function-develop";
-GRANT USAGE, SELECT ON SEQUENCE phoenix_permissions_id_seq TO "phoenix-function-develop";
+GRANT ALL PRIVILEGES ON TABLE phoenix_permission TO "phoenix-function-develop";
+GRANT USAGE, SELECT ON SEQUENCE phoenix_permission_id_seq TO "phoenix-function-develop";
 
 -- 创建更新时间触发器
-DROP TRIGGER IF EXISTS update_phoenix_permissions_updated_at ON phoenix_permissions;
-CREATE TRIGGER update_phoenix_permissions_updated_at
-  BEFORE UPDATE ON phoenix_permissions
+DROP TRIGGER IF EXISTS update_phoenix_permission_updated_at ON phoenix_permission;
+CREATE TRIGGER update_phoenix_permission_updated_at
+  BEFORE UPDATE ON phoenix_permission
   FOR EACH ROW
   EXECUTE FUNCTION update_updated_at_column();
 

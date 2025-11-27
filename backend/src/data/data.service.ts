@@ -7,7 +7,7 @@ import * as path from 'path';
 import { ExcelService } from '../excel/excel.service';
 import { FunctionEntity } from '../database/entities/function.entity';
 import { PlanEntity } from '../database/entities/plan.entity';
-// 已迁移到 phoenix_config 和 phoenix_actions 表，保留导入以保持向后兼容
+// 已迁移到 phoenix_config 和 phoenix_action 表，保留导入以保持向后兼容
 // import { PlanScheduleConfigEntity } from '../database/entities/plan-schedule-config.entity';
 // import { PlanScheduleChangeLogEntity } from '../database/entities/plan-schedule-change-log.entity';
 import { ActionService } from '../action/action.service';
@@ -26,7 +26,7 @@ export class DataService {
     private readonly functionRepository: Repository<FunctionEntity>,
     @InjectRepository(PlanEntity)
     private readonly planScheduleRepository: Repository<PlanEntity>,
-    // 已迁移到 phoenix_config 和 phoenix_actions 表，不再使用这些 Repository
+    // 已迁移到 phoenix_config 和 phoenix_action 表，不再使用这些 Repository
     // @InjectRepository(PlanScheduleConfigEntity)
     // private readonly planScheduleConfigRepository: Repository<PlanScheduleConfigEntity>,
     // @InjectRepository(PlanScheduleChangeLogEntity)
@@ -1165,7 +1165,7 @@ export class DataService {
 
       for (const log of logs) {
         try {
-          // 将变更日志转换为 phoenix_actions 表的格式
+          // 将变更日志转换为 phoenix_action 表的格式
           const changes: Record<string, [any | null, any | null]> = {};
           
           for (const change of log.changes || []) {

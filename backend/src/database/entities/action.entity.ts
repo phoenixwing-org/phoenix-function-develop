@@ -8,7 +8,7 @@ import {
 } from 'typeorm';
 import { PHOENIX_TABLE } from '../constants';
 
-@Entity(PHOENIX_TABLE.ACTIONS)
+@Entity(PHOENIX_TABLE.ACTION)
 export class ActionEntity {
   @PrimaryGeneratedColumn()
   id: number;
