@@ -13,7 +13,7 @@ export interface PermissionDefinition {
 
 // 按模块分组的权限常量
 export const PERMISSIONS = {
-  // ==== 功能数据 / 计划排期（/api/data） ====
+  // ==== 功能数据（Function，当前路由前缀仍为 /api/data，将来可迁移为 /api/functions） ====
   FUNCTION_VIEW: {
     code: 'function.view',
     module: 'function',
@@ -22,58 +22,59 @@ export const PERMISSIONS = {
     description: '查看功能数据列表、JSON 和表格等只读信息',
   } satisfies PermissionDefinition,
 
-  DATA_CREATE: {
-    code: 'data.create',
-    module: 'data',
+  FUNCTION_CREATE: {
+    code: 'function.create',
+    module: 'function',
     action: 'create',
     name: '功能数据-创建',
     description: '创建新的功能记录',
   } satisfies PermissionDefinition,
 
-  DATA_UPDATE: {
-    code: 'data.update',
-    module: 'data',
+  FUNCTION_UPDATE: {
+    code: 'function.update',
+    module: 'function',
     action: 'update',
     name: '功能数据-编辑',
     description: '更新已有功能记录，包括批量修改等',
   } satisfies PermissionDefinition,
 
-  DATA_DELETE: {
-    code: 'data.delete',
-    module: 'data',
+  FUNCTION_DELETE: {
+    code: 'function.delete',
+    module: 'function',
     action: 'delete',
     name: '功能数据-删除',
     description: '删除或批量删除功能记录（通常为软删除）',
   } satisfies PermissionDefinition,
 
-  DATA_IMPORT: {
-    code: 'data.import',
-    module: 'data',
+  FUNCTION_IMPORT: {
+    code: 'function.import',
+    module: 'function',
     action: 'import',
     name: '功能数据-导入',
     description: '通过 JSON 文件或数据数组导入功能数据',
   } satisfies PermissionDefinition,
 
-  DATA_PLAN_VIEW: {
-    code: 'data.plan.view',
-    module: 'data',
-    action: 'plan.view',
+  // ==== 计划排期（Plan，路由前缀 /api/plan，权限 module 统一为 plan） ====
+  PLAN_VIEW: {
+    code: 'plan.view',
+    module: 'plan',
+    action: 'view',
     name: '计划排期-查看',
     description: '查看计划排期数据和变更记录',
   } satisfies PermissionDefinition,
 
-  DATA_PLAN_SAVE: {
-    code: 'data.plan.save',
-    module: 'data',
-    action: 'plan.save',
+  PLAN_SAVE: {
+    code: 'plan.save',
+    module: 'plan',
+    action: 'save',
     name: '计划排期-保存',
     description: '保存计划排期数据到数据库',
   } satisfies PermissionDefinition,
 
-  DATA_PLAN_SAVE_CHANGES: {
-    code: 'data.plan.saveChanges',
-    module: 'data',
-    action: 'plan.saveChanges',
+  PLAN_SAVE_CHANGES: {
+    code: 'plan.saveChanges',
+    module: 'plan',
+    action: 'saveChanges',
     name: '计划排期-保存变更日志',
     description: '保存计划排期的变更记录（Change Logs）',
   } satisfies PermissionDefinition,

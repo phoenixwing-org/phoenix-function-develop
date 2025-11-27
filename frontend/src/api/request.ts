@@ -35,7 +35,7 @@ api.interceptors.response.use(
     const silentErrorUrls = [
       '/api/auth/login',
       '/api/auth/login-methods', // 获取登录方式
-      '/api/plan-schedule/change-logs', // 历史变更记录
+      '/api/plan/change-logs', // 历史变更记录
     ];
     
     if (silentErrorUrls.some(silentUrl => url.includes(silentUrl))) {

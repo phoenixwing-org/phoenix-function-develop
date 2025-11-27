@@ -41,18 +41,18 @@ export interface PlanChangeLogHistory {
 export const planScheduleApi = {
   // 保存计划排期数据到数据库
   savePlanSchedule: (data: PlanScheduleData) =>
-    api.post<{ code: number; message: string; data: { count: number; lastPlanId?: number; currentYear?: number } }>('/api/data/plan-schedule/save', { data }),
+    api.post<{ code: number; message: string; data: { count: number; lastPlanId?: number; currentYear?: number } }>('/api/plan/save', { data }),
 
   // 从数据库加载计划排期数据
   loadPlanSchedule: () =>
-    api.get<{ code: number; message: string; data: PlanScheduleData | null }>('/api/data/plan-schedule/load'),
+    api.get<{ code: number; message: string; data: PlanScheduleData | null }>('/api/plan/load'),
 
   // 保存变更日志到数据库
   saveChangeLogs: (logs: PlanChangeLogData[], changeUser?: string) =>
-    api.post<{ code: number; message: string; data: { count: number } }>('/api/data/plan-schedule/save-changes', { logs, changeUser }),
+    api.post<{ code: number; message: string; data: { count: number } }>('/api/plan/save-changes', { logs, changeUser }),
 
   // 获取变更日志历史记录
   getChangeLogs: (planId?: number) =>
-    api.get<{ code: number; message: string; data: PlanChangeLogHistory[] }>('/api/data/plan-schedule/change-logs', { params: planId ? { planId } : {} }),
+    api.get<{ code: number; message: string; data: PlanChangeLogHistory[] }>('/api/plan/change-logs', { params: planId ? { planId } : {} }),
 };
 

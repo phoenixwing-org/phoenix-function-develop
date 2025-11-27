@@ -1,7 +1,7 @@
 import { Entity, Column, PrimaryGeneratedColumn, CreateDateColumn, UpdateDateColumn } from 'typeorm';
 
-@Entity('plan_schedules')
-export class PlanScheduleEntity {
+@Entity('phoenix_plan')
+export class PlanEntity {
   @PrimaryGeneratedColumn()
   id: number;
 

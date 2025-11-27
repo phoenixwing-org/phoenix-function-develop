@@ -8,6 +8,7 @@ import { ActionModule } from './action/action.module';
 import { EvaluationModule } from './evaluation/evaluation.module';
 import { CommonModule } from './common/common.module';
 import { UserModule } from './user/user.module';
+import { PlanModule } from './plan/plan.module';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { UserModule } from './user/user.module';
     ActionModule,
     EvaluationModule,
     UserModule,
+    PlanModule,
   ],
 })
 export class AppModule {}

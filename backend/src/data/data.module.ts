@@ -10,9 +10,7 @@ import { AuthModule } from '../auth/auth.module';
 import { UserModule } from '../user/user.module';
 import { FunctionEntity } from '../database/entities/function.entity';
 import { ConfigEntity } from '../database/entities/config.entity';
-import { PlanScheduleEntity } from '../database/entities/plan-schedule.entity';
-import { PlanScheduleConfigEntity } from '../database/entities/plan-schedule-config.entity';
-import { PlanScheduleChangeLogEntity } from '../database/entities/plan-schedule-change-log.entity';
+import { PlanEntity } from '../database/entities/plan.entity';
 import { DatabaseModule } from '../database/database.module';
 import { CommonModule } from '../common/common.module';
 
@@ -24,7 +22,7 @@ import { CommonModule } from '../common/common.module';
     ActionModule,
     AuthModule, // 导入AuthModule以使用AuthService和AuthGuard
     UserModule, // 导入UserModule以使用UserService（AuthGuard需要）
-    TypeOrmModule.forFeature([FunctionEntity, ConfigEntity, PlanScheduleEntity, PlanScheduleConfigEntity, PlanScheduleChangeLogEntity]),
+    TypeOrmModule.forFeature([FunctionEntity, ConfigEntity, PlanEntity]),
   ],
   controllers: [DataController, ConfigController],
   providers: [DataService, ConfigService],

@@ -6,7 +6,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { ExcelService } from '../excel/excel.service';
 import { FunctionEntity } from '../database/entities/function.entity';
-import { PlanScheduleEntity } from '../database/entities/plan-schedule.entity';
+import { PlanEntity } from '../database/entities/plan.entity';
 // 已迁移到 phoenix_config 和 phoenix_actions 表，保留导入以保持向后兼容
 // import { PlanScheduleConfigEntity } from '../database/entities/plan-schedule-config.entity';
 // import { PlanScheduleChangeLogEntity } from '../database/entities/plan-schedule-change-log.entity';
@@ -24,8 +24,8 @@ export class DataService {
     private readonly excelService: ExcelService,
     @InjectRepository(FunctionEntity)
     private readonly functionRepository: Repository<FunctionEntity>,
-    @InjectRepository(PlanScheduleEntity)
-    private readonly planScheduleRepository: Repository<PlanScheduleEntity>,
+    @InjectRepository(PlanEntity)
+    private readonly planScheduleRepository: Repository<PlanEntity>,
     // 已迁移到 phoenix_config 和 phoenix_actions 表，不再使用这些 Repository
     // @InjectRepository(PlanScheduleConfigEntity)
     // private readonly planScheduleConfigRepository: Repository<PlanScheduleConfigEntity>,
@@ -975,10 +975,10 @@ export class DataService {
 
       try {
         // 1. 获取所有现有计划（未删除的）
-        const existingPlans = await queryRunner.manager.find(PlanScheduleEntity, {
+        const existingPlans = await queryRunner.manager.find(PlanEntity, {
           where: { deletedAt: IsNull() },
         });
-        const existingPlanIdMap = new Map<number, PlanScheduleEntity>();
+        const existingPlanIdMap = new Map<number, PlanEntity>();
         existingPlans.forEach(plan => {
           existingPlanIdMap.set(plan.planId, plan);
         });
@@ -986,8 +986,8 @@ export class DataService {
         // 2. 保存计划数据（更新或插入）
         const plans = data.plans || [];
         const planIdsToKeep = new Set<number>();
-        const entitiesToSave: PlanScheduleEntity[] = [];
-        const entitiesToInsert: PlanScheduleEntity[] = [];
+        const entitiesToSave: PlanEntity[] = [];
+        const entitiesToInsert: PlanEntity[] = [];
 
         for (const plan of plans) {
           planIdsToKeep.add(plan.id);
@@ -1011,7 +1011,7 @@ export class DataService {
             entitiesToSave.push(existingEntity);
           } else {
             // 插入新记录
-            const planEntity = new PlanScheduleEntity();
+            const planEntity = new PlanEntity();
             planEntity.planId = plan.id;
             planEntity.planName = plan.name;
             planEntity.startDate = plan.startDate;
@@ -1031,12 +1031,12 @@ export class DataService {
 
         // 批量更新已有记录
         if (entitiesToSave.length > 0) {
-          await queryRunner.manager.save(PlanScheduleEntity, entitiesToSave);
+          await queryRunner.manager.save(PlanEntity, entitiesToSave);
         }
 
         // 批量插入新记录
         if (entitiesToInsert.length > 0) {
-          await queryRunner.manager.save(PlanScheduleEntity, entitiesToInsert);
+          await queryRunner.manager.save(PlanEntity, entitiesToInsert);
         }
 
         // 3. 软删除不在新数据中的计划
@@ -1044,7 +1044,7 @@ export class DataService {
         if (plansToDelete.length > 0) {
           for (const planToDelete of plansToDelete) {
             planToDelete.deletedAt = new Date();
-            await queryRunner.manager.save(PlanScheduleEntity, planToDelete);
+            await queryRunner.manager.save(PlanEntity, planToDelete);
           }
         }
 
