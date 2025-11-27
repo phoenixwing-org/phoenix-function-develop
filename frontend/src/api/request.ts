@@ -28,7 +28,7 @@ api.interceptors.response.use(
   (response) => {
     return response;
   },
-  (error: AxiosError<any>) => {
+  async (error: AxiosError<any>) => {
     const url = error.config?.url || '';
     
     // 某些接口的错误由页面自己处理，不在这里显示
@@ -57,6 +57,16 @@ api.interceptors.response.use(
           message.error('登录已过期，请重新登录');
         }
         router.push('/login');
+      } else if (status === 403) {
+        // 403 权限不足，尝试刷新权限（可能是权限被修改）
+        const authStore = useAuthStore();
+        const permissionsChanged = await (authStore as any).checkPermissionsChanged();
+        if (permissionsChanged) {
+          await (authStore as any).refreshPermissions();
+          message.warning('您的权限已更新，请重试操作');
+        } else {
+          message.error(errorMessage || '权限不足');
+        }
       } else {
         message.error(errorMessage);
       }

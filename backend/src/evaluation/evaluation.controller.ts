@@ -4,6 +4,8 @@ import { EvaluationEntity } from '../database/entities/evaluation.entity';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { PermissionGuard } from '../auth/guards/permission.guard';
+import { Permissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('api/evaluations')
 @UseGuards(AuthGuard) // 所有接口都需要认证
@@ -14,8 +16,9 @@ export class EvaluationController {
    * 创建评估记录
    */
   @Post()
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以创建评估
+  @Permissions('evaluation.create')
   async createEvaluation(@Body() body: {
     functionId: number;
     evaluator: string;
@@ -44,6 +47,8 @@ export class EvaluationController {
    * 获取功能的评估记录
    */
   @Get()
+  @UseGuards(PermissionGuard)
+  @Permissions('evaluation.view')
   async getEvaluations(@Query('functionId', ParseIntPipe) functionId: number): Promise<{ code: number; data: EvaluationEntity[]; message: string }> {
     const evaluations = await this.evaluationService.getEvaluationsByFunction(functionId);
     return {
@@ -57,6 +62,8 @@ export class EvaluationController {
    * 获取评估统计信息
    */
   @Get('stats')
+  @UseGuards(PermissionGuard)
+  @Permissions('evaluation.stats')
   async getEvaluationStats(@Query('functionId', ParseIntPipe) functionId: number): Promise<{
     code: number;
     data: {
@@ -79,8 +86,9 @@ export class EvaluationController {
    * 更新评估记录
    */
   @Put(':id')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以更新评估
+  @Permissions('evaluation.update')
   async updateEvaluation(
     @Param('id', ParseIntPipe) id: number,
     @Body() body: Partial<{
@@ -125,8 +133,9 @@ export class EvaluationController {
    * 删除评估记录
    */
   @Delete(':id')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以删除评估
+  @Permissions('evaluation.delete')
   async deleteEvaluation(@Param('id', ParseIntPipe) id: number): Promise<{ code: number; data: null; message: string }> {
     await this.evaluationService.deleteEvaluation(id);
     return {
@@ -140,6 +149,8 @@ export class EvaluationController {
    * 根据 ID 获取评估记录
    */
   @Get(':id')
+  @UseGuards(PermissionGuard)
+  @Permissions('evaluation.view')
   async getEvaluationById(@Param('id', ParseIntPipe) id: number): Promise<{ code: number; data: EvaluationEntity | null; message: string }> {
     const evaluation = await this.evaluationService.getEvaluationById(id);
     return {

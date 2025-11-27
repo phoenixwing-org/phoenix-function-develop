@@ -2,7 +2,7 @@
   <PhoenixPage title="人员需求分析" :attributes-expanded="attributesExpanded" :attributes-width="320"
     config-key="function-analysis" @update:attributes-expanded="attributesExpanded = $event">
     <template #titleActions>
-      <el-button type="default" size="small" @click="handleRefresh" title="刷新">
+      <el-button v-if="hasPermission('function.view')" type="default" size="small" @click="handleRefresh" title="刷新">
         <el-icon>
           <Refresh />
         </el-icon>
@@ -194,6 +194,7 @@ import { Refresh } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useAnalysisStore } from '../stores/analysisStore';
 import PhoenixPage from '../components/PhoenixPage.vue';
+import { hasPermission } from '../utils/permission';
 import * as echarts from 'echarts';
 
 const functionStore = useFunctionStore();

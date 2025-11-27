@@ -3,6 +3,8 @@ import { DatabaseService } from './database.service';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { PermissionGuard } from '../auth/guards/permission.guard';
+import { Permissions } from '../auth/decorators/permissions.decorator';
 
 @Controller('api/database')
 @UseGuards(AuthGuard)
@@ -10,6 +12,8 @@ export class DatabaseController {
   constructor(private readonly databaseService: DatabaseService) {}
 
   @Get('status')
+  @UseGuards(PermissionGuard)
+  @Permissions('data.db.status')
   async getStatus() {
     try {
       const stats = await this.databaseService.getStats();
@@ -32,8 +36,9 @@ export class DatabaseController {
   }
 
   @Post('init')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin')
+  @Permissions('data.db.init')
   async initialize() {
     try {
       const result = await this.databaseService.initializeDatabase();

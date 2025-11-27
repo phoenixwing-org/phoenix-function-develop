@@ -43,6 +43,8 @@ export class PlanController {
   }
 
   @Get('load')
+  @UseGuards(PermissionGuard)
+  @Permissions('plan.view')
   async loadPlanSchedule() {
     try {
       // 只从数据库加载
@@ -99,6 +101,8 @@ export class PlanController {
   }
 
   @Get('change-logs')
+  @UseGuards(PermissionGuard)
+  @Permissions('plan.view')
   async getChangeLogs(@Query('planId') planId?: string) {
     try {
       const result = await this.dataService.getChangeLogs(planId ? parseInt(planId) : undefined);
@@ -117,6 +121,8 @@ export class PlanController {
   }
 
   @Get('files')
+  @UseGuards(PermissionGuard)
+  @Permissions('plan.view')
   async getPlanScheduleFiles() {
     try {
       const files = await this.dataService.getPlanScheduleFiles();

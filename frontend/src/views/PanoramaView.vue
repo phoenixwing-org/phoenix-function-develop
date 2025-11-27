@@ -30,7 +30,7 @@
         </el-icon>
         截图
       </el-button>
-      <el-button link type="primary" @click="handleRefresh" :loading="loading">
+      <el-button v-if="hasPermission('function.view')" link type="primary" @click="handleRefresh" :loading="loading">
         <el-icon>
           <Refresh />
         </el-icon>
@@ -107,8 +107,8 @@
                       :key="`${row}-${col}-${index}-${item.id ?? item.function ?? 'item'}`" class="function-tag" :style="{
                         backgroundColor: getYearColor(item.targetYear),
                         color: getContrastColor(getYearColor(item.targetYear))
-                      }" draggable="true" @dragstart="handleDragStart(item, $event)" @dragend="handleDragEnd"
-                      @dblclick="handleTagClick(item)">
+                      }" :draggable="hasPermission('function.update')" @dragstart="handleDragStart(item, $event)" @dragend="handleDragEnd"
+                      @dblclick="hasPermission('function.update') && handleTagClick(item)">
                       <span v-if="getTagIconForItem(item.tag)" class="tag-icon">{{ getTagIconForItem(item.tag) }}</span>
                       <span class="tag-text">{{ item.function }}</span>
                       <span v-if="!showOnlyOutsource && hasOutsourceCost(item)" class="outsource-icon"
@@ -234,10 +234,10 @@
             <div style="display: flex; flex-direction: column; gap: 8px;">
               <span>有 {{ (modificationStore as any).modificationCount }} 条未保存的修改</span>
               <div style="display: flex; gap: 8px;">
-                <el-button type="primary" size="small" @click="handleSaveAllChanges" style="flex: 1;">
+                <el-button v-if="hasPermission('function.update')" type="primary" size="small" @click="handleSaveAllChanges" style="flex: 1;">
                   保存所有修改
                 </el-button>
-                <el-button type="danger" size="small" @click="handleRevertAllChanges" style="flex: 1;">
+                <el-button v-if="hasPermission('function.update')" type="danger" size="small" @click="handleRevertAllChanges" style="flex: 1;">
                   撤销修改
                 </el-button>
               </div>
@@ -316,7 +316,7 @@
     </el-form>
     <template #footer>
       <el-button @click="dialogVisible = false">取消</el-button>
-      <el-button type="primary" @click="handleSubmit">确定</el-button>
+      <el-button v-if="hasPermission('function.update')" type="primary" @click="handleSubmit">确定</el-button>
     </template>
   </el-dialog>
 
@@ -373,7 +373,7 @@
 
     <template #footer>
       <el-button @click="batchEvaluationDialogVisible = false">取消</el-button>
-      <el-button type="primary" @click="handleBatchEvaluation" :disabled="!batchEvaluationForm.reason?.trim()">
+      <el-button v-if="hasPermission('evaluation.create')" type="primary" @click="handleBatchEvaluation" :disabled="!batchEvaluationForm.reason?.trim()">
         确定并继续保存
       </el-button>
     </template>
@@ -395,6 +395,7 @@ import { getYearColor, getPanoramaConfig } from '../config/year-color.config';
 import { getContrastColor } from '../utils/color';
 import { calculateModifiedFields, calculateChanges } from '../utils/modification';
 import PhoenixPage from '../components/PhoenixPage.vue';
+import { hasPermission } from '../utils/permission';
 import { dataApi } from '../api/data';
 import { evaluationApi } from '../api/evaluation';
 import type { FunctionItem } from '../api/data';
@@ -1145,6 +1146,10 @@ const handleDrop = (targetRow: string | number, targetCol: string | number) => {
 
 // 标签点击事件（双击）- 打开编辑对话框
 const handleTagClick = (item: FunctionItem) => {
+  if (!hasPermission('function.update')) {
+    message.warning('您没有编辑功能的权限');
+    return;
+  }
   dialogTitle.value = '编辑功能';
   editingId.value = item.id || null;
   formData.value = {
@@ -1207,6 +1212,10 @@ const handleSubmit = async () => {
 
 // 保存所有拖拽修改
 const handleSaveAllChanges = async () => {
+  if (!hasPermission('function.update')) {
+    message.warning('您没有保存功能的权限');
+    return;
+  }
   if (!(modificationStore as any).hasUnsavedChanges) {
     message.info('没有需要保存的修改');
     return;
@@ -1277,6 +1286,11 @@ const handleBatchEvaluation = async () => {
 
   if (!authStore.user?.username) {
     message.error('请先登录');
+    return;
+  }
+
+  if (!hasPermission('evaluation.create')) {
+    message.warning('您没有创建评估的权限');
     return;
   }
 
@@ -1428,6 +1442,10 @@ const getFunctionName = (id: number): string => {
 
 // 撤销所有修改
 const handleRevertAllChanges = async () => {
+  if (!hasPermission('function.update')) {
+    message.warning('您没有撤销修改的权限');
+    return;
+  }
   if (!(modificationStore as any).hasUnsavedChanges) {
     message.info('没有需要撤销的修改');
     return;

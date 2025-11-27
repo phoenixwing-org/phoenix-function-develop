@@ -14,6 +14,8 @@ import { UserService, CreateUserDto, UpdateUserDto } from './user.service';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { PermissionGuard } from '../auth/guards/permission.guard';
+import { Permissions } from '../auth/decorators/permissions.decorator';
 import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import { UserEntity } from '../database/entities/user.entity';
 
@@ -55,6 +57,8 @@ export class UserController {
    * 获取当前用户信息
    */
   @Get('me')
+  @UseGuards(PermissionGuard)
+  @Permissions('users.me')
   async getCurrentUser(@CurrentUser() user: UserEntity) {
     // 去除敏感字段
     const userWithoutSensitive = this.removeSensitiveFields(user);
@@ -69,8 +73,9 @@ export class UserController {
    * 获取用户列表（管理员）
    */
   @Get()
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin')
+  @Permissions('users.list')
   async getUserList() {
     try {
       const users = await this.userService.findAll();
@@ -137,8 +142,9 @@ export class UserController {
    * 创建用户（管理员）
    */
   @Post()
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin')
+  @Permissions('users.create')
   async createUser(@Body() dto: CreateUserDto) {
     try {
       const user = await this.userService.createUser(dto);
@@ -165,8 +171,9 @@ export class UserController {
    * 更新用户（管理员）
    */
   @Put(':id')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin')
+  @Permissions('users.update')
   async updateUser(@Param('id') id: string, @Body() dto: UpdateUserDto) {
     try {
       const userId = parseInt(id);
@@ -197,8 +204,9 @@ export class UserController {
    * 审批用户（管理员）
    */
   @Put(':id/approve')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin')
+  @Permissions('users.approve')
   async approveUser(@Param('id') id: string, @Body() body: { role: string }) {
     try {
       const userId = parseInt(id);
@@ -226,8 +234,9 @@ export class UserController {
    * 重置密码（管理员）
    */
   @Put(':id/reset-password')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin')
+  @Permissions('users.resetPassword')
   async resetPassword(@Param('id') id: string, @Body() body: { password: string }) {
     try {
       const userId = parseInt(id);
@@ -253,8 +262,9 @@ export class UserController {
    * 删除用户（管理员，软删除）
    */
   @Delete(':id')
-  @UseGuards(RolesGuard)
+  @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin')
+  @Permissions('users.delete')
   async deleteUser(@Param('id') id: string) {
     try {
       const userId = parseInt(id);

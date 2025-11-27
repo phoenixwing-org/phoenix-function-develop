@@ -20,6 +20,8 @@ export class FunctionController {
   ) {}
 
   @Get('json')
+  @UseGuards(PermissionGuard)
+  @Permissions('function.view')
   async getJson() {
     const data = await this.dataService.getJsonData();
     return {
@@ -30,6 +32,8 @@ export class FunctionController {
   }
 
   @Get('list')
+  @UseGuards(PermissionGuard)
+  @Permissions('function.view')
   async getList(@Query() query: any) {
     const data = await this.dataService.getListData(query);
     return {
@@ -40,6 +44,8 @@ export class FunctionController {
   }
 
   @Get('table')
+  @UseGuards(PermissionGuard)
+  @Permissions('function.view')
   async getTable() {
     const data = await this.dataService.getTableData();
     return {
@@ -79,6 +85,8 @@ export class FunctionController {
   }
 
   @Get('load')
+  @UseGuards(PermissionGuard)
+  @Permissions('function.view')
   async loadFile(@Query('filename') filename: string) {
     if (!filename) {
       return {

@@ -95,12 +95,43 @@ export const useAuthStore = defineStore('auth', {
       }
     },
 
+    // 检查权限是否已变更（用于权限变更检测）
+    async checkPermissionsChanged(): Promise<boolean> {
+      try {
+        const { authApi } = await import('../api/auth');
+        const res = await authApi.getMyPermissions();
+        if (res.data.code === 200 && res.data.data?.permissions) {
+          const newPermissions = res.data.data.permissions;
+          // 比较权限列表是否发生变化
+          if (newPermissions.length !== this.permissions.length) {
+            return true;
+          }
+          const sortedNew = [...newPermissions].sort();
+          const sortedCurrent = [...this.permissions].sort();
+          return JSON.stringify(sortedNew) !== JSON.stringify(sortedCurrent);
+        }
+        return false;
+      } catch (error) {
+        console.error('[authStore] 检查权限变更异常:', error);
+        return false;
+      }
+    },
+
     // 更新权限 Map 缓存（性能优化）
     updatePermissionsMap() {
+      // 确保总是创建新的 Map 实例，避免序列化问题
       this.permissionsMap = new Map<string, boolean>();
       this.permissions.forEach(perm => {
         this.permissionsMap!.set(perm, true);
       });
+    },
+
+    // 确保 permissionsMap 是有效的 Map 实例（用于修复可能的序列化问题）
+    ensurePermissionsMap() {
+      // 如果 permissionsMap 不是 Map 实例，重新构建
+      if (this.permissions && (!this.permissionsMap || !(this.permissionsMap instanceof Map))) {
+        this.updatePermissionsMap();
+      }
     },
 
     // 刷新权限（强制从后端获取）
