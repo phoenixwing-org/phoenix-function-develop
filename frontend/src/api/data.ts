@@ -37,19 +37,19 @@ export interface ListParams {
 
 export const dataApi = {
   // 获取完整JSON数据
-  getJsonData: () => api.get<{ code: number; message: string; data: FunctionItem[] }>('/api/data/json'),
+  getJsonData: () => api.get<{ code: number; message: string; data: FunctionItem[] }>('/api/function/json'),
   
   // 获取列表数据
   getListData: (params: ListParams) => 
-    api.get<{ code: number; message: string; data: { list: FunctionItem[]; total: number; page: number; pageSize: number } }>('/api/data/list', { params }),
+    api.get<{ code: number; message: string; data: { list: FunctionItem[]; total: number; page: number; pageSize: number } }>('/api/function/list', { params }),
   
   // 获取分组表格数据
   getTableData: () => 
-    api.get<{ code: number; message: string; data: { rows: string[]; columns: string[]; matrix: Record<string, string[]> } }>('/api/data/table'),
+    api.get<{ code: number; message: string; data: { rows: string[]; columns: string[]; matrix: Record<string, string[]> } }>('/api/function/table'),
   
   // 保存数据
   saveData: (data: FunctionItem[], format: 'json' | 'excel' | 'both' = 'both') =>
-    api.post<{ code: number; message: string; data: { jsonFile?: string; excelFile?: string; count: number } }>('/api/data/save', { format, data }),
+    api.post<{ code: number; message: string; data: { jsonFile?: string; excelFile?: string; count: number } }>('/api/function/save', { format, data }),
   
   // 导入Excel
   importExcel: (file: File) => {
@@ -77,31 +77,31 @@ export const dataApi = {
   
   // 加载指定的数据文件（已废弃，改用 importFromJson）
   loadSavedFile: (filename: string) =>
-    api.get<{ code: number; message: string; data: FunctionItem[] }>('/api/data/load', { params: { filename } }),
+    api.get<{ code: number; message: string; data: FunctionItem[] }>('/api/function/load', { params: { filename } }),
   
   // 从 JSON 文件导入到数据库（更新/插入模式）
   importFromJson: (filename: string) =>
-    api.post<{ code: number; message: string; data: { total: number; inserted: number; updated: number } }>('/api/data/import', { filename }),
+    api.post<{ code: number; message: string; data: { total: number; inserted: number; updated: number } }>('/api/function/import', { filename }),
   
   // 从数据数组导入到数据库（统一导入接口）
   importFromData: (data: any[]) =>
-    api.post<{ code: number; message: string; data: { total: number; inserted: number; updated: number; errors?: string[] } }>('/api/data/import', { data }),
+    api.post<{ code: number; message: string; data: { total: number; inserted: number; updated: number; errors?: string[] } }>('/api/function/import', { data }),
   
   // 删除功能（标记删除）
   deleteFunction: (id: number, author?: string) =>
-    api.post<{ code: number; message: string; data: null }>('/api/data/delete', { id, author }),
+    api.post<{ code: number; message: string; data: null }>('/api/function/delete', { id, author }),
   
   // 批量删除功能（标记删除）
   batchDeleteFunctions: (ids: number[], author?: string) =>
-    api.post<{ code: number; message: string; data: null }>('/api/data/batch-delete', { ids, author }),
+    api.post<{ code: number; message: string; data: null }>('/api/function/batch-delete', { ids, author }),
   
   // 创建功能数据
   createFunction: (data: Partial<FunctionItem>, author?: string) =>
-    api.post<{ code: number; message: string; data: FunctionItem }>('/api/data/create', { data, author }),
+    api.post<{ code: number; message: string; data: FunctionItem }>('/api/function/create', { data, author }),
   
   // 更新功能数据
   updateFunction: (id: number, data: Partial<FunctionItem>, author?: string) =>
-    api.post<{ code: number; message: string; data: FunctionItem }>('/api/data/update', { id, data, author }),
+    api.post<{ code: number; message: string; data: FunctionItem }>('/api/function/update', { id, data, author }),
   
   // 获取数据库状态
   getDbStatus: () =>

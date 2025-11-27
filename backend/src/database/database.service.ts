@@ -422,7 +422,7 @@ export class DatabaseService implements OnModuleInit {
       }
 
       // 验证表是否创建成功
-      const tableCreated = await this.tableExists('functions');
+      const tableCreated = await this.tableExists('poenix_function');
       
       if (tableCreated) {
         const message = `数据库初始化成功，执行了 ${results.executed} 条SQL语句${results.skipped > 0 ? `，跳过 ${results.skipped} 条已存在的对象` : ''}`;

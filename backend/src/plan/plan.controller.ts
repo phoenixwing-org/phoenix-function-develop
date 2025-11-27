@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Body, Query, UseGuards, Headers, HttpStatus } from '@nestjs/common';
-import { DataService } from '../data/data.service';
+import { FunctionService } from '../function/function.service';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -7,7 +7,7 @@ import { Roles } from '../auth/decorators/roles.decorator';
 @Controller('api/plan')
 @UseGuards(AuthGuard) // 所有计划排期接口都需要认证
 export class PlanController {
-  constructor(private readonly dataService: DataService) {}
+  constructor(private readonly dataService: FunctionService) {}
 
   @Post('save')
   @UseGuards(RolesGuard)

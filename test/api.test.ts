@@ -7,7 +7,7 @@ import axios from 'axios';
 
 // 配置
 const BASE_URL = process.env.TEST_BASE_URL || 'http://localhost:9201';
-const API_BASE = `${BASE_URL}/api/data`;
+const API_BASE = `${BASE_URL}/api/function`;
 const CONFIG_API_BASE = `${BASE_URL}/api/config`;
 const DB_API_BASE = `${BASE_URL}/api/database`;
 

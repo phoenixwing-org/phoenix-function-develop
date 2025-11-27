@@ -3,7 +3,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import { ExcelService } from './excel.service';
 import { AuthService } from '../auth/auth.service';
-import { DataService } from '../data/data.service';
+import { FunctionService } from '../function/function.service';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
@@ -14,8 +14,8 @@ export class ExcelController {
   constructor(
     private readonly excelService: ExcelService,
     private readonly authService: AuthService,
-    @Inject(forwardRef(() => DataService))
-    private readonly dataService: DataService,
+    @Inject(forwardRef(() => FunctionService))
+    private readonly dataService: FunctionService,
   ) {}
 
   @Get('convert')

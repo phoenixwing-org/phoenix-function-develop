@@ -1,12 +1,12 @@
 import { Module } from '@nestjs/common';
 import { PlanController } from './plan.controller';
-import { DataModule } from '../data/data.module';
+import { FunctionModule } from '../function/function.module';
 import { AuthModule } from '../auth/auth.module';
 import { UserModule } from '../user/user.module';
 
 @Module({
   imports: [
-    DataModule, // 提供 DataService（已由 DataModule 导出）
+    FunctionModule, // 提供 FunctionService（已由 FunctionModule 导出）
     AuthModule, // 提供 AuthGuard / RolesGuard
     UserModule, // 提供 UserService（AuthGuard 依赖）
   ],

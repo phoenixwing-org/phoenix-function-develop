@@ -3,7 +3,7 @@
 ### 点击每个请求上方的 "Send Request" 按钮即可测试
 
 @baseUrl = http://localhost:9201
-@apiBase = {{baseUrl}}/api/data
+@apiBase = {{baseUrl}}/api/function
 @dbBase = {{baseUrl}}/api/database
 @configBase = {{baseUrl}}/api/config
 

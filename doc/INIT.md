@@ -147,7 +147,7 @@ CAN_IMPORT_DATA=true  # 设置为 true 允许导入数据，安装完成后建�
 
 ```bash
 # 导入默认的 functions.json
-curl -X POST http://localhost:9201/api/data/import \
+curl -X POST http://localhost:9201/api/function/import \
   -H "Content-Type: application/json" \
   -d '{}'
 ```
@@ -179,12 +179,12 @@ curl http://localhost:9201/api/database/status
 
 ```bash
 # 检查数据库中的数据
-curl http://localhost:9201/api/data/list?page=1&pageSize=10
+curl http://localhost:9201/api/function/list?page=1&pageSize=10
 ```
 
 或者使用 REST Client：打开 `api.http`，点击 "获取列表数据" 请求。
 
-> **注意**：`/api/data/json` 接口返回的是从数据库读取的数据，不是从 JSON 文件读取。JSON 文件仅用于数据备份和恢复。
+> **注意**：`/api/function/json` 接口返回的是从数据库读取的数据，不是从 JSON 文件读取。JSON 文件仅用于数据备份和恢复。
 
 ## 快速检查清单
 
@@ -220,36 +220,6 @@ curl http://localhost:9201/api/data/list?page=1&pageSize=10
 
 4. **重要**：系统**不再支持** JSON 文件存储模式，必须确保数据库连接正常才能使用系统功能
 5. JSON 文件仅用于数据备份和恢复，不能作为主要存储方式
-
-### Q: 如何确认数据库表已创建？
-
-```bash
-psql -U phoenix-function-develop -d phoenix-function-develop -c "\dt"
-```
-
-应该看到 `functions` 表。
-
-### Q: 如何查看表结构？
-
-```bash
-psql -U phoenix-function-develop -d phoenix-function-develop -c "\d functions"
-```
-
-### Q: 如何查看表中的数据数量？
-
-```bash
-psql -U phoenix-function-develop -d phoenix-function-develop -c "SELECT COUNT(*) FROM functions;"
-```
-
-### Q: 如何重置数据库？
-
-```bash
-# 删除表（谨慎操作！）
-psql -U phoenix-function-develop -d phoenix-function-develop -c "DROP TABLE IF EXISTS functions CASCADE;"
-
-# 重新执行初始化脚本
-psql -U phoenix-function-develop -d phoenix-function-develop -f backend/database/init.sql
-```
 
 ## 下一步
 

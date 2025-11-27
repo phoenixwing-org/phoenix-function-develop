@@ -13,7 +13,7 @@ export interface PermissionDefinition {
 
 // 按模块分组的权限常量
 export const PERMISSIONS = {
-  // ==== 功能数据（Function，当前路由前缀仍为 /api/data，将来可迁移为 /api/functions） ====
+  // ==== 功能数据（Function，路由前缀为 /api/function） ====
   FUNCTION_VIEW: {
     code: 'function.view',
     module: 'function',

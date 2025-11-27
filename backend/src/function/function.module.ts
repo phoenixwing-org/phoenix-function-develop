@@ -1,9 +1,7 @@
 import { Module, forwardRef } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { DataController } from './data.controller';
-import { DataService } from './data.service';
-import { ConfigController } from './config.controller';
-import { ConfigService } from './config.service';
+import { FunctionController } from './function.controller';
+import { FunctionService } from './function.service';
 import { ExcelModule } from '../excel/excel.module';
 import { ActionModule } from '../action/action.module';
 import { AuthModule } from '../auth/auth.module';
@@ -22,11 +20,12 @@ import { CommonModule } from '../common/common.module';
     ActionModule,
     AuthModule, // 导入AuthModule以使用AuthService和AuthGuard
     UserModule, // 导入UserModule以使用UserService（AuthGuard需要）
+    // FunctionService 仍然需要访问 ConfigEntity（计划排期相关配置），因此这里保留 ConfigEntity
     TypeOrmModule.forFeature([FunctionEntity, ConfigEntity, PlanEntity]),
   ],
-  controllers: [DataController, ConfigController],
-  providers: [DataService, ConfigService],
-  exports: [DataService], // 导出 DataService 供 ExcelModule 使用
+  controllers: [FunctionController],
+  providers: [FunctionService],
+  exports: [FunctionService], // 导出 FunctionService 供 ExcelModule / PlanModule 使用
 })
-export class DataModule {}
+export class FunctionModule {}
 

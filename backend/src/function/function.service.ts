@@ -7,16 +7,13 @@ import * as path from 'path';
 import { ExcelService } from '../excel/excel.service';
 import { FunctionEntity } from '../database/entities/function.entity';
 import { PlanEntity } from '../database/entities/plan.entity';
-// 已迁移到 phoenix_config 和 phoenix_action 表，保留导入以保持向后兼容
-// import { PlanScheduleConfigEntity } from '../database/entities/plan-schedule-config.entity';
-// import { PlanScheduleChangeLogEntity } from '../database/entities/plan-schedule-change-log.entity';
 import { ActionService } from '../action/action.service';
 import { ActionEntity } from '../database/entities/action.entity';
 import { ConfigEntity } from '../database/entities/config.entity';
 import { LoggerService } from '../common/logger.service';
 
 @Injectable()
-export class DataService {
+export class FunctionService {
   private useDatabase: boolean = false;
 
   constructor(

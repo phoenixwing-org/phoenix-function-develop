@@ -1,5 +1,5 @@
 import { Controller, Get, Post, Query, Body, HttpStatus, UseGuards, Headers } from '@nestjs/common';
-import { DataService } from './data.service';
+import { FunctionService } from './function.service';
 import { DatabaseService } from '../database/database.service';
 import { AuthService } from '../auth/auth.service';
 import { LoggerService } from '../common/logger.service';
@@ -7,11 +7,11 @@ import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 
-@Controller('api/data')
+@Controller('api/function')
 @UseGuards(AuthGuard) // 所有接口都需要认证
-export class DataController {
+export class FunctionController {
   constructor(
-    private readonly dataService: DataService,
+    private readonly dataService: FunctionService,
     private readonly databaseService: DatabaseService,
     private readonly authService: AuthService,
     private readonly logger: LoggerService,
