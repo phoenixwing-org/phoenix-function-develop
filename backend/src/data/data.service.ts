@@ -7,9 +7,12 @@ import * as path from 'path';
 import { ExcelService } from '../excel/excel.service';
 import { FunctionEntity } from '../database/entities/function.entity';
 import { PlanScheduleEntity } from '../database/entities/plan-schedule.entity';
-import { PlanScheduleConfigEntity } from '../database/entities/plan-schedule-config.entity';
-import { PlanScheduleChangeLogEntity } from '../database/entities/plan-schedule-change-log.entity';
+// 已迁移到 phoenix_config 和 phoenix_actions 表，保留导入以保持向后兼容
+// import { PlanScheduleConfigEntity } from '../database/entities/plan-schedule-config.entity';
+// import { PlanScheduleChangeLogEntity } from '../database/entities/plan-schedule-change-log.entity';
 import { ActionService } from '../action/action.service';
+import { ActionEntity } from '../database/entities/action.entity';
+import { ConfigEntity } from '../database/entities/config.entity';
 import { LoggerService } from '../common/logger.service';
 
 @Injectable()
@@ -23,10 +26,13 @@ export class DataService {
     private readonly functionRepository: Repository<FunctionEntity>,
     @InjectRepository(PlanScheduleEntity)
     private readonly planScheduleRepository: Repository<PlanScheduleEntity>,
-    @InjectRepository(PlanScheduleConfigEntity)
-    private readonly planScheduleConfigRepository: Repository<PlanScheduleConfigEntity>,
-    @InjectRepository(PlanScheduleChangeLogEntity)
-    private readonly planScheduleChangeLogRepository: Repository<PlanScheduleChangeLogEntity>,
+    // 已迁移到 phoenix_config 和 phoenix_actions 表，不再使用这些 Repository
+    // @InjectRepository(PlanScheduleConfigEntity)
+    // private readonly planScheduleConfigRepository: Repository<PlanScheduleConfigEntity>,
+    // @InjectRepository(PlanScheduleChangeLogEntity)
+    // private readonly planScheduleChangeLogRepository: Repository<PlanScheduleChangeLogEntity>,
+    @InjectRepository(ConfigEntity)
+    private readonly configRepository: Repository<ConfigEntity>,
     private readonly actionService: ActionService,
     private readonly configService: ConfigService,
     private readonly logger: LoggerService,
@@ -1042,31 +1048,35 @@ export class DataService {
           }
         }
 
-        // 3. 保存配置数据（更新或插入）
-        let configEntity = await queryRunner.manager.findOne(PlanScheduleConfigEntity, {
-          where: { id: 1 },
+        // 3. 保存配置数据到 phoenix_config 表（更新或插入）
+        const configKey = 'planSchedule';
+        let configEntity = await queryRunner.manager.findOne(ConfigEntity, {
+          where: { configKey },
         });
 
         if (!configEntity) {
-          configEntity = new PlanScheduleConfigEntity();
-          configEntity.id = 1;
+          configEntity = new ConfigEntity();
+          configEntity.configKey = configKey;
+          configEntity.description = '计划排期模块配置';
         }
 
-        configEntity.lastPlanId = data.lastPlanId || 0;
-        configEntity.currentYear = data.currentYear || 2026;
-        configEntity.leftColumnWidth = data.leftColumnWidth || 200;
-        configEntity.viewMode = data.viewMode || 'timeline';
-        configEntity.tableWidth = data.tableWidth || 1000;
+        configEntity.configValue = {
+          lastPlanId: data.lastPlanId || 0,
+          currentYear: data.currentYear || 2026,
+          leftColumnWidth: data.leftColumnWidth || 200,
+          viewMode: data.viewMode || 'timeline',
+          tableWidth: data.tableWidth || 1000,
+        };
 
-        await queryRunner.manager.save(PlanScheduleConfigEntity, configEntity);
+        await queryRunner.manager.save(ConfigEntity, configEntity);
 
         // 提交事务
         await queryRunner.commitTransaction();
 
         return {
           count: plans.length,
-          lastPlanId: configEntity.lastPlanId,
-          currentYear: configEntity.currentYear,
+          lastPlanId: configEntity.configValue.lastPlanId,
+          currentYear: configEntity.configValue.currentYear,
         };
       } catch (error) {
         // 回滚事务
@@ -1096,9 +1106,10 @@ export class DataService {
         order: { planId: 'ASC' },
       });
 
-      // 2. 加载配置数据
-      const configEntity = await this.planScheduleConfigRepository.findOne({
-        where: { id: 1 },
+      // 2. 从 phoenix_config 表加载配置数据
+      const configKey = 'planSchedule';
+      const configEntity = await this.configRepository.findOne({
+        where: { configKey },
       });
 
       if (!configEntity && planEntities.length === 0) {
@@ -1123,13 +1134,16 @@ export class DataService {
         updatedAt: entity.updatedAt?.toISOString(),
       }));
 
+      // 从 configValue 中读取配置
+      const configValue = configEntity?.configValue || {};
+      
       return {
         plans,
-        lastPlanId: configEntity?.lastPlanId || 0,
-        currentYear: configEntity?.currentYear || 2026,
-        leftColumnWidth: configEntity?.leftColumnWidth || 200,
-        viewMode: configEntity?.viewMode || 'timeline',
-        tableWidth: configEntity?.tableWidth || 1000,
+        lastPlanId: configValue.lastPlanId || 0,
+        currentYear: configValue.currentYear || 2026,
+        leftColumnWidth: configValue.leftColumnWidth || 200,
+        viewMode: configValue.viewMode || 'timeline',
+        tableWidth: configValue.tableWidth || 1000,
       };
     } catch (error: any) {
       throw new Error(`从数据库加载计划排期数据失败: ${error.message}`);
@@ -1147,26 +1161,37 @@ export class DataService {
     }
 
     try {
-      const logEntities: PlanScheduleChangeLogEntity[] = [];
+      let savedCount = 0;
 
       for (const log of logs) {
-        const logEntity = new PlanScheduleChangeLogEntity();
-        logEntity.planId = log.planId;
-        logEntity.planName = log.planName;
-        logEntity.changes = log.changes || [];
-        logEntity.changeUser = changeUser || '未知用户';
-        logEntity.changeTime = log.changeTime ? new Date(log.changeTime) : new Date();
-        logEntity.tag = log.tag; // 保存操作类型标签
-        logEntities.push(logEntity);
-      }
+        try {
+          // 将变更日志转换为 phoenix_actions 表的格式
+          const changes: Record<string, [any | null, any | null]> = {};
+          
+          for (const change of log.changes || []) {
+            changes[change.field] = [change.oldValue, change.newValue];
+          }
 
-      // 批量插入
-      if (logEntities.length > 0) {
-        await this.planScheduleChangeLogRepository.save(logEntities);
+          // 使用 actionService 记录操作日志
+          await this.actionService.logAction({
+            module: 'planSchedule',
+            targetId: log.planId,
+            actionType: log.tag === '新增' ? 'create' : 
+                       log.tag === '删除' ? 'delete' : 'edit',
+            changes,
+            author: changeUser || '未知用户',
+            description: `${log.tag}计划：${log.planName || '未命名计划'}`,
+          });
+
+          savedCount++;
+        } catch (error: any) {
+          this.logError(`保存计划 ${log.planId} 变更日志失败:`, error);
+          // 继续处理其他日志，不中断整个流程
+        }
       }
 
       return {
-        count: logEntities.length,
+        count: savedCount,
       };
     } catch (error: any) {
       throw new Error(`保存变更日志到数据库失败: ${error.message}`);
@@ -1183,27 +1208,55 @@ export class DataService {
     }
 
     try {
-      const where: any = {};
-      if (planId !== undefined) {
-        where.planId = planId;
+      // 使用 actionService 获取操作日志
+      let actions: ActionEntity[];
+      if (planId) {
+        // 如果指定了 planId，获取该计划的日志
+        actions = await this.actionService.getActionsByTarget('planSchedule', planId);
+      } else {
+        // 否则获取所有计划排期模块的日志
+        actions = await this.actionService.getActionsByModule('planSchedule');
       }
 
-      const logEntities = await this.planScheduleChangeLogRepository.find({
-        where,
-        order: { changeTime: 'DESC' },
-        take: 100, // 最多返回100条
-      });
+      // 将 action 格式转换为前端需要的格式
+      return actions.map(action => {
+        // 将 changes 对象转换为数组格式
+        const changesArray: Array<{ field: string; oldValue: any; newValue: any }> = [];
+        
+        if (action.changes) {
+          // 类型断言：changes 是 Record<string, [any | null, any | null]>
+          const changes = action.changes as Record<string, [any | null, any | null]>;
+          for (const [field, valuePair] of Object.entries(changes)) {
+            if (Array.isArray(valuePair) && valuePair.length === 2) {
+              const [oldValue, newValue] = valuePair;
+              changesArray.push({
+                field,
+                oldValue,
+                newValue
+              });
+            }
+          }
+        }
 
-      return logEntities.map(entity => ({
-        id: entity.id,
-        planId: entity.planId,
-        planName: entity.planName,
-        changes: entity.changes,
-        changeUser: entity.changeUser,
-        tag: entity.tag, // 返回操作类型标签
-        changeTime: entity.changeTime?.toISOString(),
-        createdAt: entity.createdAt?.toISOString(),
-      }));
+        // 根据 actionType 确定 tag
+        let tag: '新增' | '删除' | '变更' = '变更';
+        if (action.actionType === 'create') {
+          tag = '新增';
+        } else if (action.actionType === 'delete') {
+          tag = '删除';
+        }
+
+        return {
+          id: action.id,
+          planId: action.targetId,
+          planName: action.description?.replace(/^(新增|删除|变更)计划：/, '') || '未命名计划',
+          changes: changesArray,
+          changeUser: action.author,
+          tag,
+          changeTime: action.createdAt?.toISOString(),
+          createdAt: action.createdAt?.toISOString(),
+        };
+      });
     } catch (error: any) {
       throw new Error(`获取变更日志失败: ${error.message}`);
     }
