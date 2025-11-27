@@ -7,6 +7,7 @@ import { ConfigService } from './config.service';
 import { ExcelModule } from '../excel/excel.module';
 import { ActionModule } from '../action/action.module';
 import { AuthModule } from '../auth/auth.module';
+import { UserModule } from '../user/user.module';
 import { FunctionEntity } from '../database/entities/function.entity';
 import { ConfigEntity } from '../database/entities/config.entity';
 import { PlanScheduleEntity } from '../database/entities/plan-schedule.entity';
@@ -21,7 +22,8 @@ import { CommonModule } from '../common/common.module';
     DatabaseModule,
     CommonModule, // 导入CommonModule以使用LoggerService
     ActionModule,
-    AuthModule, // 导入AuthModule以使用AuthService
+    AuthModule, // 导入AuthModule以使用AuthService和AuthGuard
+    UserModule, // 导入UserModule以使用UserService（AuthGuard需要）
     TypeOrmModule.forFeature([FunctionEntity, ConfigEntity, PlanScheduleEntity, PlanScheduleConfigEntity, PlanScheduleChangeLogEntity]),
   ],
   controllers: [DataController, ConfigController],

@@ -27,7 +27,7 @@ export class UserEntity {
 
   @Column({ length: 50, default: 'pending' })
   @Index()
-  status: string; // active, pending, disabled
+  status: string; // active, pending, disabled, deleted
 
   @Column({ length: 255, nullable: true })
   password: string; // 加密存储，普通登录用

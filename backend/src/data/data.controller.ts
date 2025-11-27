@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Query, Body, HttpStatus, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Query, Body, HttpStatus, UseGuards, Headers } from '@nestjs/common';
 import { DataService } from './data.service';
 import { DatabaseService } from '../database/database.service';
 import { AuthService } from '../auth/auth.service';

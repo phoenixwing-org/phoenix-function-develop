@@ -274,7 +274,7 @@ import type { FormInstance, FormRules } from 'element-plus';
 import { message } from '../utils/message';
 import { Plus, Refresh, Search } from '@element-plus/icons-vue';
 import PhoenixPage from '../components/PhoenixPage.vue';
-import { userApi, type User } from '../api/user';
+import { userApi, type User } from '../api/user.ts';
 import { useAuthStore } from '../stores/authStore';
 
 const authStore = useAuthStore();
@@ -627,11 +627,11 @@ const getRoleName = (role: string) => {
 const getRoleTagType = (role: string) => {
   const typeMap: Record<string, string> = {
     admin: 'danger',
-    editor: 'warning',
+    editor: 'success',
     viewer: 'info',
-    pending: '',
+    pending: 'warning',
   };
-  return typeMap[role] || '';
+  return typeMap[role] || undefined;
 };
 
 // 获取状态名称
@@ -653,7 +653,7 @@ const getStatusTagType = (status: string) => {
     disabled: 'danger',
     deleted: 'info',
   };
-  return typeMap[status] || '';
+  return typeMap[status] || undefined;
 };
 
 // 监听窗口大小变化

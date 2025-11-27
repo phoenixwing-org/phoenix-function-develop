@@ -43,35 +43,48 @@
           </el-table-column>
           <el-table-column label="操作" width="300" fixed="right">
             <template #default="{ row }">
-              <el-button
-                v-if="row.status === 'pending'"
-                type="success"
-                size="small"
-                @click="handleApprove(row)"
-              >
-                审批
-              </el-button>
-              <el-button
-                type="primary"
-                size="small"
-                @click="handleEdit(row)"
-              >
-                编辑
-              </el-button>
-              <el-button
-                type="warning"
-                size="small"
-                @click="handleResetPassword(row)"
-              >
-                重置密码
-              </el-button>
-              <el-button
-                type="danger"
-                size="small"
-                @click="handleDelete(row)"
-              >
-                删除
-              </el-button>
+              <!-- 已删除的用户只显示恢复按钮 -->
+              <template v-if="row.status === 'deleted'">
+                <el-button
+                  type="success"
+                  size="small"
+                  @click="handleRestore(row)"
+                >
+                  恢复
+                </el-button>
+              </template>
+              <!-- 未删除的用户显示正常操作按钮 -->
+              <template v-else>
+                <el-button
+                  v-if="row.status === 'pending'"
+                  type="success"
+                  size="small"
+                  @click="handleApprove(row)"
+                >
+                  审批
+                </el-button>
+                <el-button
+                  type="primary"
+                  size="small"
+                  @click="handleEdit(row)"
+                >
+                  编辑
+                </el-button>
+                <el-button
+                  type="warning"
+                  size="small"
+                  @click="handleResetPassword(row)"
+                >
+                  重置密码
+                </el-button>
+                <el-button
+                  type="danger"
+                  size="small"
+                  @click="handleDelete(row)"
+                >
+                  删除
+                </el-button>
+              </template>
             </template>
           </el-table-column>
         </el-table>
@@ -201,11 +214,11 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue';
 import { ElMessageBox } from 'element-plus';
-import { FormInstance, FormRules } from 'element-plus';
+import type { FormInstance, FormRules } from 'element-plus';
 import { message } from '../utils/message';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import PhoenixPage from '../components/PhoenixPage.vue';
-import { userApi, type User } from '../api/user';
+import { userApi, type User } from '../api/user.ts';
 
 const users = ref<User[]>([]);
 const loading = ref(false);
@@ -418,7 +431,7 @@ const handleResetPasswordSubmit = async () => {
 const handleDelete = async (row: User) => {
   try {
     await ElMessageBox.confirm(
-      `确定要删除用户 "${row.username}" 吗？`,
+      `确定要删除用户 "${row.username}" 吗？删除后可以通过筛选查看并恢复。`,
       '确认删除',
       {
         type: 'warning',
@@ -435,6 +448,30 @@ const handleDelete = async (row: User) => {
   } catch (error: any) {
     if (error !== 'cancel') {
       message.error(error.response?.data?.message || '删除失败');
+    }
+  }
+};
+
+// 恢复用户
+const handleRestore = async (row: User) => {
+  try {
+    await ElMessageBox.confirm(
+      `确定要恢复用户 "${row.username}" 吗？`,
+      '提示',
+      {
+        type: 'warning',
+      }
+    );
+    const res = await userApi.updateUser(row.id, { status: 'active' });
+    if (res.data.code === 200) {
+      message.success('恢复成功');
+      loadUsers();
+    } else {
+      message.error(res.data.message || '恢复失败');
+    }
+  } catch (error: any) {
+    if (error !== 'cancel') {
+      message.error(error.response?.data?.message || '恢复失败');
     }
   }
 };
@@ -470,7 +507,7 @@ const getRoleTagType = (role: string) => {
     viewer: 'info',
     pending: 'warning',
   };
-  return typeMap[role] || '';
+  return typeMap[role] || undefined;
 };
 
 // 获取状态名称
@@ -479,6 +516,7 @@ const getStatusName = (status: string) => {
     active: '激活',
     pending: '待审批',
     disabled: '禁用',
+    deleted: '已删除',
   };
   return statusMap[status] || status;
 };
@@ -489,8 +527,9 @@ const getStatusTagType = (status: string) => {
     active: 'success',
     pending: 'warning',
     disabled: 'danger',
+    deleted: 'info',
   };
-  return typeMap[status] || '';
+  return typeMap[status] || undefined;
 };
 
 onMounted(() => {

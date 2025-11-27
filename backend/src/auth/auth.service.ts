@@ -37,6 +37,10 @@ export class AuthService {
       return { user: null, error: '账号已被禁用' };
     }
 
+    if (user.status === 'deleted') {
+      return { user: null, error: '账号已被删除' };
+    }
+
     if (user.status === 'pending') {
       return { user: null, error: '账号待审批，请联系管理员' };
     }
