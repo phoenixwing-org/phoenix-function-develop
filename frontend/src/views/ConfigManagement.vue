@@ -375,7 +375,7 @@
             <span>拉取配置</span>
           </el-button>
 
-          <el-button v-if="authStore.isAdmin" type="success" @click="handleSave" class="action-button" :loading="saving"
+          <el-button v-if="hasPermission('config.update')" type="success" @click="handleSave" class="action-button" :loading="saving"
             :disabled="!hasChanges" size="default">
             <el-icon>
               <Document />
@@ -391,7 +391,7 @@
             <span>备份</span>
           </el-button>
 
-          <el-button v-if="authStore.isAdmin" type="primary" @click="handleImportJson" class="action-button"
+          <el-button v-if="hasPermission('config.update')" type="primary" @click="handleImportJson" class="action-button"
             size="default">
             <el-icon>
               <Upload />
@@ -447,7 +447,6 @@ const {
   databaseConfig,
   hasChanges,
   yearOptions,
-  authStore,
   handleRefresh,
   handleSync,
   handleSave,

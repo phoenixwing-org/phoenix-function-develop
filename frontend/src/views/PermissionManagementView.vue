@@ -21,6 +21,37 @@
           <el-table-column prop="action" label="动作" width="160" />
           <el-table-column prop="name" label="名称" width="220" />
           <el-table-column prop="description" label="说明" min-width="260" show-overflow-tooltip />
+          <el-table-column prop="category" label="分类" width="120" show-overflow-tooltip>
+            <template #default="{ row }">
+              {{ row.category || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="priority" label="优先级" width="100" align="center">
+            <template #default="{ row }">
+              {{ row.priority ?? '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="version" label="版本" width="100" show-overflow-tooltip>
+            <template #default="{ row }">
+              {{ row.version || '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="tags" label="标签" width="150" show-overflow-tooltip>
+            <template #default="{ row }">
+              <el-tag v-if="row.tags" size="small" style="margin-right: 4px;">{{ row.tags }}</el-tag>
+              <span v-else>-</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="createdAt" label="创建时间" width="180">
+            <template #default="{ row }">
+              {{ row.createdAt ? formatDate(row.createdAt) : '-' }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="createdBy" label="创建人" width="120" show-overflow-tooltip>
+            <template #default="{ row }">
+              {{ row.createdBy || '-' }}
+            </template>
+          </el-table-column>
           <el-table-column prop="enabled" label="启用" width="100">
             <template #default="{ row }">
               <el-tag :type="row.enabled ? 'success' : 'info'">

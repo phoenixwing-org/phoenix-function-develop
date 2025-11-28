@@ -142,9 +142,6 @@ const outputStore = useOutputStore();
 const attributesExpanded = ref(true);
 const fileInput = ref<HTMLInputElement>();
 
-// 开发环境标识
-const isDev = import.meta.env.DEV;
-
 // 最后更新时间
 const lastUpdateTime = ref<string>('暂无数据');
 

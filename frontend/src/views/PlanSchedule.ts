@@ -2014,7 +2014,6 @@ onUnmounted(() => {
     handleDiscardChanges,
     handleLoadHistory,
     hasPermission,
-    hasPlanForFunction,
     formRules,
   };
 }
