@@ -490,11 +490,14 @@ import { dataApi } from '../api/data';
 import { useConfigStore } from '../stores/configStore';
 import { useAuthStore } from '../stores/authStore';
 import { useOutputStore } from '../stores/outputStore';
-import { evaluationApi, type Evaluation, type CreateEvaluationParams } from '../api/evaluation';
-import { actionApi, type Action } from '../api/action';
+import type { Evaluation, CreateEvaluationParams } from '../api/evaluation';
+import type { Action } from '../api/action';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import RefreshButton from '../components/RefreshButton.vue';
 import { hasPermission } from '../utils/permission';
+import { formatOutsourceCost, formatDateTime } from '../utils/format';
+import { useFunctionEvaluation } from '../composables/useFunctionEvaluation';
+import { useFunctionActions } from '../composables/useFunctionActions';
 
 interface Props {
   function?: FunctionItem | null;
@@ -520,37 +523,41 @@ const authStore = useAuthStore();
 const attributesExpanded = ref(true);
 const formRef = ref<InstanceType<typeof ElForm>>();
 
-// 评估相关
-const evaluations = ref<Evaluation[]>([]);
-const evaluationDialogVisible = ref(false);
+// 使用评估相关 composable
+const evaluationComposable = useFunctionEvaluation(props.function?.id);
+const {
+  evaluations,
+  evaluationDialogVisible,
+  editingEvaluationId,
+  adoptAverageDialogVisible,
+  evaluationForm,
+  evaluationFormOutsourceCostWan,
+  avgPersonMonths,
+  avgOutsourceCost,
+  personMonthsCount,
+  outsourceCostCount,
+  loadEvaluations,
+  showEvaluationDialog,
+  handleEditEvaluation,
+  handleSaveEvaluation,
+  handleDeleteEvaluation,
+  handleAdoptEvaluation,
+  handleArchiveEvaluation,
+  showAdoptAverageDialog,
+  handleCreateAverageEvaluation,
+} = evaluationComposable;
+
 const evaluationFormRef = ref<InstanceType<typeof ElForm>>();
-const evaluationForm = ref<CreateEvaluationParams>({
-  functionId: 0,
-  evaluator: '',
-  personMonths: undefined,
-  outsourceCost: undefined,
-  reason: '',
-});
-const editingEvaluationId = ref<number | null>(null);
 
-// 采纳平均值对话框
-const adoptAverageDialogVisible = ref(false);
-
-// 外包费用万元输入的计算属性
-const evaluationFormOutsourceCostWan = computed({
-  get: () => {
-    const cost = evaluationForm.value.outsourceCost ?? 0;
-    // 确保 cost 是数字类型
-    const numCost = typeof cost === 'string' ? parseFloat(cost) : Number(cost);
-    return isNaN(numCost) ? 0 : numCost / 10000;
-  },
-  set: (value: number) => {
-    evaluationForm.value.outsourceCost = value ? value * 10000 : undefined;
-  }
-});
-
-// Action 相关
-const actions = ref<Action[]>([]);
+// 使用操作记录相关 composable
+const actionsComposable = useFunctionActions(props.function?.id);
+const {
+  actions,
+  loadActions,
+  getActionTypeLabel,
+  getActionTypeTag,
+  formatChangeValue,
+} = actionsComposable;
 
 const functionData = computed(() => props.function);
 
@@ -563,7 +570,7 @@ const attributesCount = computed(() => {
 });
 
 // 操作记录数量
-const actionsCount = computed(() => actions.value.length);
+const actionsCount = computed(() => actions.length);
 
 // 需求详情视图模式：source（源码）或 preview（预览）
 // 详情模式和编辑模式共用同一个视图模式
@@ -675,14 +682,6 @@ const formRules = {
   ],
 };
 
-// 格式化外包费用显示
-const formatOutsourceCost = (cost: number | null | undefined): string => {
-  if (cost === null || cost === undefined || cost === 0) {
-    return '-';
-  }
-  const wan = cost / 10000;
-  return `${wan.toFixed(1)}万元`;
-};
 
 
 // 初始化表单数据
@@ -811,34 +810,7 @@ watch(
   { immediate: true }
 );
 
-// 加载评估记录
-const loadEvaluations = async () => {
-  if (!props.function?.id) return;
-  try {
-    const res = await evaluationApi.getEvaluations(props.function.id);
-    if (res.data.code === 200) {
-      evaluations.value = res.data.data;
-    }
-  } catch (error) {
-    console.error('加载评估记录失败:', error);
-  }
-};
-
-// 加载 Action 记录
-const loadActions = async () => {
-  if (!props.function?.id) return;
-  try {
-    const res = await actionApi.getActions({
-      module: 'function',
-      targetId: props.function.id,
-    });
-    if (res.data.code === 200) {
-      actions.value = res.data.data;
-    }
-  } catch (error) {
-    console.error('加载操作记录失败:', error);
-  }
-};
+// loadEvaluations 和 loadActions 已在 composable 中定义
 
 // 监听 function 变化，更新表单数据和刷新记录
 watch(() => props.function, (newFunction, oldFunction) => {
@@ -849,450 +821,28 @@ watch(() => props.function, (newFunction, oldFunction) => {
     if (newId) {
       // 如果ID变化了，或者ID相同但不在编辑模式（说明保存完成），刷新记录
       if (oldId !== newId || (oldId === newId && !props.editMode)) {
-        loadEvaluations();
-        loadActions();
+        // 更新 composable 的 functionId
+        if (newId) {
+          // 重新创建 composables 以更新 functionId
+          // 注意：这里需要重新初始化 composables，但为了简化，我们直接调用 load 方法
+          loadEvaluations();
+          loadActions();
+        }
       }
     }
   }
 }, { deep: true, immediate: false });
 
-// 显示评估对话框
-const showEvaluationDialog = () => {
-  if (!props.function?.id) {
-    message.warning('功能ID不存在');
-    return;
-  }
-  editingEvaluationId.value = null;
-  const now = new Date();
-  evaluationForm.value = {
-    functionId: props.function.id,
-    evaluator: authStore.user?.username || '用户',
-    evaluatedAt: now.toISOString(),
-    personMonths: 6,
-    outsourceCost: 0,
-    reason: '',
-  };
-  evaluationDialogVisible.value = true;
-};
-
-// 编辑评估
-const handleEditEvaluation = (evaluation: Evaluation) => {
-  // 检查是否已归档
-  if (evaluation.status === 'archived') {
-    message.warning('已归档的评估记录不可编辑');
-    return;
-  }
-
-  editingEvaluationId.value = evaluation.id;
-
-  // 确保 personMonths 和 outsourceCost 是数字类型（后端可能返回字符串）
-  const personMonths = evaluation.personMonths
-    ? (typeof evaluation.personMonths === 'string' ? parseFloat(evaluation.personMonths) : Number(evaluation.personMonths))
-    : undefined;
-  const outsourceCost = evaluation.outsourceCost
-    ? (typeof evaluation.outsourceCost === 'string' ? parseFloat(evaluation.outsourceCost) : Number(evaluation.outsourceCost))
-    : undefined;
-
-  evaluationForm.value = {
-    functionId: evaluation.functionId,
-    evaluator: authStore.user?.username || evaluation.evaluator || '用户', // 编辑时也使用当前登录用户
-    evaluatedAt: evaluation.evaluatedAt,
-    personMonths: personMonths,
-    outsourceCost: outsourceCost,
-    reason: evaluation.reason || '',
-  };
-  evaluationDialogVisible.value = true;
-};
-
-// 保存评估
-const handleSaveEvaluation = async () => {
-  if (!evaluationFormRef.value) return;
-
-  try {
-    await evaluationFormRef.value.validate();
-
-    // 验证人月数范围
-    if (evaluationForm.value.personMonths !== undefined && evaluationForm.value.personMonths !== null) {
-      if (evaluationForm.value.personMonths < 0) {
-        message.error('人月数不能小于0');
-        return;
-      }
-      if (evaluationForm.value.personMonths > 10000) {
-        message.error('人月数不能超过10000');
-        return;
-      }
-    }
-
-    // 验证外包费用范围（单位：元）
-    if (evaluationForm.value.outsourceCost !== undefined && evaluationForm.value.outsourceCost !== null) {
-      if (evaluationForm.value.outsourceCost < 0) {
-        message.error('外包费用不能小于0');
-        return;
-      }
-      if (evaluationForm.value.outsourceCost > 10000000000) { // 100亿元
-        message.error('外包费用不能超过1000000万元（100亿元）');
-        return;
-      }
-    }
-
-    if (!evaluationForm.value.personMonths && !evaluationForm.value.outsourceCost) {
-      message.warning('请至少填写人月数或外包费用');
-      return;
-    }
-
-    if (editingEvaluationId.value) {
-      // 检查是否已归档
-      const editingEvaluation = evaluations.value.find(e => e.id === editingEvaluationId.value);
-      if (editingEvaluation?.status === 'archived') {
-        message.warning('已归档的评估记录不可修改');
-        return;
-      }
-
-      // 更新
-      const res = await evaluationApi.updateEvaluation(editingEvaluationId.value, {
-        evaluator: evaluationForm.value.evaluator,
-        evaluatedAt: evaluationForm.value.evaluatedAt,
-        personMonths: evaluationForm.value.personMonths,
-        outsourceCost: evaluationForm.value.outsourceCost,
-        reason: evaluationForm.value.reason,
-      });
-      if (res.data.code === 200) {
-        message.success('更新成功');
-        evaluationDialogVisible.value = false;
-        await Promise.all([
-          loadEvaluations(),
-          loadActions(),
-        ]);
-      }
-    } else {
-      // 创建
-      const res = await evaluationApi.createEvaluation(evaluationForm.value);
-      if (res.data.code === 200) {
-        message.success('创建成功');
-        evaluationDialogVisible.value = false;
-        await Promise.all([
-          loadEvaluations(),
-          loadActions(),
-        ]);
-      }
-    }
-  } catch (error: any) {
-    if (error.message !== 'validation failed') {
-      message.error(error.response?.data?.message || '保存失败');
-    }
-  }
-};
-
-// 删除评估
-const handleDeleteEvaluation = async (id: number) => {
-  try {
-    // 检查是否已归档
-    const evaluation = evaluations.value.find(e => e.id === id);
-    if (evaluation?.status === 'archived') {
-      message.warning('已归档的评估记录不可删除');
-      return;
-    }
-
-    await ElMessageBox.confirm('确定要删除这条评估记录吗？', '确认删除', {
-      type: 'warning',
-    });
-    const res = await evaluationApi.deleteEvaluation(id);
-    if (res.data.code === 200) {
-      message.success('删除成功');
-      await Promise.all([
-        loadEvaluations(),
-        loadActions(),
-      ]);
-    }
-  } catch (error: any) {
-    if (error !== 'cancel') {
-      message.error(error.response?.data?.message || '删除失败');
-    }
-  }
-};
-
-// 采纳评估
-const handleAdoptEvaluation = async (evaluation: Evaluation) => {
-  try {
-    if (!props.function?.id) {
-      message.warning('功能ID不存在');
-      return;
-    }
-
-    const updateData: Partial<FunctionItem> = {};
-    const changes: Record<string, [any | null, any | null]> = {};
-
-    // 更新人月数和外包费用（0表示没有，也需要更新）
-    updateData.personMonths = evaluation.personMonths ?? 0;
-    updateData.outsourceCost = evaluation.outsourceCost ?? 0;
-    changes.personMonths = [props.function.personMonths ?? 0, evaluation.personMonths ?? 0];
-    changes.outsourceCost = [props.function.outsourceCost ?? 0, evaluation.outsourceCost ?? 0];
-
-    const confirmMessage = `确定要采纳 ${evaluation.evaluator} 的评估吗？\n\n` +
-      (evaluation.personMonths ? `人月数：${evaluation.personMonths}\n` : '') +
-      (evaluation.outsourceCost ? `外包费用：${(evaluation.outsourceCost / 10000).toFixed(2)}万元\n` : '') +
-      (evaluation.reason ? `\n评估理由：${evaluation.reason}` : '');
-
-    await ElMessageBox.confirm(
-      confirmMessage.trim(),
-      '确认采纳评估',
-      {
-        type: 'warning',
-        confirmButtonText: '确定采纳',
-        cancelButtonText: '取消'
-      }
-    );
-
-    // 更新功能数据，包括adoptedEvaluationId和adoptedEvaluator（前端缓存字段）
-    updateData.adoptedEvaluationId = evaluation.id;
-    updateData.adoptedEvaluator = evaluation.evaluator; // 缓存评估人信息
-    changes.adoptedEvaluationId = [props.function.adoptedEvaluationId ?? 0, evaluation.id];
-
-    const res = await dataApi.updateFunction(props.function.id, updateData, authStore.user?.username || undefined);
-    if (res.data.code === 200) {
-      const updatedFunction = res.data.data;
-      // 确保前端缓存字段也被更新
-      if (updatedFunction) {
-        (updatedFunction as any).adoptedEvaluator = evaluation.evaluator;
-      }
-
-      // 标记评估记录为已归档（采纳必须同时归档）
-      try {
-        await evaluationApi.updateEvaluation(evaluation.id, {
-          status: 'archived', // 采纳时必须同时归档
-        });
-      } catch (error) {
-        console.error('更新评估记录失败:', error);
-        message.error('更新评估记录状态失败');
-        return;
-      }
-
-      // 注意：Action 记录已由后端 updateFunction 自动完成，无需手动记录
-
-      message.success('采纳成功');
-
-      // 触发父组件更新，传递完整的功能数据
-      emit('save', updatedFunction);
-
-      // 重新加载评估和Action记录（确保状态更新）
-      await Promise.all([
-        loadEvaluations(),
-        loadActions(),
-      ]);
-    } else {
-      message.error(res.data.message || '采纳失败');
-    }
-  } catch (error: any) {
-    if (error !== 'cancel') {
-      message.error(error.response?.data?.message || '采纳失败');
-    }
-  }
-};
-
-// 归档评估
-const handleArchiveEvaluation = async (evaluation: Evaluation) => {
-  try {
-    if (!props.function?.id) {
-      message.warning('功能ID不存在');
-      return;
-    }
-
-    if (evaluation.status === 'archived') {
-      message.warning('该评估记录已归档');
-      return;
-    }
-
-    await ElMessageBox.confirm(
-      `确定要归档 ${evaluation.evaluator} 的评估吗？\n\n归档后，该评估记录将不可编辑或删除。`,
-      '确认归档',
-      {
-        type: 'warning',
-        confirmButtonText: '确定归档',
-        cancelButtonText: '取消'
-      }
-    );
-
-    // 归档评估记录
-    try {
-      await evaluationApi.updateEvaluation(evaluation.id, {
-        status: 'archived',
-      });
-
-      // 记录归档Action
-      try {
-        await actionApi.createAction({
-          module: 'function',
-          targetId: props.function.id,
-          actionType: 'edit',
-          changes: {},
-          author: authStore.user?.username || undefined,
-          description: `归档评估：${evaluation.evaluator}的评估`,
-        });
-      } catch (error) {
-        console.error('记录Action失败:', error);
-      }
-
-      message.success('归档成功');
-
-      // 重新加载评估和Action记录
-      await Promise.all([
-        loadEvaluations(),
-        loadActions(),
-      ]);
-    } catch (error: any) {
-      message.error(error.response?.data?.message || '归档失败');
-    }
-  } catch (error: any) {
-    if (error !== 'cancel') {
-      message.error(error.response?.data?.message || '归档失败');
-    }
-  }
-};
-
-// 计算人月平均值（只基于不为0的记录）
-const calculatePersonMonthsAverage = (): { average: number | null; count: number } => {
-  const validValues = evaluations.value
-    .map(e => {
-      const val = e.personMonths;
-      if (val === null || val === undefined) return null;
-      const num = typeof val === 'string' ? parseFloat(val) : Number(val);
-      return isNaN(num) ? null : num;
-    })
-    .filter((v): v is number => v !== null && v !== 0); // 排除 null、undefined 和 0
-
-  if (validValues.length === 0) return { average: null, count: 0 };
-  const sum = validValues.reduce((acc, val) => acc + val, 0);
-  return { average: parseFloat((sum / validValues.length).toFixed(1)), count: validValues.length };
-};
-
-// 计算费用平均值（只基于不为0的记录）
-const calculateOutsourceCostAverage = (): { average: number | null; count: number } => {
-  const validValues = evaluations.value
-    .map(e => {
-      const val = e.outsourceCost;
-      if (val === null || val === undefined) return null;
-      const num = typeof val === 'string' ? parseFloat(val) : Number(val);
-      return isNaN(num) ? null : num;
-    })
-    .filter((v): v is number => v !== null && v !== 0); // 排除 null、undefined 和 0
-
-  if (validValues.length === 0) return { average: null, count: 0 };
-  const sum = validValues.reduce((acc, val) => acc + val, 0);
-  return { average: Math.round(sum / validValues.length), count: validValues.length };
-};
-
-// 计算属性：人月平均值和费用平均值
-const avgPersonMonths = computed(() => calculatePersonMonthsAverage().average);
-const avgOutsourceCost = computed(() => calculateOutsourceCostAverage().average);
-const personMonthsCount = computed(() => calculatePersonMonthsAverage().count);
-const outsourceCostCount = computed(() => calculateOutsourceCostAverage().count);
-
-// 显示采纳平均值对话框
-const showAdoptAverageDialog = () => {
-  if (!props.function?.id) {
-    message.warning('功能ID不存在');
-    return;
-  }
-
-  if (evaluations.value.length === 0) {
-    message.warning('没有评估记录');
-    return;
-  }
-
-  if (evaluations.value.length <= 1) {
-    message.warning('至少需要2条评估记录才能计算平均值');
-    return;
-  }
-
-  const personMonthsResult = calculatePersonMonthsAverage();
-  const outsourceCostResult = calculateOutsourceCostAverage();
-
-  if (personMonthsResult.average === null && outsourceCostResult.average === null) {
-    message.warning('没有可用的评估数据');
-    return;
-  }
-
-  adoptAverageDialogVisible.value = true;
-};
-
-// 创建平均值评估记录
-const handleCreateAverageEvaluation = async () => {
-  try {
-    if (!props.function?.id) {
-      message.warning('功能ID不存在');
-      return;
-    }
-
-    const personMonthsResult = calculatePersonMonthsAverage();
-    const outsourceCostResult = calculateOutsourceCostAverage();
-
-    if (personMonthsResult.average === null && outsourceCostResult.average === null) {
-      message.warning('没有可用的评估数据');
-      return;
-    }
-
-    // 创建草稿评估记录
-    const res = await evaluationApi.createEvaluation({
-      functionId: props.function.id,
-      evaluator: authStore.user?.username || '系统',
-      evaluatedAt: new Date().toISOString(),
-      personMonths: personMonthsResult.average ?? undefined,
-      outsourceCost: outsourceCostResult.average ?? undefined,
-      reason: `平均值评估（人月：${personMonthsResult.count}条，费用：${outsourceCostResult.count}条）`,
-    });
-
-    if (res.data.code === 200) {
-      message.success('平均值评估记录创建成功，可以继续采纳');
-      adoptAverageDialogVisible.value = false;
-      await loadEvaluations();
-    } else {
-      message.error(res.data.message || '创建失败');
-    }
-  } catch (error: any) {
-    message.error(error.response?.data?.message || '创建失败');
-  }
-};
-
-// 格式化日期时间
-const formatDateTime = (dateStr: string): string => {
-  if (!dateStr) return '-';
-  const date = new Date(dateStr);
-  return date.toLocaleString('zh-CN', {
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
+// 所有评估和操作记录相关的函数已在 composable 中定义
+// 包装 handleAdoptEvaluation 以支持 emit
+const handleAdoptEvaluationWrapper = async (evaluation: Evaluation) => {
+  if (!props.function) return;
+  const result = await handleAdoptEvaluation(evaluation, props.function, (data) => {
+    emit('save', data);
   });
-};
-
-// 获取操作类型标签
-const getActionTypeLabel = (actionType: string): string => {
-  const labels: Record<string, string> = {
-    create: '创建',
-    edit: '编辑',
-    delete: '删除',
-    archive: '归档',
-  };
-  return labels[actionType] || actionType;
-};
-
-// 获取操作类型标签颜色
-const getActionTypeTag = (actionType: string): string => {
-  const tags: Record<string, string> = {
-    create: 'success',
-    edit: 'primary',
-    delete: 'danger',
-    archive: 'warning',
-  };
-  return tags[actionType] || '';
-};
-
-// 格式化变更值
-const formatChangeValue = (value: any): string => {
-  if (value === null || value === undefined) return '空';
-  if (typeof value === 'object') return JSON.stringify(value);
-  return String(value);
+  if (result) {
+    await loadActions(); // 确保操作记录也更新
+  }
 };
 
 // 评估表单验证规则

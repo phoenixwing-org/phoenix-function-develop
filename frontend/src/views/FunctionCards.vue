@@ -628,13 +628,7 @@ const formData = ref<Partial<FunctionItem>>({
 });
 
 // 格式化外包费用显示（元转万元，保留1位小数）
-const formatOutsourceCost = (cost: number | null | undefined): string => {
-  if (cost === null || cost === undefined || cost === 0) {
-    return '-';
-  }
-  const wan = cost / 10000;
-  return `${wan.toFixed(1)}万元`;
-};
+import { formatOutsourceCost } from '../utils/format';
 
 // 外包费用万元输入的计算属性（用于编辑对话框）
 const formDataOutsourceCostWan = computed({

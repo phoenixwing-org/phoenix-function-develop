@@ -109,7 +109,7 @@
                       <span v-if="!showOnlyOutsource && hasOutsourceCost(item)" class="outsource-icon"
                         title="有外包费用">¥</span>
                       <span v-if="showOnlyOutsource && hasOutsourceCost(item)" class="outsource-cost">
-                        ¥{{ formatOutsourceCost(item.outsourceCost) }}万
+                        ¥{{ formatOutsourceCost(item.outsourceCost, false) }}万
                       </span>
                       <span v-if="showPersonMonths && item.personMonths != null" class="person-months">
                         ({{ formatPersonMonths(item.personMonths) }}月)
@@ -823,31 +823,11 @@ const handleColGroupChange = () => {
   (tabStore as any).setColGroupBy(colGroupBy.value);
 };
 
-// 格式化人月数显示
-const formatPersonMonths = (personMonths: number | string | null | undefined): string => {
-  if (personMonths == null || personMonths === '') return '';
-  // 转换为数字
-  const num = typeof personMonths === 'string' ? parseFloat(personMonths) : personMonths;
-  if (isNaN(num)) return '';
-  // 如果是整数，不显示小数；如果有小数，保留1位小数
-  if (Number.isInteger(num)) {
-    return num.toString();
-  }
-  return num.toFixed(1);
-};
+import { formatPersonMonths, formatOutsourceCost } from '../utils/format';
 
 // 判断是否有外包费用
 const hasOutsourceCost = (item: FunctionItem): boolean => {
   return (item.outsourceCost ?? 0) > 0;
-};
-
-// 格式化外包费用显示（元转万元，保留1位小数）
-const formatOutsourceCost = (cost: number | null | undefined): string => {
-  if (cost === null || cost === undefined || cost === 0) {
-    return '0.0';
-  }
-  const wan = cost / 10000;
-  return wan.toFixed(1);
 };
 
 // 外包费用万元输入的计算属性（用于编辑对话框）

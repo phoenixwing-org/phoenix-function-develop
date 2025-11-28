@@ -76,12 +76,12 @@
             </el-table-column>
             <el-table-column prop="createdAt" label="创建时间" width="180">
               <template #default="{ row }">
-                {{ formatDate(row.createdAt) }}
+                {{ formatDateUtil(row.createdAt) }}
               </template>
             </el-table-column>
             <el-table-column prop="updatedAt" label="更新时间" width="180">
               <template #default="{ row }">
-                {{ formatDate(row.updatedAt) }}
+                {{ formatDateUtil(row.updatedAt) }}
               </template>
             </el-table-column>
             <el-table-column label="操作" width="300" fixed="right" v-if="hasAnyPermission(['users.update', 'users.approve', 'users.resetPassword', 'users.delete'])">
@@ -598,12 +598,7 @@ const handleRestore = async (row: User) => {
   }
 };
 
-// 格式化日期
-const formatDate = (date: string | Date) => {
-  if (!date) return '-';
-  const d = new Date(date);
-  return d.toLocaleString('zh-CN');
-};
+import { formatDate as formatDateUtil } from '../utils/format';
 
 // 获取角色名称
 const getRoleName = (role: string) => {
