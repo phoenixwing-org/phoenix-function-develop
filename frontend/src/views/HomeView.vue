@@ -139,100 +139,119 @@
         </div>
         
         <!-- 只有 active 状态的用户才能看到功能 tab -->
-        <el-tabs v-if="(authStore as any).isActive" v-model="activeTab" @tab-change="handleTabChangeWithCheck">
-          <el-tab-pane name="list">
-            <template #label>
-              <span class="tab-label">
-                <el-icon><Document /></el-icon>
-                <span>功能列表</span>
-              </span>
-            </template>
-            <FunctionList ref="listRef" />
-          </el-tab-pane>
-          <el-tab-pane name="cards">
-            <template #label>
-              <span class="tab-label">
-                <el-icon><DataAnalysis /></el-icon>
-                <span>功能卡片</span>
-              </span>
-            </template>
-            <FunctionCards ref="cardsRef" />
-          </el-tab-pane>
-          <el-tab-pane name="table">
-            <template #label>
-              <span class="tab-label">
-                <el-icon><Grid /></el-icon>
-                <span>全景图</span>
-              </span>
-            </template>
-            <PanoramaView ref="tableRef" />
-          </el-tab-pane>
-          <el-tab-pane name="analysis">
-            <template #label>
-              <span class="tab-label">
-                <el-icon><DataAnalysis /></el-icon>
-                <span>人员需求分析</span>
-              </span>
-            </template>
-            <FunctionAnalysis ref="analysisRef" :active="activeTab === 'analysis'" />
-          </el-tab-pane>
-          <!-- 需要数据管理相关权限才能看到数据管理 -->
-          <el-tab-pane v-if="hasAnyPermission(['function.import', 'excel.import', 'function.update', 'data.db.init'])" name="data">
-            <template #label>
-              <span class="tab-label">
-                <el-icon><FolderOpened /></el-icon>
-                <span>数据管理</span>
-              </span>
-            </template>
-            <DataManagement ref="dataRef" />
-          </el-tab-pane>
-          <el-tab-pane name="config">
-            <template #label>
-              <span class="tab-label">
-                <el-icon><Setting /></el-icon>
-                <span>配置管理</span>
-              </span>
-            </template>
-            <ConfigManagement ref="configRef" />
-          </el-tab-pane>
-          <el-tab-pane name="plan">
-            <template #label>
-              <span class="tab-label">
-                <el-icon><Calendar /></el-icon>
-                <span>年度计划</span>
-              </span>
-            </template>
-            <PlanSchedule ref="planRef" />
-          </el-tab-pane>
-          <el-tab-pane name="pms">
-            <template #label>
-              <span class="tab-label">
-                <el-icon><Calendar /></el-icon>
-                <span>项目排期管理</span>
-              </span>
-            </template>
-            <PMSView ref="pmsRef" />
-          </el-tab-pane>
-          <!-- 需要用户管理相关权限才能看到用户和权限管理 -->
-          <el-tab-pane v-if="hasPermission('users.list')" name="users">
-            <template #label>
-              <span class="tab-label">
-                <el-icon><User /></el-icon>
-                <span>用户列表</span>
-              </span>
-            </template>
-            <UserList ref="usersRef" />
-          </el-tab-pane>
-          <el-tab-pane v-if="hasPermission('users.list')" name="permissions">
-            <template #label>
-              <span class="tab-label">
-                <el-icon><Setting /></el-icon>
-                <span>权限管理</span>
-              </span>
-            </template>
-            <PermissionManagementView />
-          </el-tab-pane>
-        </el-tabs>
+        <div v-if="(authStore as any).isActive">
+          <!-- 如果没有显示的tab，显示欢迎信息 -->
+          <div v-if="visibleTabs.length === 0" class="welcome-message">
+            <el-empty description="欢迎使用系统">
+              <template #image>
+                <el-icon style="font-size: 80px; color: #409eff;">
+                  <Document />
+                </el-icon>
+              </template>
+              <template #description>
+                <p style="font-size: 16px; color: #606266; margin: 20px 0;">
+                  请从左侧菜单选择功能模块开始使用
+                </p>
+              </template>
+            </el-empty>
+          </div>
+          
+          <!-- Tab标签页 -->
+          <el-tabs v-else v-model="activeTab" @tab-change="handleTabChangeWithCheck" @tab-remove="handleTabRemove">
+            <el-tab-pane v-if="tabStore.isTabVisible('list')" name="list" closable>
+              <template #label>
+                <span class="tab-label">
+                  <el-icon><Document /></el-icon>
+                  <span>功能列表</span>
+                </span>
+              </template>
+              <FunctionList ref="listRef" />
+            </el-tab-pane>
+            <el-tab-pane v-if="tabStore.isTabVisible('cards')" name="cards" closable>
+              <template #label>
+                <span class="tab-label">
+                  <el-icon><DataAnalysis /></el-icon>
+                  <span>功能卡片</span>
+                </span>
+              </template>
+              <FunctionCards ref="cardsRef" />
+            </el-tab-pane>
+            <el-tab-pane v-if="tabStore.isTabVisible('table')" name="table" closable>
+              <template #label>
+                <span class="tab-label">
+                  <el-icon><Grid /></el-icon>
+                  <span>全景图</span>
+                </span>
+              </template>
+              <PanoramaView ref="tableRef" />
+            </el-tab-pane>
+            <el-tab-pane v-if="tabStore.isTabVisible('analysis')" name="analysis" closable>
+              <template #label>
+                <span class="tab-label">
+                  <el-icon><DataAnalysis /></el-icon>
+                  <span>人员需求分析</span>
+                </span>
+              </template>
+              <FunctionAnalysis ref="analysisRef" :active="activeTab === 'analysis'" />
+            </el-tab-pane>
+            <!-- 需要数据管理相关权限才能看到数据管理 -->
+            <el-tab-pane v-if="hasAnyPermission(['function.import', 'excel.import', 'function.update', 'data.db.init']) && tabStore.isTabVisible('data')" name="data" closable>
+              <template #label>
+                <span class="tab-label">
+                  <el-icon><FolderOpened /></el-icon>
+                  <span>数据管理</span>
+                </span>
+              </template>
+              <DataManagement ref="dataRef" />
+            </el-tab-pane>
+            <el-tab-pane v-if="tabStore.isTabVisible('config')" name="config" closable>
+              <template #label>
+                <span class="tab-label">
+                  <el-icon><Setting /></el-icon>
+                  <span>配置管理</span>
+                </span>
+              </template>
+              <ConfigManagement ref="configRef" />
+            </el-tab-pane>
+            <el-tab-pane v-if="tabStore.isTabVisible('plan')" name="plan" closable>
+              <template #label>
+                <span class="tab-label">
+                  <el-icon><Calendar /></el-icon>
+                  <span>年度计划</span>
+                </span>
+              </template>
+              <PlanSchedule ref="planRef" />
+            </el-tab-pane>
+            <el-tab-pane v-if="tabStore.isTabVisible('pms')" name="pms" closable>
+              <template #label>
+                <span class="tab-label">
+                  <el-icon><Calendar /></el-icon>
+                  <span>项目排期管理</span>
+                </span>
+              </template>
+              <PMSView ref="pmsRef" />
+            </el-tab-pane>
+            <!-- 需要用户管理相关权限才能看到用户和权限管理 -->
+            <el-tab-pane v-if="hasPermission('users.list') && tabStore.isTabVisible('users')" name="users" closable>
+              <template #label>
+                <span class="tab-label">
+                  <el-icon><User /></el-icon>
+                  <span>用户列表</span>
+                </span>
+              </template>
+              <UserList ref="usersRef" />
+            </el-tab-pane>
+            <el-tab-pane v-if="hasPermission('users.list') && tabStore.isTabVisible('permissions')" name="permissions" closable>
+              <template #label>
+                <span class="tab-label">
+                  <el-icon><Setting /></el-icon>
+                  <span>权限管理</span>
+                </span>
+              </template>
+              <PermissionManagementView />
+            </el-tab-pane>
+          </el-tabs>
+        </div>
       </el-main>
     </el-container>
   </div>
@@ -316,10 +335,26 @@ const checkUnsavedChanges = (): boolean => {
 
 // Tab 点击处理
 const handleTabClick = async (tabName: string) => {
-  // 直接切换（提示已在 watch 中处理）
+  // 如果tab未显示，先显示它
+  if (!tabStore.isTabVisible(tabName)) {
+    tabStore.showTab(tabName);
+  }
+  // 切换并激活
   activeTab.value = tabName;
   handleTabChange(tabName);
 };
+
+// Tab 关闭处理
+const handleTabRemove = (tabName: string) => {
+  tabStore.hideTab(tabName);
+  // 如果关闭的是当前激活的tab，activeTab会自动切换到其他可见的tab（在store中处理）
+  if (activeTab.value === tabName && tabStore.visibleTabs.length > 0) {
+    activeTab.value = tabStore.visibleTabs[tabStore.visibleTabs.length - 1];
+  }
+};
+
+// 计算可见的tab列表
+const visibleTabs = computed(() => tabStore.visibleTabs);
 
 
 // 监听 activeTab 变化，提示未保存的修改（不阻止切换，因为有前端缓存）
@@ -327,6 +362,11 @@ watch(activeTab, async (newTab, oldTab) => {
   // 如果正在处理切换，跳过（避免重复弹出提示）
   if (isHandlingTabSwitch.value) {
     return;
+  }
+  
+  // 确保新tab在可见列表中（如果不在，则添加）
+  if (newTab && !tabStore.isTabVisible(newTab)) {
+    tabStore.showTab(newTab);
   }
   
   // 如果从全景图切换到其他tab，检查未保存的修改
@@ -426,8 +466,11 @@ onMounted(async () => {
   // 每次页面加载时都强制更新一次配置，确保配置是最新的
   (configStore as any).forceReloadConfig();
   
-  // 恢复上次的标签页
-  activeTab.value = tabStore.activeTab;
+  // 恢复上次的标签页和可见tab列表（从store恢复）
+  // 如果没有任何可见的tab，保持空列表（显示欢迎信息）
+  if (tabStore.visibleTabs.length > 0) {
+    activeTab.value = tabStore.activeTab;
+  }
   
   // 从后端加载数据并缓存（每次刷新主页时都重新加载）
   await loadDataFromBackend();
@@ -639,6 +682,15 @@ const handleLogout = async () => {
   font-size: 14px;
   font-weight: 500;
   color: #303133;
+}
+
+.welcome-message {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  width: 100%;
+  padding: 40px;
 }
 
 </style>
