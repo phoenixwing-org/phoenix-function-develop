@@ -17,12 +17,7 @@
     </template>
 
     <template #titleActions>
-      <el-button v-if="hasPermission('function.view')" type="default" size="small" @click="handleRefresh" title="刷新">
-        <el-icon>
-          <Refresh />
-        </el-icon>
-        刷新
-      </el-button>
+      <RefreshButton @click="handleRefresh" :loading="loading" permission="function.view" />
       <el-button v-if="hasPermission('excel.export')" type="default" size="small" @click="handleExportMD" title="导出为Markdown文档">
         <el-icon>
           <Download />
@@ -446,13 +441,14 @@ import { ref, onMounted, computed, watch } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
 import { adjustHeadingLevels, markdownToHtml } from '../utils/markdown';
-import { Plus, Refresh, ArrowDown, Download } from '@element-plus/icons-vue';
+import { Plus, ArrowDown, Download } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { useAuthStore } from '../stores/authStore';
 import { useOutputStore } from '../stores/outputStore';
 import PhoenixPage from '../components/PhoenixPage.vue';
+import RefreshButton from '../components/RefreshButton.vue';
 import FunctionDetailView from './FunctionDetailView.vue';
 import { dataApi } from '../api/data';
 import type { FunctionItem } from '../api/data';

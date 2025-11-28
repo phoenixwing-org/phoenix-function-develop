@@ -20,12 +20,7 @@
           </el-icon>
           关闭
         </el-button>
-        <el-button v-if="hasPermission('function.view')" type="default" size="small" @click="handleRefresh" title="刷新">
-          <el-icon>
-            <Refresh />
-          </el-icon>
-          刷新
-        </el-button>
+        <RefreshButton @click="handleRefresh" permission="function.view" />
       </template>
       <template v-else>
         <el-button v-if="hasPermission('function.update')" type="primary" @click="handleSave" :disabled="!hasChanges">
@@ -489,7 +484,7 @@
 import { ref, computed, watch, onMounted, nextTick } from 'vue';
 import { ElForm, ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
-import { Edit, Close, Check, Plus, ArrowRight, Refresh, Delete } from '@element-plus/icons-vue';
+import { Edit, Close, Check, Plus, ArrowRight, Delete } from '@element-plus/icons-vue';
 import type { FunctionItem } from '../api/data';
 import { dataApi } from '../api/data';
 import { useConfigStore } from '../stores/configStore';
@@ -498,6 +493,7 @@ import { useOutputStore } from '../stores/outputStore';
 import { evaluationApi, type Evaluation, type CreateEvaluationParams } from '../api/evaluation';
 import { actionApi, type Action } from '../api/action';
 import PhoenixPage from '../components/PhoenixPage.vue';
+import RefreshButton from '../components/RefreshButton.vue';
 import { hasPermission } from '../utils/permission';
 
 interface Props {

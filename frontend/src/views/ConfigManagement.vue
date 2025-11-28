@@ -2,12 +2,7 @@
   <PhoenixPage title="配置管理" :attributes-expanded="attributesExpanded" :attributes-width="420"
     config-key="config-management" @update:attributes-expanded="attributesExpanded = $event">
     <template #titleActions>
-      <el-button v-if="hasPermission('config.view')" type="default" size="small" @click="handleRefresh" title="刷新配置">
-        <el-icon>
-          <Refresh />
-        </el-icon>
-        刷新
-      </el-button>
+      <RefreshButton @click="handleRefresh" permission="config.view" text="刷新配置" />
     </template>
 
     <!-- 主内容区 -->
@@ -417,12 +412,13 @@
 import { ref, reactive, computed, onMounted } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
-import { Refresh, Document, Download, Plus, Upload } from '@element-plus/icons-vue';
+import { Document, Download, Plus, Upload } from '@element-plus/icons-vue';
 import { dataApi } from '../api/data';
 import { useConfigStore } from '../stores/configStore';
 import { DEFAULT_FUNCTION_LIST_COLUMNS } from '../config/columnConfig';
 import { YEAR_OPTIONS, DEFAULT_YEAR_COLORS } from '../config/defaultConfig';
 import PhoenixPage from '../components/PhoenixPage.vue';
+import RefreshButton from '../components/RefreshButton.vue';
 import { hasPermission } from '../utils/permission';
 
 const attributesExpanded = ref(true);

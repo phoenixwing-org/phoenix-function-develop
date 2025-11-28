@@ -53,12 +53,7 @@
           列表
         </el-button>
       </el-button-group>
-      <el-button v-if="hasPermission('plan.view')" type="default" size="small" @click="handleRefresh" title="刷新">
-        <el-icon>
-          <Refresh />
-        </el-icon>
-        刷新
-      </el-button>
+      <RefreshButton @click="handleRefresh" permission="plan.view" />
       <el-button v-if="hasPermission('plan.save')" type="success" @click="handleImport">
         <el-icon>
           <Upload />
@@ -493,6 +488,7 @@ import { usePlanScheduleStore, type PlanItem } from '../stores/planScheduleStore
 import { useAuthStore } from '../stores/authStore';
 import type { FunctionItem } from '../api/data';
 import PhoenixPage from '../components/PhoenixPage.vue';
+import RefreshButton from '../components/RefreshButton.vue';
 import { planScheduleApi } from '../api/planSchedule';
 import { hasPermission } from '../utils/permission';
 

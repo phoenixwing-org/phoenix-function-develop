@@ -1,12 +1,7 @@
 <template>
   <PhoenixPage title="用户列表">
     <template #titleActions>
-      <el-button type="default" size="small" @click="handleRefresh" title="刷新">
-        <el-icon>
-          <Refresh />
-        </el-icon>
-        刷新
-      </el-button>
+      <RefreshButton @click="handleRefresh" :loading="loading" />
       <el-button type="primary" @click="handleCreate" v-if="hasPermission('users.create')">
         <el-icon>
           <Plus />
@@ -276,11 +271,13 @@ import { ref, reactive, computed, onMounted } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import type { FormInstance, FormRules } from 'element-plus';
 import { message } from '../utils/message';
-import { Plus, Refresh, Search } from '@element-plus/icons-vue';
+import { Plus, Search } from '@element-plus/icons-vue';
 import PhoenixPage from '../components/PhoenixPage.vue';
+import RefreshButton from '../components/RefreshButton.vue';
 import { userApi, type User } from '../api/user.ts';
 import { useAuthStore } from '../stores/authStore';
 import { hasPermission, hasAnyPermission } from '../utils/permission';
+import { useTableList } from '../composables/useTableList';
 
 const authStore = useAuthStore();
 const users = ref<User[]>([]);
@@ -301,16 +298,10 @@ const filters = reactive({
   status: '',
 });
 
-const pagination = reactive({
-  page: 1,
-  pageSize: 20,
-  total: 0,
-});
-
-// 表格高度
-const windowHeight = ref(window.innerHeight);
-const tableHeight = computed(() => {
-  return windowHeight.value - 200; // 减去搜索栏、分页栏等高度
+// 使用通用的表格列表 composable
+const { tableHeight, pagination, resetPagination, applyPagination } = useTableList({
+  subtractHeight: 200,
+  defaultPageSize: 20,
 });
 
 const userForm = reactive({
@@ -368,21 +359,18 @@ const filteredUsers = computed(() => {
     );
   }
 
-      // 角色过滤
-      if (filters.role) {
-        result = result.filter((user: User) => user.role === filters.role);
-      }
+  // 角色过滤
+  if (filters.role) {
+    result = result.filter((user: User) => user.role === filters.role);
+  }
 
-      // 状态过滤
-      if (filters.status) {
-        result = result.filter((user: User) => user.status === filters.status);
-      }
+  // 状态过滤
+  if (filters.status) {
+    result = result.filter((user: User) => user.status === filters.status);
+  }
 
-  // 分页
-  pagination.total = result.length;
-  const start = (pagination.page - 1) * pagination.pageSize;
-  const end = start + pagination.pageSize;
-  return result.slice(start, end);
+  // 应用分页
+  return applyPagination(result);
 });
 
 // 加载用户列表
@@ -409,12 +397,12 @@ const handleRefresh = () => {
 
 // 搜索
 const handleSearch = () => {
-  pagination.page = 1;
+  resetPagination();
 };
 
 // 过滤
 const handleFilter = () => {
-  pagination.page = 1;
+  resetPagination();
 };
 
 // 分页变化
@@ -661,20 +649,8 @@ const getStatusTagType = (status: string) => {
   return typeMap[status] || undefined;
 };
 
-// 监听窗口大小变化
-const handleResize = () => {
-  windowHeight.value = window.innerHeight;
-};
-
 onMounted(() => {
   loadUsers();
-  window.addEventListener('resize', handleResize);
-});
-
-// 组件卸载时移除事件监听
-import { onBeforeUnmount } from 'vue';
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', handleResize);
 });
 </script>
 

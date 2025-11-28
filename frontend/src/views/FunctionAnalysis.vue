@@ -2,12 +2,7 @@
   <PhoenixPage title="人员需求分析" :attributes-expanded="attributesExpanded" :attributes-width="320"
     config-key="function-analysis" @update:attributes-expanded="attributesExpanded = $event">
     <template #titleActions>
-      <el-button v-if="hasPermission('function.view')" type="default" size="small" @click="handleRefresh" title="刷新">
-        <el-icon>
-          <Refresh />
-        </el-icon>
-        刷新
-      </el-button>
+      <RefreshButton @click="handleRefresh" permission="function.view" />
     </template>
 
     <template #main>
@@ -190,10 +185,10 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue';
-import { Refresh } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useAnalysisStore } from '../stores/analysisStore';
 import PhoenixPage from '../components/PhoenixPage.vue';
+import RefreshButton from '../components/RefreshButton.vue';
 import { hasPermission } from '../utils/permission';
 import * as echarts from 'echarts';
 
@@ -950,7 +945,7 @@ watch(
   { immediate: false }
 );
 
-// 监听窗口大小变化
+// 监听窗口大小变化（图表专用，不是表格高度）
 const handleResize = () => {
   if (isInitialized.value) {
     try {

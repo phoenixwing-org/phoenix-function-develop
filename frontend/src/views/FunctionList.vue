@@ -17,12 +17,7 @@
     </template>
 
     <template #titleActions>
-      <el-button type="default" size="small" @click="handleRefresh" title="刷新">
-        <el-icon>
-          <Refresh />
-        </el-icon>
-        刷新
-      </el-button>
+      <RefreshButton @click="handleRefresh" :loading="loading" permission="function.view" />
       <!-- 添加功能按钮（需要 function.create 权限） -->
       <el-button v-if="hasPermission('function.create')" type="primary" @click="handleAdd">
         <el-icon>
@@ -377,7 +372,7 @@
 import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
-import { Plus, Refresh, ArrowDown, Document, Edit } from '@element-plus/icons-vue';
+import { Plus, ArrowDown, Document, Edit } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore, type ColumnConfig } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
@@ -385,11 +380,13 @@ import { useAuthStore } from '../stores/authStore';
 import { useOutputStore } from '../stores/outputStore';
 import { DEFAULT_FUNCTION_LIST_COLUMNS } from '../config/columnConfig';
 import PhoenixPage from '../components/PhoenixPage.vue';
+import RefreshButton from '../components/RefreshButton.vue';
 import FunctionDetailView from './FunctionDetailView.vue';
 import SortableTableHeader from '../components/SortableTableHeader.vue';
 import { dataApi } from '../api/data';
 import type { FunctionItem } from '../api/data';
 import { hasPermission } from '../utils/permission';
+import { useTableList } from '../composables/useTableList';
 
 const attributesExpanded = ref(true);
 
@@ -416,17 +413,10 @@ const drawerSize = computed(() => {
   return window.innerWidth * 0.85 + 'px';
 });
 
-// 表格高度（用于固定表头）
-const windowHeight = ref(window.innerHeight);
-const tableHeight = computed(() => {
-  // 计算可用高度：视口高度 - 标题栏(48px) - 分页栏(约80px) - 内边距(40px)
-  return windowHeight.value - 48 - 80 - 40;
+// 使用通用的表格列表 composable
+const { tableHeight } = useTableList({
+  subtractHeight: 48 + 80 + 40, // 标题栏(48px) + 分页栏(约80px) + 内边距(40px)
 });
-
-// 监听窗口大小变化
-const handleResize = () => {
-  windowHeight.value = window.innerHeight;
-};
 
 // 排序状态（从 tabStore 恢复）
 const sortConfig = computed(() => tabStore.functionListSort);
@@ -1213,14 +1203,6 @@ onMounted(async () => {
   if (functionStore.functionList.length === 0) {
     await loadData();
   }
-
-  // 监听窗口大小变化
-  window.addEventListener('resize', handleResize);
-});
-
-onBeforeUnmount(() => {
-  // 移除窗口大小变化监听器
-  window.removeEventListener('resize', handleResize);
 });
 
 // 监听config变化，更新列配置

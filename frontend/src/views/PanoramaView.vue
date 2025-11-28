@@ -30,12 +30,7 @@
         </el-icon>
         截图
       </el-button>
-      <el-button v-if="hasPermission('function.view')" link type="primary" @click="handleRefresh" :loading="loading">
-        <el-icon>
-          <Refresh />
-        </el-icon>
-        刷新数据
-      </el-button>
+      <RefreshButton @click="handleRefresh" :loading="loading" permission="function.view" />
 
     </template>
 
@@ -382,7 +377,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, onUpdated, nextTick, computed, watch } from 'vue';
-import { Refresh, Camera } from '@element-plus/icons-vue';
+import { Camera } from '@element-plus/icons-vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
 import html2canvas from 'html2canvas';
@@ -395,6 +390,7 @@ import { getYearColor, getPanoramaConfig } from '../config/year-color.config';
 import { getContrastColor } from '../utils/color';
 import { calculateModifiedFields, calculateChanges } from '../utils/modification';
 import PhoenixPage from '../components/PhoenixPage.vue';
+import RefreshButton from '../components/RefreshButton.vue';
 import { hasPermission } from '../utils/permission';
 import { dataApi } from '../api/data';
 import { evaluationApi } from '../api/evaluation';

@@ -21,12 +21,7 @@
     </template>
 
     <template #titleActions>
-      <el-button v-if="hasPermission('plan.view')" type="default" size="small" @click="handleRefresh" title="刷新">
-        <el-icon>
-          <Refresh />
-        </el-icon>
-        刷新
-      </el-button>
+      <RefreshButton @click="handleRefresh" permission="plan.view" />
       <el-button v-if="hasPermission('excel.export')" type="primary" @click="exportGanttData">
         <el-icon>
           <Download />
@@ -298,10 +293,11 @@
 <script setup lang="ts">
 import { ref, onMounted, computed, watch, nextTick } from 'vue';
 import { ElMessage } from 'element-plus';
-import { Refresh, Download, ArrowDown, ArrowLeft, ArrowRight } from '@element-plus/icons-vue';
+import { Download, ArrowDown, ArrowLeft, ArrowRight } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { usePlanScheduleStore } from '../stores/planScheduleStore';
 import PhoenixPage from '../components/PhoenixPage.vue';
+import RefreshButton from '../components/RefreshButton.vue';
 import ExcelJS from 'exceljs';
 import { hasPermission } from '../utils/permission';
 
