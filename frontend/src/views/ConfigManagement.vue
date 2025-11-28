@@ -354,7 +354,7 @@
             <span>拉取配置</span>
           </el-button>
 
-          <el-button v-if="hasPermission('config.update')" type="success" @click="handleSave" class="action-button" :loading="saving" :disabled="!hasChanges"
+          <el-button v-if="authStore.isAdmin" type="success" @click="handleSave" class="action-button" :loading="saving" :disabled="!hasChanges"
             size="default">
             <el-icon>
               <Document />
@@ -369,7 +369,7 @@
             <span>备份</span>
           </el-button>
 
-          <el-button v-if="hasPermission('config.update')" type="primary" @click="handleImportJson" class="action-button" size="default">
+          <el-button v-if="authStore.isAdmin" type="primary" @click="handleImportJson" class="action-button" size="default">
             <el-icon>
               <Upload />
             </el-icon>
@@ -415,6 +415,7 @@ import { message } from '../utils/message';
 import { Document, Download, Plus, Upload } from '@element-plus/icons-vue';
 import { dataApi } from '../api/data';
 import { useConfigStore } from '../stores/configStore';
+import { useAuthStore } from '../stores/authStore';
 import { DEFAULT_FUNCTION_LIST_COLUMNS } from '../config/columnConfig';
 import { YEAR_OPTIONS, DEFAULT_YEAR_COLORS } from '../config/defaultConfig';
 import PhoenixPage from '../components/PhoenixPage.vue';
@@ -425,6 +426,7 @@ const attributesExpanded = ref(true);
 const syncing = ref(false);
 const saving = ref(false);
 const fileInput = ref<HTMLInputElement>();
+const authStore = useAuthStore();
 
 
 // 本地配置数据（从数据库加载，初始为空）
