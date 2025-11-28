@@ -1,0 +1,752 @@
+/* FunctionDetailView 样式文件 */
+/* 从 FunctionDetailView.vue 中提取的样式 */
+
+.main-content-scroll {
+  height: 100%;
+  overflow-y: auto;
+  padding: 0px;
+}
+
+.info-card {
+  margin-bottom: 20px;
+}
+
+/* 减少卡片 body 的内边距 */
+.info-card :deep(.el-card__body) {
+  padding: 2px !important;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.card-header-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.card-title {
+  font-size: 16px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.field-hint {
+  font-size: 12px;
+  color: #909399;
+  margin-top: 4px;
+  line-height: 1.4;
+}
+
+.adopted-hint {
+  font-size: 12px;
+  color: #909399;
+  font-style: italic;
+}
+
+.card-hint {
+  font-size: 14px;
+  font-weight: 400;
+  color: #909399;
+  margin-left: 8px;
+}
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.info-item {
+  display: flex;
+  align-items: flex-start;
+}
+
+.info-label {
+  font-weight: 500;
+  color: #606266;
+  min-width: 100px;
+  flex-shrink: 0;
+}
+
+.info-value {
+  color: #303133;
+  word-break: break-word;
+}
+
+.function-name {
+  font-size: 18px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.empty-content {
+  color: #909399;
+  font-style: italic;
+  text-align: center;
+  padding: 20px;
+}
+
+.remark-content {
+  color: #303133;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.requirement-detail-readonly {
+  width: 100%;
+}
+
+.requirement-detail-readonly :deep(.el-textarea__inner) {
+  width: 100%;
+  max-height: 800px;
+  overflow-y: auto;
+  background-color: #f5f7fa;
+  color: #303133;
+  cursor: default;
+  resize: vertical;
+}
+
+.requirement-detail-preview {
+  padding: 16px;
+  min-height: 200px;
+  line-height: 1.6;
+  color: #303133;
+  word-break: break-word;
+}
+
+.requirement-detail-preview :deep(h1),
+.requirement-detail-preview :deep(h2),
+.requirement-detail-preview :deep(h3),
+.requirement-detail-preview :deep(h4),
+.requirement-detail-preview :deep(h5),
+.requirement-detail-preview :deep(h6) {
+  margin-top: 24px;
+  margin-bottom: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.requirement-detail-preview :deep(h1) {
+  font-size: 2em;
+  border-bottom: 1px solid #eaecef;
+  padding-bottom: 0.3em;
+}
+
+.requirement-detail-preview :deep(h2) {
+  font-size: 1.5em;
+  border-bottom: 1px solid #eaecef;
+  padding-bottom: 0.3em;
+}
+
+.requirement-detail-preview :deep(h3) {
+  font-size: 1.25em;
+}
+
+.requirement-detail-preview :deep(h4) {
+  font-size: 1em;
+}
+
+.requirement-detail-preview :deep(p) {
+  margin-bottom: 16px;
+}
+
+.requirement-detail-preview :deep(ul),
+.requirement-detail-preview :deep(ol) {
+  margin-bottom: 16px;
+  padding-left: 2em;
+}
+
+.requirement-detail-preview :deep(li) {
+  margin-bottom: 8px;
+}
+
+.requirement-detail-preview :deep(blockquote) {
+  padding: 0 1em;
+  color: #6a737d;
+  border-left: 0.25em solid #dfe2e5;
+  margin-bottom: 16px;
+}
+
+.requirement-detail-preview :deep(code) {
+  padding: 0.2em 0.4em;
+  margin: 0;
+  font-size: 85%;
+  background-color: rgba(27, 31, 35, 0.05);
+  border-radius: 3px;
+  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, Courier, monospace;
+}
+
+.requirement-detail-preview :deep(pre) {
+  padding: 16px;
+  overflow: auto;
+  font-size: 85%;
+  line-height: 1.45;
+  background-color: #f6f8fa;
+  border-radius: 6px;
+  margin-bottom: 16px;
+}
+
+.requirement-detail-preview :deep(pre code) {
+  display: inline;
+  max-width: auto;
+  padding: 0;
+  margin: 0;
+  overflow: visible;
+  line-height: inherit;
+  word-wrap: normal;
+  background-color: transparent;
+  border: 0;
+}
+
+.requirement-detail-preview :deep(table) {
+  border-spacing: 0;
+  border-collapse: collapse;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.requirement-detail-preview :deep(table th),
+.requirement-detail-preview :deep(table td) {
+  padding: 6px 13px;
+  border: 1px solid #dfe2e5;
+}
+
+.requirement-detail-preview :deep(table th) {
+  font-weight: 600;
+  background-color: #f6f8fa;
+}
+
+.requirement-detail-preview :deep(table tr:nth-child(2n)) {
+  background-color: #f6f8fa;
+}
+
+.requirement-detail-preview :deep(a) {
+  color: #0366d6;
+  text-decoration: none;
+}
+
+.requirement-detail-preview :deep(a:hover) {
+  text-decoration: underline;
+}
+
+.requirement-detail-preview :deep(hr) {
+  height: 0.25em;
+  padding: 0;
+  margin: 24px 0;
+  background-color: #e1e4e8;
+  border: 0;
+}
+
+.requirement-detail-edit-wrapper {
+  width: 100%;
+  min-height: 200px;
+  /* 确保即使内容为空也能看到输入框 */
+}
+
+.requirement-detail-textarea {
+  width: 100%;
+}
+
+.requirement-detail-textarea :deep(.el-textarea__inner) {
+  width: 100%;
+  min-height: 200px;
+  /* 确保即使内容为空也能看到输入框 */
+  max-height: 800px;
+  overflow-y: auto;
+  resize: vertical;
+}
+
+.requirement-detail-preview-edit {
+  min-height: 300px;
+  border: 1px solid #dcdfe6;
+  border-radius: 4px;
+  background-color: #fff;
+  padding: 12px;
+}
+
+.attributes-section {
+  margin-bottom: 16px;
+  /* 匹配 .attributes-section.field-changed 的 padding、margin 和 border，确保高度一致 */
+  padding: 4px;
+  margin: 2px 0;
+  border: 2px solid transparent;
+  /* 透明边框，占用与 .attributes-section.field-changed 相同的空间 */
+  box-sizing: border-box;
+}
+
+.attributes-section h3 {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.attributes-section .info-item-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  gap: 8px;
+}
+
+.attributes-section .info-item-row:last-child {
+  margin-bottom: 0;
+}
+
+.attributes-section .info-label {
+  font-size: 14px;
+  color: #606266;
+  flex-shrink: 0;
+  min-width: 100px;
+  font-weight: 500;
+}
+
+.attributes-section .info-value {
+  font-size: 14px;
+  color: #303133;
+  text-align: right;
+  word-break: break-word;
+  flex: 1;
+}
+
+/* 编辑模式表单样式 */
+.edit-form {
+  padding: 0;
+}
+
+.edit-form .attributes-section {
+  margin-bottom: 0;
+}
+
+.edit-form-item-row {
+  margin-bottom: 10px;
+  /* 匹配 .field-changed 的 padding、margin 和 border，确保高度一致 */
+  padding: 4px;
+  margin: 2px 0;
+  border: 2px solid transparent;
+  /* 透明边框，占用与 .field-changed 相同的空间 */
+  box-sizing: border-box;
+}
+
+.edit-form-item-row :deep(.el-form-item__label) {
+  font-size: 14px;
+  color: #606266;
+  font-weight: 500;
+  padding: 0;
+  line-height: 32px;
+  min-width: 100px;
+  flex-shrink: 0;
+  min-width: 100px;
+}
+
+/* 标记已修改的字段 - 整个框标记 */
+.field-changed {
+  position: relative;
+  background-color: #fffbf0 !important;
+  border: 2px solid #f5a623 !important;
+  border-radius: 4px;
+  /* padding 和 margin 与 .edit-form-item-row 保持一致，确保高度不变 */
+  padding: 4px;
+  margin: 2px 0;
+  box-sizing: border-box;
+}
+
+.field-changed::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background-color: #f5a623;
+  border-radius: 4px 0 0 4px;
+}
+
+/* 扩展属性区域的修改标记 */
+.attributes-section.field-changed {
+  background-color: #fffbf0 !important;
+  border: 2px solid #f5a623 !important;
+  border-radius: 4px;
+  /* padding 和 margin 与 .attributes-section 保持一致，确保高度不变 */
+  padding: 4px;
+  margin: 2px 0;
+  box-sizing: border-box;
+}
+
+/* 标记已修改的输入框 */
+:deep(.input-changed) {
+  border-color: #f5a623 !important;
+  /* 使用更柔和的阴影效果 */
+  box-shadow: 0 0 0 1px rgba(245, 166, 35, 0.2) !important;
+  background-color: #fffbf0 !important;
+}
+
+:deep(.input-changed .el-input__inner),
+:deep(.input-changed .el-textarea__inner),
+:deep(.input-changed .el-input__wrapper) {
+  border-color: #f5a623 !important;
+  background-color: #fffbf0 !important;
+}
+
+:deep(.input-changed.el-input-number),
+:deep(.input-changed.el-select) {
+  border-color: #f5a623 !important;
+  background-color: #fffbf0 !important;
+}
+
+:deep(.input-changed .el-select__wrapper) {
+  background-color: #fffbf0 !important;
+  border-color: #f5a623 !important;
+}
+
+.edit-form-item-row :deep(.el-form-item__content) {
+  flex: 1;
+  margin-left: 0 !important;
+  display: flex;
+  align-items: center;
+}
+
+.edit-form-item-row .info-value {
+  color: #303133;
+  word-break: break-word;
+}
+
+.edit-form-item-row :deep(.el-form-item) {
+  display: flex;
+  align-items: center;
+  margin-bottom: 10px;
+}
+
+.edit-form-item-row:last-child :deep(.el-form-item) {
+  margin-bottom: 0;
+}
+
+.tag-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.json-content {
+  background-color: #f5f5f5;
+  padding: 12px;
+}
+
+.attributes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.attribute-item {
+  display: flex;
+  align-items: flex-start;
+  padding: 8px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+  gap: 8px;
+}
+
+.attribute-key {
+  font-weight: 500;
+  color: #606266;
+  min-width: 100px;
+  flex-shrink: 0;
+}
+
+.attribute-value {
+  color: #303133;
+  word-break: break-word;
+  flex: 1;
+}
+
+.attributes-edit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.attribute-edit-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.card-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.function-detail-page {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+/* 覆盖 drawer body 的默认边距 */
+.function-detail-page :deep(.el-drawer__body),
+:deep(.el-drawer__body) {
+  padding: 0 !important;
+  margin: 0 !important;
+  height: 100%;
+  overflow: hidden;
+}
+
+.function-detail-page :deep(.phoenix-page) {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.function-detail-page :deep(.phoenix-main) {
+  padding: 10;
+}
+
+.function-detail-page :deep(.phoenix-header) {
+  padding: 0 16px;
+}
+
+.function-detail-page :deep(.attributes-content) {
+  padding: 16px;
+}
+
+.detail-tabs {
+  height: 100%;
+}
+
+.detail-tabs :deep(.el-tabs__content) {
+  height: calc(100% - 55px);
+  overflow-y: auto;
+}
+
+.detail-tabs :deep(.el-tab-pane) {
+  height: 100%;
+}
+
+.action-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.action-author {
+  color: #909399;
+  font-size: 14px;
+}
+
+.action-description {
+  color: #303133;
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.action-changes {
+  margin-top: 8px;
+}
+
+.change-item {
+  margin-bottom: 2px;
+  padding: 6px 8px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.change-field {
+  font-weight: 500;
+  color: #606266;
+  flex-shrink: 0;
+}
+
+.change-old {
+  color: #f56c6c;
+  text-decoration: line-through;
+  flex-shrink: 0;
+}
+
+.change-arrow {
+  color: #909399;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.change-new {
+  color: #67c23a;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.average-info {
+  padding: 20px 0;
+}
+
+.average-item {
+  margin-bottom: 24px;
+  padding: 16px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+}
+
+.average-item:last-child {
+  margin-bottom: 0;
+}
+
+.average-label {
+  font-size: 14px;
+  color: #606266;
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+
+.average-value {
+  font-size: 20px;
+  color: #303133;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.average-count {
+  font-size: 12px;
+  color: #909399;
+}
+
+/* 评估记录样式 */
+.evaluations-list {
+  max-height: 400px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.evaluation-item {
+  padding: 10px 12px;
+  margin-bottom: 8px;
+  border: 1px solid #e4e7ed;
+  border-radius: 4px;
+  background: #fafafa;
+  transition: all 0.3s;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.evaluation-item:hover {
+  border-color: #c0c4cc;
+  background: #f5f7fa;
+}
+
+.evaluation-item-adopted {
+  border-color: #e6a23c;
+  background: #fdf6ec;
+}
+
+.evaluation-item-content {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.evaluation-index {
+  font-weight: 600;
+  color: #606266;
+  flex-shrink: 0;
+  min-width: 32px;
+  display: inline-block;
+}
+
+.evaluation-evaluator {
+  font-weight: 500;
+  color: #303133;
+  flex-shrink: 0;
+  min-width: 60px;
+  display: inline-block;
+}
+
+.evaluation-time {
+  font-size: 12px;
+  color: #909399;
+  flex-shrink: 0;
+  min-width: 140px;
+  display: inline-block;
+}
+
+.evaluation-value {
+  font-size: 13px;
+  color: #606266;
+  font-weight: 500;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.evaluation-value-personMonths {
+  min-width: 70px;
+}
+
+.evaluation-value-outsourceCost {
+  min-width: 90px;
+}
+
+.evaluation-reason {
+  font-size: 13px;
+  color: #606266;
+  flex-shrink: 0;
+}
+
+.evaluation-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+/* 操作记录样式（属性面板） */
+.actions-list {
+  max-height: 400px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.action-item {
+  padding: 12px;
+  margin-bottom: 12px;
+  border: 1px solid #e4e7ed;
+  border-radius: 4px;
+  background: #fafafa;
+  transition: all 0.3s;
+}
+
+.action-item:hover {
+  border-color: #c0c4cc;
+  background: #f5f7fa;
+}
+
+.action-time {
+  font-size: 12px;
+  color: #909399;
+  margin-left: auto;
+}
+

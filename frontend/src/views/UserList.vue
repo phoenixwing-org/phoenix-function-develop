@@ -14,36 +14,23 @@
       <div class="user-list">
         <!-- 搜索栏 -->
         <div class="search-bar">
-          <el-input
-            v-model="searchKeyword"
-            placeholder="搜索用户名或真实姓名"
-            style="width: 300px; margin-right: 10px;"
-            clearable
-            @input="handleSearch"
-          >
+          <el-input v-model="searchKeyword" placeholder="搜索用户名或真实姓名" style="width: 300px; margin-right: 10px;" clearable
+            @input="handleSearch">
             <template #prefix>
-              <el-icon><Search /></el-icon>
+              <el-icon>
+                <Search />
+              </el-icon>
             </template>
           </el-input>
-          <el-select
-            v-model="filters.role"
-            placeholder="角色"
-            clearable
-            style="width: 150px; margin-right: 10px;"
-            @change="handleFilter"
-          >
+          <el-select v-model="filters.role" placeholder="角色" clearable style="width: 150px; margin-right: 10px;"
+            @change="handleFilter">
             <el-option label="管理员" value="admin" />
             <el-option label="编辑者" value="editor" />
             <el-option label="查看者" value="viewer" />
             <el-option label="待审批" value="pending" />
           </el-select>
-          <el-select
-            v-model="filters.status"
-            placeholder="状态"
-            clearable
-            style="width: 150px; margin-right: 10px;"
-            @change="handleFilter"
-          >
+          <el-select v-model="filters.status" placeholder="状态" clearable style="width: 150px; margin-right: 10px;"
+            @change="handleFilter">
             <el-option label="激活" value="active" />
             <el-option label="待审批" value="pending" />
             <el-option label="禁用" value="disabled" />
@@ -53,14 +40,7 @@
 
         <!-- 表格容器 -->
         <div class="table-container">
-          <el-table
-            :data="filteredUsers"
-            style="width: 100%;"
-            :height="tableHeight"
-            v-loading="loading"
-            border
-            stripe
-          >
+          <el-table :data="filteredUsers" style="width: 100%;" :height="tableHeight" v-loading="loading" border stripe>
             <el-table-column prop="id" label="ID" width="80" />
             <el-table-column prop="username" label="用户名" width="150" />
             <el-table-column prop="realName" label="真实姓名" width="120" />
@@ -76,59 +56,38 @@
             </el-table-column>
             <el-table-column prop="createdAt" label="创建时间" width="180">
               <template #default="{ row }">
-                {{ formatDate(row.createdAt) }}
+                {{ formatDateUtil(row.createdAt) }}
               </template>
             </el-table-column>
             <el-table-column prop="updatedAt" label="更新时间" width="180">
               <template #default="{ row }">
-                {{ formatDate(row.updatedAt) }}
+                {{ formatDateUtil(row.updatedAt) }}
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="300" fixed="right" v-if="hasAnyPermission(['users.update', 'users.approve', 'users.resetPassword', 'users.delete'])">
+            <el-table-column label="操作" width="300" fixed="right"
+              v-if="hasAnyPermission(['users.update', 'users.approve', 'users.resetPassword', 'users.delete'])">
               <template #default="{ row }">
                 <!-- 已删除的用户只显示恢复按钮 -->
                 <template v-if="row.status === 'deleted'">
-                  <el-button
-                    v-if="hasPermission('users.update')"
-                    type="success"
-                    size="small"
-                    @click="handleRestore(row)"
-                  >
+                  <el-button v-if="hasPermission('users.update')" type="success" size="small"
+                    @click="handleRestore(row)">
                     恢复
                   </el-button>
                 </template>
                 <!-- 未删除的用户显示正常操作按钮 -->
                 <template v-else>
-                  <el-button
-                    v-if="hasPermission('users.approve') && row.status === 'pending'"
-                    type="success"
-                    size="small"
-                    @click="handleApprove(row)"
-                  >
+                  <el-button v-if="hasPermission('users.approve') && row.status === 'pending'" type="success"
+                    size="small" @click="handleApprove(row)">
                     审批
                   </el-button>
-                  <el-button
-                    v-if="hasPermission('users.update')"
-                    type="primary"
-                    size="small"
-                    @click="handleEdit(row)"
-                  >
+                  <el-button v-if="hasPermission('users.update')" type="primary" size="small" @click="handleEdit(row)">
                     编辑
                   </el-button>
-                  <el-button
-                    v-if="hasPermission('users.resetPassword')"
-                    type="warning"
-                    size="small"
-                    @click="handleResetPassword(row)"
-                  >
+                  <el-button v-if="hasPermission('users.resetPassword')" type="warning" size="small"
+                    @click="handleResetPassword(row)">
                     重置密码
                   </el-button>
-                  <el-button
-                    v-if="hasPermission('users.delete')"
-                    type="danger"
-                    size="small"
-                    @click="handleDelete(row)"
-                  >
+                  <el-button v-if="hasPermission('users.delete')" type="danger" size="small" @click="handleDelete(row)">
                     删除
                   </el-button>
                 </template>
@@ -139,51 +98,23 @@
 
         <!-- 分页栏 -->
         <div class="pagination-container">
-          <el-pagination
-            v-model:current-page="pagination.page"
-            v-model:page-size="pagination.pageSize"
-            :total="pagination.total"
-            :page-sizes="[10, 20, 50, 100]"
-            layout="total, sizes, prev, pager, next, jumper"
-            @size-change="handlePageChange"
-            @current-change="handlePageChange"
-          />
+          <el-pagination v-model:current-page="pagination.page" v-model:page-size="pagination.pageSize"
+            :total="pagination.total" :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next, jumper"
+            @size-change="handlePageChange" @current-change="handlePageChange" />
         </div>
       </div>
 
       <!-- 创建/编辑用户对话框 -->
-      <el-dialog
-        v-model="dialogVisible"
-        :title="dialogTitle"
-        width="500px"
-        @close="handleDialogClose"
-      >
-        <el-form
-          :model="userForm"
-          :rules="userFormRules"
-          ref="userFormRef"
-          label-width="100px"
-        >
+      <el-dialog v-model="dialogVisible" :title="dialogTitle" width="500px" @close="handleDialogClose">
+        <el-form :model="userForm" :rules="userFormRules" ref="userFormRef" label-width="100px">
           <el-form-item label="用户名" prop="username">
-            <el-input
-              v-model="userForm.username"
-              :disabled="isEdit"
-              placeholder="请输入用户名"
-            />
+            <el-input v-model="userForm.username" :disabled="isEdit" placeholder="请输入用户名" />
           </el-form-item>
           <el-form-item label="真实姓名" prop="realName">
-            <el-input
-              v-model="userForm.realName"
-              placeholder="请输入真实姓名"
-            />
+            <el-input v-model="userForm.realName" placeholder="请输入真实姓名" />
           </el-form-item>
           <el-form-item label="密码" prop="password" v-if="!isEdit">
-            <el-input
-              v-model="userForm.password"
-              type="password"
-              placeholder="请输入密码"
-              show-password
-            />
+            <el-input v-model="userForm.password" type="password" placeholder="请输入密码" show-password />
           </el-form-item>
           <el-form-item label="角色" prop="role">
             <el-select v-model="userForm.role" placeholder="请选择角色">
@@ -207,11 +138,7 @@
       </el-dialog>
 
       <!-- 审批对话框 -->
-      <el-dialog
-        v-model="approveDialogVisible"
-        title="审批用户"
-        width="400px"
-      >
+      <el-dialog v-model="approveDialogVisible" title="审批用户" width="400px">
         <el-form label-width="100px">
           <el-form-item label="用户名">
             <span>{{ currentUser?.username }}</span>
@@ -234,27 +161,13 @@
       </el-dialog>
 
       <!-- 重置密码对话框 -->
-      <el-dialog
-        v-model="resetPasswordDialogVisible"
-        title="重置密码"
-        width="400px"
-      >
-        <el-form
-          :model="passwordForm"
-          :rules="passwordFormRules"
-          ref="passwordFormRef"
-          label-width="100px"
-        >
+      <el-dialog v-model="resetPasswordDialogVisible" title="重置密码" width="400px">
+        <el-form :model="passwordForm" :rules="passwordFormRules" ref="passwordFormRef" label-width="100px">
           <el-form-item label="用户名">
             <span>{{ currentUser?.username }}</span>
           </el-form-item>
           <el-form-item label="新密码" prop="password">
-            <el-input
-              v-model="passwordForm.password"
-              type="password"
-              placeholder="请输入新密码"
-              show-password
-            />
+            <el-input v-model="passwordForm.password" type="password" placeholder="请输入新密码" show-password />
           </el-form-item>
         </el-form>
         <template #footer>
@@ -598,12 +511,7 @@ const handleRestore = async (row: User) => {
   }
 };
 
-// 格式化日期
-const formatDate = (date: string | Date) => {
-  if (!date) return '-';
-  const d = new Date(date);
-  return d.toLocaleString('zh-CN');
-};
+import { formatDate as formatDateUtil } from '../utils/format';
 
 // 获取角色名称
 const getRoleName = (role: string) => {
@@ -674,4 +582,3 @@ onMounted(() => {
   justify-content: flex-end;
 }
 </style>
-

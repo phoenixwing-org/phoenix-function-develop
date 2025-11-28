@@ -1,0 +1,243 @@
+/**
+ * 通用列表视图样式
+ * 用于 UserList, FunctionList, FunctionCards 等列表视图
+ */
+
+/* 搜索栏 */
+.search-bar {
+  margin-bottom: 20px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* 表格容器 */
+.table-container {
+  margin-bottom: 20px;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.table-container :deep(.el-table) {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.table-container :deep(.el-table__header-wrapper) {
+  flex-shrink: 0;
+}
+
+.table-container :deep(.el-table__body-wrapper) {
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* 分页容器 */
+.pagination-container {
+  flex-shrink: 0;
+  padding: 20px 0;
+  display: flex;
+  justify-content: flex-end;
+  background-color: #fff;
+  width: 100%;
+}
+
+/* 属性面板通用样式 */
+.attributes-panel {
+  width: 100%;
+  min-width: fit-content;
+}
+
+.attributes-panel h3 {
+  margin: 0 0 15px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.attributes-section {
+  flex-shrink: 0;
+  margin-bottom: 10px;
+}
+
+.collapsible-section {
+  margin-bottom: 10px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+  padding: 2px 0;
+  transition: background-color 0.2s;
+  border-radius: 4px;
+  padding-left: 8px;
+  padding-right: 8px;
+  margin: -8px -8px 2px -8px;
+}
+
+.section-header:hover {
+  background-color: #f5f7fa;
+}
+
+.section-header h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+  flex: 1;
+}
+
+.collapse-icon {
+  font-size: 14px;
+  color: #909399;
+  transition: transform 0.3s;
+  flex-shrink: 0;
+}
+
+.collapse-icon.expanded {
+  transform: rotate(180deg);
+}
+
+.section-content {
+  padding-top: 8px;
+}
+
+/* 统计项 */
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 1px;
+  padding: 2px 0;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: #606266;
+}
+
+.stat-value {
+  font-size: 13px;
+  font-weight: 500;
+  color: #303133;
+}
+
+/* 设置项 */
+.setting-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 8px 0;
+}
+
+.setting-label {
+  font-size: 13px;
+  color: #606266;
+  margin-right: 10px;
+}
+
+/* 筛选信息 */
+.filter-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.filter-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 0;
+}
+
+.filter-label {
+  font-size: 13px;
+  color: #606266;
+}
+
+.no-filter {
+  padding: 8px 0;
+  text-align: center;
+}
+
+/* 筛选控件组 */
+.filter-control-group {
+  margin-bottom: 5px;
+}
+
+.filter-control-group-inline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.filter-control-label {
+  font-size: 13px;
+  color: #606266;
+  margin-bottom: 4px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.filter-control-group-inline .filter-control-label {
+  margin-bottom: 0;
+}
+
+.filter-control-group :deep(.el-checkbox-group) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.filter-control-group-inline :deep(.el-checkbox-group) {
+  flex-direction: row;
+  gap: 12px;
+}
+
+.filter-control-group :deep(.el-checkbox) {
+  margin-right: 0;
+}
+
+.filter-select {
+  flex: 1;
+  min-width: 0;
+}
+
+.filter-control-group-inline .filter-select {
+  width: auto;
+}
+
+.filter-control-group-inline :deep(.el-select) {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 属性面板按钮样式 */
+.attributes-panel .el-button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 0 !important;
+}
+
+.attributes-panel .el-button .el-icon {
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
+.attributes-panel .el-button span {
+  flex: 1;
+  text-align: left;
+}
+
