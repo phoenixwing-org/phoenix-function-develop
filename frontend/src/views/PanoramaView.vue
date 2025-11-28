@@ -102,8 +102,8 @@
                       :key="`${row}-${col}-${index}-${item.id ?? item.function ?? 'item'}`" class="function-tag" :style="{
                         backgroundColor: getYearColor(item.targetYear),
                         color: getContrastColor(getYearColor(item.targetYear))
-                      }" :draggable="hasPermission('function.update')" @dragstart="handleDragStart(item, $event)" @dragend="handleDragEnd"
-                      @dblclick="hasPermission('function.update') && handleTagClick(item)">
+                      }" :draggable="hasPermission('function.update')" @dragstart="handleDragStart(item, $event)"
+                      @dragend="handleDragEnd" @dblclick="hasPermission('function.update') && handleTagClick(item)">
                       <span v-if="getTagIconForItem(item.tag)" class="tag-icon">{{ getTagIconForItem(item.tag) }}</span>
                       <span class="tag-text">{{ item.function }}</span>
                       <span v-if="!showOnlyOutsource && hasOutsourceCost(item)" class="outsource-icon"
@@ -229,10 +229,12 @@
             <div style="display: flex; flex-direction: column; gap: 8px;">
               <span>有 {{ (modificationStore as any).modificationCount }} 条未保存的修改</span>
               <div style="display: flex; gap: 8px;">
-                <el-button v-if="hasPermission('function.update')" type="primary" size="small" @click="handleSaveAllChanges" style="flex: 1;">
+                <el-button v-if="hasPermission('function.update')" type="primary" size="small"
+                  @click="handleSaveAllChanges" style="flex: 1;">
                   保存所有修改
                 </el-button>
-                <el-button v-if="hasPermission('function.update')" type="danger" size="small" @click="handleRevertAllChanges" style="flex: 1;">
+                <el-button v-if="hasPermission('function.update')" type="danger" size="small"
+                  @click="handleRevertAllChanges" style="flex: 1;">
                   撤销修改
                 </el-button>
               </div>
@@ -250,7 +252,7 @@
               <span v-for="change in getFieldChanges(id, updateData)" :key="change.key" class="field-change">
                 {{ change.label }}:
                 <span style="text-decoration: line-through; color: #909399; margin-right: 4px;">{{ change.oldValue
-                }}</span>
+                  }}</span>
                 <span style="margin: 0 4px;">→</span>
                 <span style="color: #67c23a; font-weight: bold;">{{ change.newValue }}</span>
               </span>
@@ -368,7 +370,8 @@
 
     <template #footer>
       <el-button @click="batchEvaluationDialogVisible = false">取消</el-button>
-      <el-button v-if="hasPermission('evaluation.create')" type="primary" @click="handleBatchEvaluation" :disabled="!batchEvaluationForm.reason?.trim()">
+      <el-button v-if="hasPermission('evaluation.create')" type="primary" @click="handleBatchEvaluation"
+        :disabled="!batchEvaluationForm.reason?.trim()">
         确定并继续保存
       </el-button>
     </template>
@@ -377,6 +380,8 @@
 
 <script setup lang="ts">
 import { Camera } from '@element-plus/icons-vue';
+import PhoenixPage from '../components/PhoenixPage.vue';
+import RefreshButton from '../components/RefreshButton.vue';
 import { usePanoramaView } from './PanoramaView';
 
 // 使用提取的业务逻辑

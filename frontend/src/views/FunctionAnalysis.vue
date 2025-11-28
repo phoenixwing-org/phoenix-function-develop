@@ -184,11 +184,36 @@
 </template>
 
 <script setup lang="ts">
+import PhoenixPage from '../components/PhoenixPage.vue';
+import RefreshButton from '../components/RefreshButton.vue';
 import { useFunctionAnalysis } from './FunctionAnalysis';
 
 // 使用提取的业务逻辑
-// TODO: 需要手动解构所有需要的变量和方法
-const { refresh, initCharts } = useFunctionAnalysis();
+const {
+  attributesExpanded,
+  barChartRef,
+  pieChartRef,
+  developGroupChartRef,
+  selectedYear,
+  chartDisplayType,
+  barChartUnit,
+  barChartMode,
+  barChartShowLabel,
+  yearStatistics,
+  totalPersonMonths,
+  functionCountWithData,
+  yearCount,
+  averagePerYear,
+  availableYears,
+  developGroupStatistics,
+  formatPercentage,
+  getDisplayTypeLabel,
+  updateBarChart,
+  updateDevelopGroupChart,
+  handleRefresh,
+  refresh,
+  initCharts,
+} = useFunctionAnalysis();
 
 // 暴露方法供父组件调用
 defineExpose({

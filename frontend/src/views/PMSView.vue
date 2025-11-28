@@ -10,8 +10,8 @@
           @change="loadGanttData">
           <el-option v-for="item in developGroupOptions" :key="item" :label="item" :value="item" />
         </el-select>
-        <el-select v-model="filters.targetYears" multiple placeholder="年份" clearable style="width: 150px; margin-right: 10px;"
-          @change="handleFilterChange">
+        <el-select v-model="filters.targetYears" multiple placeholder="年份" clearable
+          style="width: 150px; margin-right: 10px;" @change="handleFilterChange">
           <el-option v-for="year in targetYearOptions" :key="year" :label="`${year}年`" :value="year" />
         </el-select>
         <el-date-picker v-model="dateRange" type="daterange" range-separator="至" start-placeholder="开始日期"
@@ -30,20 +30,20 @@
       </el-button>
     </template>
 
-     <template #main>
-       <!-- 视图切换按钮行 -->
-       <div class="gantt-wrapper">
-         <div class="view-type-bar">
+    <template #main>
+      <!-- 视图切换按钮行 -->
+      <div class="gantt-wrapper">
+        <div class="view-type-bar">
           <el-radio-group v-model="viewType" size="small" @change="handleViewTypeChange">
             <el-radio-button label="month">月视图</el-radio-button>
             <el-radio-button label="year">年视图</el-radio-button>
           </el-radio-group>
-           <div class="scroll-controls">
-             <el-button type="default" size="small" :icon="ArrowLeft" @click="scrollLeft" title="向左滚动" />
-             <el-button type="default" size="small" :icon="ArrowRight" @click="scrollRight" title="向右滚动" />
-           </div>
-         </div>
-         <div class="gantt-container">
+          <div class="scroll-controls">
+            <el-button type="default" size="small" :icon="ArrowLeft" @click="scrollLeft" title="向左滚动" />
+            <el-button type="default" size="small" :icon="ArrowRight" @click="scrollRight" title="向右滚动" />
+          </div>
+        </div>
+        <div class="gantt-container">
           <!-- 自定义甘特图 -->
           <div class="custom-gantt" v-loading="loading" ref="ganttScrollRef">
             <!-- 甘特图头部 - 日期行 -->
@@ -67,8 +67,7 @@
                   <template v-if="viewType === 'year' && date.isExpanded">
                     <template v-for="month in date.months" :key="`${date.year}-${month.month}`">
                       <!-- 月份单元格 -->
-                      <div class="date-cell date-cell-month"
-                        :data-view="'month'"
+                      <div class="date-cell date-cell-month" :data-view="'month'"
                         @click.stop="month.month === 1 ? toggleYearExpand(date.year) : null">
                         <div class="date-display">
                           <div v-if="month.month === 1" class="date-month-year-group">
@@ -121,7 +120,8 @@
                           'expanded': isMonthExpanded(date.year, month.month),
                           [task.status]: isDateInTaskRange(month, task)
                         }" :data-view="'month'" :title="getCellTitle(task, month)"
-                        @click.stop="month.month === 1 ? toggleYearExpand(date.year) : toggleMonthExpand(date.year, month.month)"></div>
+                        @click.stop="month.month === 1 ? toggleYearExpand(date.year) : toggleMonthExpand(date.year, month.month)">
+                      </div>
                     </template>
 
                     <!-- 月份单元格（月视图下） -->
@@ -166,8 +166,8 @@
             <!-- 年份筛选 -->
             <div class="filter-control-group">
               <div class="filter-control-label">年份：</div>
-              <el-select v-model="filters.targetYears" multiple placeholder="选择年份" clearable @change="handleFilterChange"
-                class="filter-select">
+              <el-select v-model="filters.targetYears" multiple placeholder="选择年份" clearable
+                @change="handleFilterChange" class="filter-select">
                 <el-option v-for="year in targetYearOptions" :key="year" :label="`${year}年`" :value="year" />
               </el-select>
             </div>
@@ -291,11 +291,47 @@
 </template>
 
 <script setup lang="ts">
+import { Download, ArrowLeft, ArrowRight, ArrowDown } from '@element-plus/icons-vue';
+import PhoenixPage from '../components/PhoenixPage.vue';
+import RefreshButton from '../components/RefreshButton.vue';
 import { usePMSView } from './PMSView';
 
 // 使用提取的业务逻辑
-// TODO: 需要手动解构所有需要的变量和方法
-const {} = usePMSView();
+const {
+  attributesExpanded,
+  loading,
+  searchKeyword,
+  filters,
+  dateRange,
+  viewType,
+  ganttData,
+  dateRangeArray,
+  ganttScrollRef,
+  developGroupOptions,
+  targetYearOptions,
+  notStartedCount,
+  inProgressCount,
+  completedCount,
+  delayedCount,
+  hasActiveFilters,
+  loadGanttData,
+  handleRefresh,
+  handleFilterChange,
+  handleDateRangeChange,
+  handleViewTypeChange,
+  removeStatusFilter,
+  getStatusText,
+  toggleYearExpand,
+  toggleMonthExpand,
+  isYearExpanded,
+  isMonthExpanded,
+  isDateInTaskRange,
+  getCellTitle,
+  exportGanttData,
+  scrollLeft,
+  scrollRight,
+  hasPermission,
+} = usePMSView();
 </script>
 <style scoped>
 @import './PMSView.css';
