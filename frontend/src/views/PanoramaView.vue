@@ -376,11 +376,69 @@
 </template>
 
 <script setup lang="ts">
+import { Camera } from '@element-plus/icons-vue';
 import { usePanoramaView } from './PanoramaView';
 
 // 使用提取的业务逻辑
-// TODO: 需要手动解构所有需要的变量和方法
-const {} = usePanoramaView();
+const {
+  attributesExpanded,
+  loading,
+  showLegend,
+  showPersonMonths,
+  showOnlyOutsource,
+  showAllPersonMonths,
+  panoramaWidth,
+  screenshotLoading,
+  visibleYears,
+  rowGroupBy,
+  colGroupBy,
+  dragOverCell,
+  dialogVisible,
+  dialogTitle,
+  formData,
+  batchEvaluationDialogVisible,
+  evaluationModifications,
+  batchEvaluationForm,
+  panoramaTitle,
+  panoramaSubtitle,
+  rows,
+  columns,
+  configOptions,
+  yearColorConfig,
+  formDataOutsourceCostWan,
+  functionStore,
+  configStore,
+  modificationStore,
+  handleYearVisibilityChange,
+  getTagIconForItem,
+  getCellData,
+  getRowLabel,
+  getColumnLabel,
+  getGroupLabel,
+  handleRowGroupChange,
+  handleColGroupChange,
+  hasOutsourceCost,
+  formatOutsourceCost,
+  formatPersonMonths,
+  handleRefresh,
+  handleScreenshot,
+  handleDragStart,
+  handleDragOver,
+  handleDragLeave,
+  handleDragEnd,
+  handleDrop,
+  handleTagClick,
+  handleSubmit,
+  handleSaveAllChanges,
+  handleRevertAllChanges,
+  handleBatchEvaluation,
+  getFieldChanges,
+  getFunctionName,
+  getYearColor,
+  getContrastColor,
+  getYearKey,
+  hasPermission,
+} = usePanoramaView();
 </script>
 <style scoped>
 @import './PanoramaView.css';

@@ -1,17 +1,29 @@
-/**
- * PanoramaView 业务逻辑
- * 从 PanoramaView.vue 中提取的业务逻辑
- */
+import { ref, computed, onMounted, onUpdated, nextTick, watch } from 'vue';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { message } from '../utils/message';
+import html2canvas from 'html2canvas';
+import { useFunctionStore } from '../stores/functionStore';
+import { useConfigStore, type ConfigData } from '../stores/configStore';
+import { useTabStore } from '../stores/tabStore';
+import { useModificationStore } from '../stores/modificationStore';
+import { useAuthStore } from '../stores/authStore';
+import { getYearColor, getPanoramaConfig } from '../config/year-color.config';
+import { getContrastColor } from '../utils/color';
+import { calculateModifiedFields, calculateChanges } from '../utils/modification';
+import { formatOutsourceCost, formatPersonMonths } from '../utils/format';
+import { hasPermission } from '../utils/permission';
+import { evaluationApi } from '../api/evaluation';
+import { dataApi } from '../api/data';
+import type { FunctionItem } from '../api/data';
 
 export function usePanoramaView() {
-
-const functionStore = useFunctionStore();
-const configStore = useConfigStore();
-const tabStore = useTabStore();
-const modificationStore = useModificationStore();
-const attributesExpanded = ref(true);
-const loading = ref(false);
-const showLegend = ref(true);
+  const functionStore = useFunctionStore();
+  const configStore = useConfigStore();
+  const tabStore = useTabStore();
+  const modificationStore = useModificationStore();
+  const attributesExpanded = ref(true);
+  const loading = ref(false);
+  const showLegend = ref(true);
 const showPersonMonths = computed({
   get: () => tabStore.showPersonMonths,
   set: (value: boolean) => {
@@ -957,7 +969,7 @@ const saveAllModifications = async () => {
     // 批量保存所有修改（会记录 action）
     for (const [id, updateData] of (modificationStore as any).modifiedItemsArray) {
       const promise = dataApi.updateFunction(id, updateData, authStore.user?.username || undefined)
-        .then(res => {
+        .then((res: any) => {
           if (res.data.code === 200 && res.data.data) {
             // 更新前端缓存
             (functionStore as any).updateFunctionInCache(res.data.data);
@@ -967,7 +979,7 @@ const saveAllModifications = async () => {
             return { success: false, id, error: res.data.message };
           }
         })
-        .catch(error => {
+        .catch((error: any) => {
           const errorMessage = error.response?.data?.message || error.message || '更新失败';
           errors.push(`ID ${id}: ${errorMessage}`);
           return { success: false, id, error: errorMessage };
@@ -1215,13 +1227,73 @@ onUpdated(() => {
   });
 });
 
-// 暴露方法供父组件调用（必须在所有函数定义之后）
-defineExpose({
-  handleSaveAllChanges,
-  refresh: handleRefresh,
-});
-
   return {
-    // TODO: 需要手动添加所有导出的变量和方法
+    // Refs
+    attributesExpanded,
+    loading,
+    showLegend,
+    showPersonMonths,
+    showOnlyOutsource,
+    showAllPersonMonths,
+    panoramaWidth,
+    screenshotLoading,
+    visibleYears,
+    rowGroupBy,
+    colGroupBy,
+    draggedItem,
+    dragOverCell,
+    dialogVisible,
+    dialogTitle,
+    editingId,
+    formData,
+    batchEvaluationDialogVisible,
+    evaluationModifications,
+    batchEvaluationForm,
+    tableCardRef,
+
+    // Computed
+    panoramaTitle,
+    panoramaSubtitle,
+    rows,
+    columns,
+    configOptions,
+    yearColorConfig,
+    formDataOutsourceCostWan,
+
+    // Stores
+    functionStore,
+    configStore,
+    modificationStore,
+
+    // Methods
+    handleYearVisibilityChange,
+    getYearKey,
+    getTagIconForItem,
+    getCellData,
+    getRowLabel,
+    getColumnLabel,
+    getGroupLabel,
+    handleRowGroupChange,
+    handleColGroupChange,
+    hasOutsourceCost,
+    formatOutsourceCost,
+    formatPersonMonths,
+    handleRefresh,
+    handleScreenshot,
+    handleDragStart,
+    handleDragOver,
+    handleDragLeave,
+    handleDragEnd,
+    handleDrop,
+    handleTagClick,
+    handleSubmit,
+    handleSaveAllChanges,
+    handleRevertAllChanges,
+    handleBatchEvaluation,
+    getFieldChanges,
+    getFunctionName,
+    getYearColor,
+    getContrastColor,
+    hasPermission,
   };
 }
