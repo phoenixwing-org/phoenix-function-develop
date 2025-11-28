@@ -4,13 +4,13 @@
     <template #titleCenter>
       <div class="header-search-toolbar">
         <el-input v-model="searchKeyword" placeholder="搜索功能名称" style="width: 300px; margin-right: 10px;" clearable
-          @input="loadData" />
+          @input="loadDataMethod" />
         <el-select v-model="filters.clientGroup" placeholder="自定义分组" clearable style="width: 150px; margin-right: 10px;"
-          @change="loadData">
+          @change="loadDataMethod">
           <el-option v-for="item in clientGroupOptions" :key="item" :label="item" :value="item" />
         </el-select>
         <el-select v-model="filters.competitor" placeholder="对标软件" clearable style="width: 150px; margin-right: 10px;"
-          @change="loadData">
+          @change="loadDataMethod">
           <el-option v-for="item in competitorOptions" :key="item" :label="item" :value="item" />
         </el-select>
       </div>
@@ -38,7 +38,7 @@
         <div class="pagination-container">
           <el-pagination v-model:current-page="pagination.page" v-model:page-size="pagination.pageSize"
             :total="pagination.total" :page-sizes="[10, 20, 50, 100]" layout="total, sizes, prev, pager, next, jumper"
-            @size-change="loadData" @current-change="loadData" />
+            @size-change="loadDataMethod" @current-change="loadDataMethod" />
         </div>
         <!-- 卡片列表（可滚动） -->
         <div class="cards-scroll-container">
@@ -437,11 +437,74 @@
 </template>
 
 <script setup lang="ts">
+import { Download, Plus, ArrowDown } from '@element-plus/icons-vue';
+import PhoenixPage from '../components/PhoenixPage.vue';
+import RefreshButton from '../components/RefreshButton.vue';
+import FunctionDetailView from './FunctionDetailView.vue';
 import { useFunctionCards } from './FunctionCards';
 
 // 使用提取的业务逻辑
-// TODO: 需要手动解构所有需要的变量和方法
-const {} = useFunctionCards();
+const {
+  attributesExpanded,
+  requirementDetailViewModes,
+  loading,
+  searchKeyword,
+  selectedIds,
+  dialogVisible,
+  dialogTitle,
+  drawerVisible,
+  drawerEditMode,
+  drawerIsNew,
+  currentFunction,
+  drawerSize,
+  sortField,
+  sortOrder,
+  filters,
+  pagination,
+  formData,
+  canFunctionView,
+  sortConfig,
+  configOptions,
+  formDataOutsourceCostWan,
+  tableData,
+  clientGroupOptions,
+  competitorOptions,
+  yearOptions,
+  tagOptions,
+  phaseOptions,
+  developGroupOptions,
+  evaluatorOptions,
+  hasActiveFilters,
+  functionStore,
+  getTagIcon,
+  getSortFieldLabel,
+  handleSortFieldChange,
+  handleSortOrderChange,
+  loadData: loadDataMethod,
+  handleRefresh,
+  handleExportMD,
+  handleViewDetail,
+  handleDrawerBeforeClose,
+  handleDetailSave,
+  handleDetailCancel,
+  handleDetailClose,
+  handleAdd,
+  handleSubmit,
+  handleFilterChange,
+  handleOutsourceFilterChange,
+  handleEvaluatedFilterChange,
+  handleRequirementFilterChange,
+  formatOutsourceCost,
+  markdownToHtml,
+  hasPermission,
+  refresh: refreshMethod,
+} = useFunctionCards();
+
+// 暴露方法供父组件调用
+defineExpose({
+  loadData: loadDataMethod,
+  refresh: refreshMethod,
+});
 </script>
 <style scoped>
 @import './FunctionCards.css';

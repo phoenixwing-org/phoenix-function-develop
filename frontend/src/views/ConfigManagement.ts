@@ -493,11 +493,6 @@ const ensureColumnConfig = () => {
   });
 };
 
-// 暴露方法供父组件调用
-defineExpose({
-  loadConfig,
-});
-
 // 获取配置修改项列表
 const getConfigChanges = () => {
   // 如果 databaseConfig 为 null，说明还没有从数据库拉取过配置

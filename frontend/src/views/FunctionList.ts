@@ -3,43 +3,58 @@
  * 从 FunctionList.vue 中提取的业务逻辑
  */
 
+import { ref, computed, onMounted, watch } from 'vue';
+import { useFunctionStore } from '../stores/functionStore';
+import { useConfigStore } from '../stores/configStore';
+import { useTabStore } from '../stores/tabStore';
+import { useAuthStore } from '../stores/authStore';
+import { useTableList } from '../composables/useTableList';
+import { dataApi } from '../api/data';
+import { formatOutsourceCost, formatDateTime } from '../utils/format';
+import { hasPermission } from '../utils/permission';
+import { message } from '../utils/message';
+import type { FunctionItem } from '../api/data';
+import type { ColumnConfig } from '../stores/configStore';
+import { DEFAULT_FUNCTION_LIST_COLUMNS } from '../config/columnConfig';
+import FunctionDetailView from './FunctionDetailView.vue';
+import SortableTableHeader from '../components/SortableTableHeader.vue';
+
 export function useFunctionList() {
+  const attributesExpanded = ref(true);
 
-const attributesExpanded = ref(true);
-
-const functionStore = useFunctionStore();
-const configStore = useConfigStore();
-const tabStore = useTabStore();
-const authStore = useAuthStore();
-const loading = ref(false);
+  const functionStore = useFunctionStore();
+  const configStore = useConfigStore();
+  const tabStore = useTabStore();
+  const authStore = useAuthStore();
+  const loading = ref(false);
 
 // 权限检查 computed（避免在循环中重复调用函数）
-const canFunctionView = computed(() => hasPermission('function.view'));
-const canFunctionUpdate = computed(() => hasPermission('function.update'));
-const searchKeyword = ref('');
-const selectedIds = ref<number[]>([]);
-const dialogVisible = ref(false);
-const dialogTitle = ref('添加功能');
+  const canFunctionView = computed(() => hasPermission('function.view'));
+  const canFunctionUpdate = computed(() => hasPermission('function.update'));
+  const searchKeyword = ref('');
+  const selectedIds = ref<number[]>([]);
+  const dialogVisible = ref(false);
+  const dialogTitle = ref('添加功能');
 
 // 抽屉相关状态
-const drawerVisible = ref(false);
-const drawerEditMode = ref(false);
-const drawerIsNew = ref(false);
-const currentFunction = ref<FunctionItem | null>(null);
-const drawerSize = computed(() => {
+  const drawerVisible = ref(false);
+  const drawerEditMode = ref(false);
+  const drawerIsNew = ref(false);
+  const currentFunction = ref<FunctionItem | null>(null);
+  const drawerSize = computed(() => {
   return window.innerWidth * 0.85 + 'px';
 });
 
 // 使用通用的表格列表 composable
-const { tableHeight } = useTableList({
+  const { tableHeight } = useTableList({
   subtractHeight: 48 + 80 + 40, // 标题栏(48px) + 分页栏(约80px) + 内边距(40px)
 });
 
 // 排序状态（从 tabStore 恢复）
-const sortConfig = computed(() => tabStore.functionListSort);
+  const sortConfig = computed(() => tabStore.functionListSort);
 
 // 初始化列配置
-const initColumnConfigs = () => {
+  const initColumnConfigs = () => {
   const saved = configStore.config?.functionListColumns;
   let configs: ColumnConfig[] = [];
 
@@ -99,13 +114,13 @@ const initColumnConfigs = () => {
 };
 
 // 列配置（从config加载或使用默认值）
-const columnConfigs = ref<ColumnConfig[]>([]);
+  const columnConfigs = ref<ColumnConfig[]>([]);
 
 // 立即初始化列配置
 initColumnConfigs();
 
 // 安全获取可见列配置（计算属性，确保始终返回有效数据）
-const visibleColumnConfigs = computed(() => {
+  const visibleColumnConfigs = computed(() => {
   return columnConfigs.value.filter((c): c is ColumnConfig =>
     !!c && !!c.prop && c.visible !== false
   );
@@ -114,11 +129,11 @@ const visibleColumnConfigs = computed(() => {
 // 列配置的保存已移至配置管理页面，这里不再需要保存功能
 
 // 列标题拖拽排序相关
-const draggedColumnIndex = ref<number | null>(null);
-const dragOverColumnIndex = ref<number | null>(null);
+  const draggedColumnIndex = ref<number | null>(null);
+  const dragOverColumnIndex = ref<number | null>(null);
 
 // 获取可见列的索引（在 columnConfigs 中的实际索引）
-const getVisibleColumnIndex = (visibleIndex: number): number | null => {
+  const getVisibleColumnIndex = (visibleIndex: number): number | null => {
   const visibleColumns = columnConfigs.value.filter((c: ColumnConfig | null | undefined) => c && c.prop && c.visible !== false);
   const visibleCol = visibleColumns[visibleIndex];
   if (!visibleCol || !visibleCol.prop) return null;
@@ -127,14 +142,14 @@ const getVisibleColumnIndex = (visibleIndex: number): number | null => {
 };
 
 // 判断列是否正在被拖拽
-const isColumnDragging = (visibleIndex: number): boolean => {
+  const isColumnDragging = (visibleIndex: number): boolean => {
   if (draggedColumnIndex.value === null) return false;
   const actualIndex = getVisibleColumnIndex(visibleIndex);
   return actualIndex !== null && actualIndex === draggedColumnIndex.value;
 };
 
 // 列标题拖拽开始
-const handleColumnDragStart = (visibleIndex: number, event: DragEvent) => {
+  const handleColumnDragStart = (visibleIndex: number, event: DragEvent) => {
   const actualIndex = getVisibleColumnIndex(visibleIndex);
   if (actualIndex === null) {
     event.preventDefault();
@@ -161,7 +176,7 @@ const handleColumnDragStart = (visibleIndex: number, event: DragEvent) => {
 };
 
 // 列标题拖拽悬停
-const handleColumnDragOver = (event: DragEvent, visibleIndex: number) => {
+  const handleColumnDragOver = (event: DragEvent, visibleIndex: number) => {
   event.preventDefault();
   if (draggedColumnIndex.value === null) return;
 
@@ -185,7 +200,7 @@ const handleColumnDragOver = (event: DragEvent, visibleIndex: number) => {
 };
 
 // 列标题拖拽放下
-const handleColumnDrop = (event: DragEvent, visibleIndex: number) => {
+  const handleColumnDrop = (event: DragEvent, visibleIndex: number) => {
   event.preventDefault();
   event.stopPropagation();
 
@@ -240,18 +255,18 @@ const handleColumnDrop = (event: DragEvent, visibleIndex: number) => {
 };
 
 // 列标题拖拽离开
-const handleColumnDragLeave = () => {
+  const handleColumnDragLeave = () => {
   // 不清除 dragOverColumnIndex，保持悬停效果
 };
 
 // 列标题拖拽结束
-const handleColumnDragEnd = () => {
-  draggedColumnIndex.value = null;
-  dragOverColumnIndex.value = null;
-};
+  const handleColumnDragEnd = () => {
+    draggedColumnIndex.value = null;
+    dragOverColumnIndex.value = null;
+  };
 
 // 从Pinia store获取配置选项（确保响应式）
-const configOptions = computed(() => ({
+  const configOptions = computed(() => ({
   clientGroups: configStore.config.clientGroups || [],
   competitors: configStore.config.competitors || [],
   tags: configStore.config.tags || [],
@@ -259,7 +274,7 @@ const configOptions = computed(() => ({
   phases: configStore.config.phases || [],
 }));
 
-const filters = ref({
+  const filters = ref({
   clientGroup: '',
   competitor: '',
   hasOutsource: [] as boolean[], // 有外包筛选：[true] 有外包, [false] 无外包, [] 全部
@@ -271,13 +286,13 @@ const filters = ref({
   developGroups: [] as string[], // 开发分组筛选
 });
 
-const pagination = ref({
+  const pagination = ref({
   page: 1,
   pageSize: 20,
   total: 0,
 });
 
-const formData = ref<Partial<FunctionItem>>({
+  const formData = ref<Partial<FunctionItem>>({
   function: '',
   competitor: '',
   competitorMore: '',
@@ -294,7 +309,7 @@ const formData = ref<Partial<FunctionItem>>({
 
 
 // 外包费用万元输入的计算属性（用于编辑对话框）
-const formDataOutsourceCostWan = computed({
+  const formDataOutsourceCostWan = computed({
   get: () => {
     const cost = formData.value.outsourceCost ?? 0;
     return cost / 10000;
@@ -304,7 +319,7 @@ const formDataOutsourceCostWan = computed({
   }
 });
 
-const tableData = computed(() => {
+  const tableData = computed(() => {
   // 使用未删除的数据列表（默认显示）
   let data = functionStore.activeFunctionList;
 
@@ -410,7 +425,7 @@ const tableData = computed(() => {
 });
 
 // 列排序处理
-const handleColumnSort = (prop: string, order: 'ascending' | 'descending' | null) => {
+  const handleColumnSort = (prop: string, order: 'ascending' | 'descending' | null) => {
   // 使用 tabStore 保存排序状态
   // 当 order 为 null 时，只有当 prop 与当前排序的 prop 相同时，才清除排序状态
   // 这样可以正确识别当前列的排序状态，实现循环切换：null -> ascending -> descending -> null
@@ -426,33 +441,33 @@ const handleColumnSort = (prop: string, order: 'ascending' | 'descending' | null
   pagination.value.page = 1;
 };
 
-const clientGroupOptions = computed(() => {
+  const clientGroupOptions = computed(() => {
   return [...new Set<string>(functionStore.activeFunctionList.map((item: FunctionItem) => item.clientGroup).filter((x): x is string => Boolean(x)))];
 });
 
-const competitorOptions = computed(() => {
+  const competitorOptions = computed(() => {
   return [...new Set<string>(functionStore.activeFunctionList.map((item: FunctionItem) => item.competitor).filter((x): x is string => Boolean(x)))];
 });
 
 // 筛选选项
-const yearOptions = computed(() => {
+  const yearOptions = computed(() => {
   return [...new Set<number>(functionStore.activeFunctionList.map((item: FunctionItem) => item.targetYear).filter((x): x is number => Boolean(x)))].sort((a: number, b: number) => a - b);
 });
 
-const tagOptions = computed(() => {
+  const tagOptions = computed(() => {
   return [...new Set<string>(functionStore.activeFunctionList.map((item: FunctionItem) => item.tag).filter((x): x is string => Boolean(x)))];
 });
 
-const phaseOptions = computed(() => {
+  const phaseOptions = computed(() => {
   return [...new Set<string>(functionStore.activeFunctionList.map((item: FunctionItem) => item.phase).filter((x): x is string => Boolean(x)))];
 });
 
-const developGroupOptions = computed(() => {
+  const developGroupOptions = computed(() => {
   return [...new Set<string>(functionStore.activeFunctionList.map((item: FunctionItem) => item.developGroup).filter((x): x is string => Boolean(x)))];
 });
 
 // 判断是否有激活的筛选条件
-const hasActiveFilters = computed(() => {
+  const hasActiveFilters = computed(() => {
   return !!(
     searchKeyword.value ||
     filters.value.clientGroup ||
@@ -468,12 +483,12 @@ const hasActiveFilters = computed(() => {
 });
 
 // 筛选条件变化时重置分页
-const handleFilterChange = () => {
+  const handleFilterChange = () => {
   pagination.value.page = 1;
 };
 
 // 外包筛选变化处理（互斥）
-const handleOutsourceFilterChange = (values: boolean[]) => {
+  const handleOutsourceFilterChange = (values: boolean[]) => {
   // 如果选中了一个选项，清空另一个选项
   if (values.length > 1) {
     // 保留最后选中的选项
@@ -486,7 +501,7 @@ const handleOutsourceFilterChange = (values: boolean[]) => {
 };
 
 // 评估筛选变化处理（互斥）
-const handleEvaluatedFilterChange = (values: boolean[]) => {
+  const handleEvaluatedFilterChange = (values: boolean[]) => {
   // 如果选中了一个选项，清空另一个选项
   if (values.length > 1) {
     // 保留最后选中的选项
@@ -499,7 +514,7 @@ const handleEvaluatedFilterChange = (values: boolean[]) => {
 };
 
 // 需求筛选变化处理（互斥）
-const handleRequirementFilterChange = (values: boolean[]) => {
+  const handleRequirementFilterChange = (values: boolean[]) => {
   // 如果选中了一个选项，清空另一个选项
   if (values.length > 1) {
     // 保留最后选中的选项
@@ -512,7 +527,7 @@ const handleRequirementFilterChange = (values: boolean[]) => {
 };
 
 // 加载数据（从后端）
-const loadData = async () => {
+  const loadData = async () => {
   loading.value = true;
   try {
     await (functionStore as any).loadFromBackend();
@@ -524,25 +539,19 @@ const loadData = async () => {
 };
 
 // 刷新视图（重新渲染）
-const refresh = async () => {
+  const refresh = async () => {
   // 重新从后端加载数据
   await loadData();
 };
 
 // 处理刷新按钮点击
-const handleRefresh = () => {
+  const handleRefresh = () => {
   refresh();
   message.success('已刷新');
 };
 
-// 暴露方法供父组件调用
-defineExpose({
-  loadData,
-  refresh,
-});
-
 // 查看详情
-const handleViewDetail = (row: FunctionItem) => {
+  const handleViewDetail = (row: FunctionItem) => {
   currentFunction.value = { ...row };
   drawerEditMode.value = false;
   drawerIsNew.value = false;
@@ -550,7 +559,7 @@ const handleViewDetail = (row: FunctionItem) => {
 };
 
 // 抽屉关闭前确认
-const handleDrawerBeforeClose = (done: () => void) => {
+  const handleDrawerBeforeClose = (done: () => void) => {
   if (drawerEditMode.value) {
     ElMessageBox.confirm('编辑内容未保存，确定要关闭吗？', '提示', {
       type: 'warning',
@@ -566,7 +575,7 @@ const handleDrawerBeforeClose = (done: () => void) => {
 };
 
 // 详情保存（调用后端API创建或更新）
-const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
+  const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
   try {
     let res;
     const username = authStore.user?.username || undefined;
@@ -660,7 +669,7 @@ const handleDetailSave = async (data: FunctionItem | Partial<FunctionItem>) => {
 };
 
 // 详情取消
-const handleDetailCancel = () => {
+  const handleDetailCancel = () => {
   // 先切换到查看模式
   drawerEditMode.value = false;
   // 延迟关闭抽屉，让用户看到切换到查看模式的效果
@@ -673,14 +682,14 @@ const handleDetailCancel = () => {
 };
 
 // 详情关闭
-const handleDetailClose = () => {
+  const handleDetailClose = () => {
   drawerVisible.value = false;
   drawerEditMode.value = false;
   drawerIsNew.value = false;
   currentFunction.value = null;
 };
 
-const handleAdd = () => {
+  const handleAdd = () => {
   // 使用抽屉模式
   currentFunction.value = null;
   drawerEditMode.value = true;
@@ -688,7 +697,7 @@ const handleAdd = () => {
   drawerVisible.value = true;
 };
 
-const handleEdit = (row: FunctionItem) => {
+  const handleEdit = (row: FunctionItem) => {
   // 使用抽屉模式
   currentFunction.value = { ...row };
   drawerEditMode.value = true;
@@ -705,14 +714,14 @@ const handleEdit = (row: FunctionItem) => {
 };
 
 // 对话框打开时的处理（兼容性）
-const handleDialogOpened = () => {
+  const handleDialogOpened = () => {
   // 如果对话框打开时formData没有id，说明是新建模式
   // 如果formData有id，说明是编辑模式，数据应该已经在handleEdit中设置了
   console.log('对话框打开，formData:', formData.value);
 };
 
 // 对话框表单提交（保留兼容性）
-const handleSubmit = async () => {
+  const handleSubmit = async () => {
   try {
     // 验证必填字段
     if (!formData.value.function) {
@@ -783,7 +792,7 @@ const handleSubmit = async () => {
   }
 };
 
-const handleSelectionChange = (selection: FunctionItem[]) => {
+  const handleSelectionChange = (selection: FunctionItem[]) => {
   selectedIds.value = selection.map(item => item.id!).filter(Boolean);
 };
 
@@ -803,6 +812,72 @@ watch(() => configStore.config?.functionListColumns, () => {
 }, { deep: true });
 
   return {
-    // TODO: 需要手动添加所有导出的变量和方法
+    // Refs
+    attributesExpanded,
+    loading,
+    searchKeyword,
+    selectedIds,
+    dialogVisible,
+    dialogTitle,
+    drawerVisible,
+    drawerEditMode,
+    drawerIsNew,
+    currentFunction,
+    drawerSize,
+    filters,
+    pagination,
+    formData,
+    draggedColumnIndex,
+    dragOverColumnIndex,
+
+    // Computed
+    canFunctionView,
+    canFunctionUpdate,
+    tableHeight,
+    sortConfig,
+    visibleColumnConfigs,
+    tableData,
+    configOptions,
+    formDataOutsourceCostWan,
+    clientGroupOptions,
+    competitorOptions,
+    yearOptions,
+    tagOptions,
+    phaseOptions,
+    developGroupOptions,
+    hasActiveFilters,
+
+    // Stores
+    functionStore,
+
+    // Methods
+    loadData,
+    handleRefresh,
+    handleAdd,
+    handleEdit,
+    handleViewDetail,
+    handleSelectionChange,
+    handleColumnSort,
+    handleColumnDragStart,
+    handleColumnDragOver,
+    handleColumnDrop,
+    handleColumnDragEnd,
+    handleColumnDragLeave,
+    isColumnDragging,
+    handleFilterChange,
+    handleOutsourceFilterChange,
+    handleEvaluatedFilterChange,
+    handleRequirementFilterChange,
+    handleDrawerBeforeClose,
+    handleDetailSave,
+    handleDetailCancel,
+    handleDetailClose,
+    handleDialogOpened,
+    handleSubmit,
+    formatOutsourceCost,
+    formatDateTime,
+    hasPermission,
+    // 暴露方法供父组件调用
+    refresh,
   };
 }

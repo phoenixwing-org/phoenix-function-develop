@@ -3,10 +3,14 @@
  * 从 FunctionAnalysis.vue 中提取的业务逻辑
  */
 
-export function useFunctionAnalysis() {
+import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
+import { useFunctionStore } from '../stores/functionStore';
+import { useAnalysisStore } from '../stores/analysisStore';
+import * as echarts from 'echarts';
 
-const functionStore = useFunctionStore();
-const analysisStore = useAnalysisStore();
+export function useFunctionAnalysis() {
+  const functionStore = useFunctionStore();
+  const analysisStore = useAnalysisStore();
 const attributesExpanded = ref(true);
 const barChartRef = ref<HTMLDivElement>();
 const pieChartRef = ref<HTMLDivElement>();
@@ -705,12 +709,6 @@ const handleRefresh = () => {
   updateCharts();
 };
 
-// 暴露方法供父组件调用
-defineExpose({
-  refresh: handleRefresh,
-  initCharts: updateCharts, // 暴露初始化方法
-});
-
 // 是否已初始化
 const isInitialized = ref(false);
 
@@ -724,39 +722,8 @@ watch(
   }
 );
 
-// 监听组件是否可见（使用 Intersection Observer 或通过 props）
-const props = defineProps<{
-  active?: boolean;
-}>();
-
-// 监听 active 变化，当 tab 激活时才初始化
-watch(
-  () => props.active,
-  (isActive, wasActive) => {
-    // 只在从非激活变为激活时初始化，避免重复
-    if (isActive && wasActive === false && !isInitialized.value) {
-      // 延迟初始化，确保 DOM 已渲染
-      setTimeout(() => {
-        if (!isInitialized.value) { // 再次检查，避免重复初始化
-          try {
-            updateCharts();
-            isInitialized.value = true;
-          } catch (error) {
-            console.error('图表初始化错误:', error);
-          }
-        }
-      }, 300);
-    } else if (isActive && isInitialized.value) {
-      // 如果已经初始化且激活，只需要更新数据
-      try {
-        updateCharts();
-      } catch (error) {
-        console.error('图表更新错误:', error);
-      }
-    }
-  },
-  { immediate: false }
-);
+// 监听组件是否可见（通过 tab 切换触发，在 onMounted 中初始化）
+// 注意：active prop 的处理应该在 Vue 组件中完成，这里只处理初始化逻辑
 
 // 监听窗口大小变化（图表专用，不是表格高度）
 const handleResize = () => {
@@ -807,17 +774,17 @@ watch([barChartUnit, barChartMode, barChartShowLabel], () => {
 });
 
 onMounted(() => {
-  // 如果组件挂载时已经是激活状态，初始化图表（只执行一次）
-  if (props.active && !isInitialized.value) {
-    setTimeout(() => {
+  // 组件挂载时初始化图表（延迟执行，确保 DOM 已渲染）
+  setTimeout(() => {
+    if (!isInitialized.value) {
       try {
         updateCharts();
         isInitialized.value = true;
       } catch (error) {
         console.error('组件挂载时图表初始化错误:', error);
       }
-    }, 300);
-  }
+    }
+  }, 300);
 
   window.addEventListener('resize', handleResize);
 });
@@ -836,5 +803,8 @@ onUnmounted(() => {
 
   return {
     // TODO: 需要手动添加所有导出的变量和方法
+    // 暴露方法供父组件调用
+    refresh: handleRefresh,
+    initCharts: updateCharts,
   };
 }

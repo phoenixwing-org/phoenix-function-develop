@@ -369,11 +369,80 @@
 </template>
 
 <script setup lang="ts">
+import { Document, Edit, Plus, ArrowDown } from '@element-plus/icons-vue';
+import PhoenixPage from '../components/PhoenixPage.vue';
+import RefreshButton from '../components/RefreshButton.vue';
+import FunctionDetailView from './FunctionDetailView.vue';
+import SortableTableHeader from '../components/SortableTableHeader.vue';
 import { useFunctionList } from './FunctionList';
 
 // 使用提取的业务逻辑
-// TODO: 需要手动解构所有需要的变量和方法
-const {} = useFunctionList();
+const {
+  attributesExpanded,
+  loading,
+  searchKeyword,
+  selectedIds,
+  dialogVisible,
+  dialogTitle,
+  drawerVisible,
+  drawerEditMode,
+  drawerIsNew,
+  currentFunction,
+  drawerSize,
+  filters,
+  pagination,
+  formData,
+  dragOverColumnIndex,
+  canFunctionView,
+  canFunctionUpdate,
+  tableHeight,
+  sortConfig,
+  visibleColumnConfigs,
+  tableData,
+  configOptions,
+  formDataOutsourceCostWan,
+  clientGroupOptions,
+  competitorOptions,
+  yearOptions,
+  tagOptions,
+  phaseOptions,
+  developGroupOptions,
+  hasActiveFilters,
+  functionStore,
+  loadData,
+  handleRefresh,
+  handleAdd,
+  handleEdit,
+  handleViewDetail,
+  handleSelectionChange,
+  handleColumnSort,
+  handleColumnDragStart,
+  handleColumnDragOver,
+  handleColumnDrop,
+  handleColumnDragEnd,
+  handleColumnDragLeave,
+  isColumnDragging,
+  handleFilterChange,
+  handleOutsourceFilterChange,
+  handleEvaluatedFilterChange,
+  handleRequirementFilterChange,
+  handleDrawerBeforeClose,
+  handleDetailSave,
+  handleDetailCancel,
+  handleDetailClose,
+  handleDialogOpened,
+  handleSubmit,
+  formatOutsourceCost,
+  formatDateTime,
+  hasPermission,
+  refresh,
+} = useFunctionList();
+
+// 暴露方法供父组件调用
+defineExpose({
+  loadData,
+  refresh,
+});
 </script>
 <style scoped>
 @import './FunctionList.css';
