@@ -1,0 +1,149 @@
+.function-analysis {
+  height: 100%;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* .analysis-content 的 padding 已由 .phoenix-main 提供，不需要重复 */
+
+/* 减少卡片内边距 */
+.function-analysis :deep(.el-card) {
+  margin-bottom: 12px;
+}
+
+.function-analysis :deep(.el-card__header) {
+  padding: 12px 16px;
+}
+
+.function-analysis :deep(.el-card__body) {
+  padding: 16px;
+}
+
+/* 减少分隔线间距 */
+.function-analysis :deep(.el-divider) {
+  margin: 12px 0;
+}
+
+/* 减少行间距（gutter 已改为 12，这里对应调整） */
+.function-analysis :deep(.el-row) {
+  margin-left: -6px !important;
+  margin-right: -6px !important;
+}
+
+.function-analysis :deep(.el-col) {
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.summary-section {
+  margin-bottom: 12px;
+}
+
+.charts-section {
+  margin-bottom: 12px;
+}
+
+.table-section {
+  margin-top: 12px;
+}
+
+.develop-group-analysis-section {
+  margin-bottom: 12px;
+}
+
+.chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.year-selector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.chart-type-selector {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.attributes-panel {
+  width: 100%;
+  min-width: fit-content;
+}
+
+.attributes-panel h3 {
+  margin: 0 0 15px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 10px;
+  padding: 8px 0;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: #606266;
+}
+
+.stat-value {
+  font-size: 13px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.setting-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding: 8px 0;
+}
+
+.setting-label {
+  font-size: 13px;
+  color: #606266;
+  margin-right: 10px;
+}
+
+.attributes-panel .el-button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 0 !important;
+}
+
+.attributes-panel .el-button .el-icon {
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
+.attributes-panel .el-button span {
+  flex: 1;
+  text-align: left;
+}
+
+.chart-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.chart-header span {
+  font-weight: 500;
+}

@@ -1,0 +1,498 @@
+.gantt-wrapper {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.gantt-container {
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  background: white;
+  border-radius: 4px;
+}
+
+.custom-gantt {
+  width: 100%;
+  height: 100%;
+  min-height: 400px;
+  overflow: auto;
+}
+
+/* 甘特图头部 */
+.gantt-header {
+  display: flex;
+  border-bottom: 2px solid #e0e0e0;
+  background: #fafafa;
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  width: max-content;
+  min-width: 100%;
+}
+
+.task-name-header {
+  width: 200px;
+  min-width: 200px;
+  max-width: 200px;
+  flex-shrink: 0;
+  padding: 12px 16px;
+  font-weight: 600;
+  color: #303133;
+  border-right: 1px solid #e0e0e0;
+  background: #f5f7fa;
+  position: sticky;
+  left: 0;
+  z-index: 20;
+  box-shadow: 2px 0 4px rgba(0, 0, 0, 0.1);
+}
+
+.timeline-header {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  width: max-content;
+}
+
+.date-cell {
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 500;
+  border-right: 1px solid #e0e0e0;
+  background: white;
+  flex-direction: column;
+}
+
+/* 日视图：40px宽度 */
+.date-cell[data-view="day"] {
+  width: 40px;
+  min-width: 40px;
+}
+
+/* 月视图：80px宽度 */
+.date-cell[data-view="month"] {
+  width: 80px;
+  min-width: 80px;
+}
+
+/* 年视图：120px宽度 */
+.date-cell[data-view="year"] {
+  width: 120px;
+  min-width: 120px;
+}
+
+.date-cell.weekend {
+  background: #f9f9f9;
+  color: #909399;
+}
+
+.date-display {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.date-cell-year .date-display {
+  flex-direction: row;
+  gap: 4px;
+}
+
+.date-cell-month .date-display {
+  flex-direction: row;
+  gap: 4px;
+  align-items: center;
+}
+
+.date-month-year-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+}
+
+.date-month-year-group .expand-icon {
+  position: absolute;
+  top: -2px;
+  right: -8px;
+  font-size: 10px;
+}
+
+.date-day {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.date-week {
+  font-size: 10px;
+  color: #909399;
+}
+
+.date-month {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.date-year {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.date-year-small {
+  font-size: 11px;
+  color: #909399;
+  margin-top: 2px;
+}
+
+.date-month-year-small {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  margin-top: 2px;
+}
+
+.date-month-small {
+  font-size: 10px;
+  color: #909399;
+}
+
+/* 甘特图内容 */
+.gantt-body {
+  width: 100%;
+}
+
+.gantt-row {
+  display: flex;
+  border-bottom: 1px solid #f0f0f0;
+  transition: background-color 0.2s;
+  width: max-content;
+  min-width: 100%;
+}
+
+.gantt-row:hover {
+  background-color: #f5f7fa;
+}
+
+.gantt-row:hover .task-name {
+  background-color: #f5f7fa;
+}
+
+.task-name {
+  width: 200px;
+  min-width: 200px;
+  max-width: 200px;
+  flex-shrink: 0;
+  padding: 12px 16px;
+  border-right: 1px solid #e0e0e0;
+  font-size: 14px;
+  color: #303133;
+  background: white;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  position: sticky;
+  left: 0;
+  z-index: 10;
+  box-shadow: 2px 0 4px rgba(0, 0, 0, 0.1);
+  transition: background-color 0.2s;
+}
+
+.timeline {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  width: max-content;
+}
+
+.timeline .date-cell {
+  height: 40px;
+  border-right: 1px solid #f0f0f0;
+  position: relative;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.timeline .date-cell.weekend {
+  background: #f9f9f9;
+}
+
+/* 根据视图类型设置timeline单元格宽度 */
+.timeline .date-cell[data-view="day"] {
+  width: 40px;
+  min-width: 40px;
+}
+
+.timeline .date-cell[data-view="month"] {
+  width: 80px;
+  min-width: 80px;
+}
+
+.timeline .date-cell[data-view="year"] {
+  width: 120px;
+  min-width: 120px;
+}
+
+/* 任务高亮样式 */
+.timeline .date-cell.not_started {
+  background: linear-gradient(135deg, #909399 0%, #b1b3b8 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+
+.timeline .date-cell.in_progress {
+  background: linear-gradient(135deg, #409EFF 0%, #66b1ff 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+
+.timeline .date-cell.completed {
+  background: linear-gradient(135deg, #67C23A 0%, #85ce61 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+
+.timeline .date-cell.delayed {
+  background: linear-gradient(135deg, #F56C6C 0%, #f78989 100%);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.3);
+}
+
+.timeline .date-cell.weekend.not_started,
+.timeline .date-cell.weekend.in_progress,
+.timeline .date-cell.weekend.completed,
+.timeline .date-cell.weekend.delayed {
+  opacity: 0.8;
+}
+
+.timeline .date-cell:hover::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  left: 1px;
+  right: 1px;
+  bottom: 1px;
+  border: 1px solid #303133;
+  border-radius: 2px;
+}
+
+.no-data {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 400px;
+  width: 100%;
+}
+
+
+.collapsible-section {
+  margin-bottom: 10px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+  padding: 2px 0;
+  transition: background-color 0.2s;
+  border-radius: 4px;
+  padding-left: 8px;
+  padding-right: 8px;
+  margin: -8px -8px 2px -8px;
+}
+
+.section-header:hover {
+  background-color: #f5f7fa;
+}
+
+.section-header h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+  flex: 1;
+}
+
+.collapse-icon {
+  font-size: 14px;
+  color: #909399;
+  transition: transform 0.3s;
+  flex-shrink: 0;
+}
+
+.collapse-icon.expanded {
+  transform: rotate(180deg);
+}
+
+.section-content {
+  padding-top: 8px;
+}
+
+.filter-control-group {
+  margin-bottom: 15px;
+}
+
+.filter-control-label {
+  font-size: 13px;
+  color: #606266;
+  margin-bottom: 8px;
+  font-weight: 500;
+}
+
+.filter-select {
+  width: 100%;
+}
+
+.filter-info {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.filter-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 3px 0;
+}
+
+.filter-label {
+  font-size: 13px;
+  color: #606266;
+}
+
+.no-filter {
+  padding: 8px 0;
+  text-align: center;
+}
+
+/* 统计信息样式 */
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 4px 0;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: #606266;
+}
+
+.stat-value {
+  font-size: 13px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.stat-value.not-started {
+  color: #909399;
+}
+
+.stat-value.in-progress {
+  color: #409EFF;
+}
+
+.stat-value.completed {
+  color: #67C23A;
+}
+
+.stat-value.delayed {
+  color: #F56C6C;
+}
+
+/* 图例样式 */
+.legend-item {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.legend-color {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  margin-right: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.legend-color.not-started {
+  background: linear-gradient(135deg, #909399 0%, #b1b3b8 100%);
+}
+
+.legend-color.in-progress {
+  background: linear-gradient(135deg, #409EFF 0%, #66b1ff 100%);
+}
+
+.legend-color.completed {
+  background: linear-gradient(135deg, #67C23A 0%, #85ce61 100%);
+}
+
+.legend-color.delayed {
+  background: linear-gradient(135deg, #F56C6C 0%, #f78989 100%);
+}
+
+.legend-color.weekend {
+  background: #f9f9f9;
+  border: 1px solid #e0e0e0;
+}
+
+.legend-label {
+  font-size: 13px;
+  color: #606266;
+}
+
+.header-search-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.view-type-bar {
+  padding: 10px 16px;
+  background: #f5f7fa;
+  border-bottom: 1px solid #e0e0e0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.scroll-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.date-cell-year,
+.date-cell-month {
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.2s;
+}
+
+.date-cell-year:hover,
+.date-cell-month:hover {
+  background-color: #ecf5ff !important;
+}
+
+.date-cell-year.expanded,
+.date-cell-month.expanded {
+  background-color: #e1f3ff;
+}
+
+.expand-icon {
+  font-size: 12px;
+  margin-left: 4px;
+  transition: transform 0.3s;
+  color: #909399;
+}
+
+.expand-icon.expanded {
+  transform: rotate(180deg);
+  color: #409eff;
+}
