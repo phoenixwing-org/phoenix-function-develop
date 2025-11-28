@@ -3,13 +3,14 @@
  * 从 FunctionDetailView.vue 中提取
  */
 
-import { ref, computed } from 'vue';
+import { ref, computed, watch, type MaybeRefOrGetter } from 'vue';
+import { toValue } from 'vue';
 import { message } from '../utils/message';
 import { evaluationApi, type Evaluation, type CreateEvaluationParams } from '../api/evaluation';
 import { useAuthStore } from '../stores/authStore';
 import type { FunctionItem } from '../api/data';
 
-export function useFunctionEvaluation(functionId: number | undefined) {
+export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | undefined>) {
   const authStore = useAuthStore();
   
   const evaluations = ref<Evaluation[]>([]);
@@ -17,8 +18,11 @@ export function useFunctionEvaluation(functionId: number | undefined) {
   const editingEvaluationId = ref<number | null>(null);
   const adoptAverageDialogVisible = ref(false);
   
+  // 响应式的 functionId
+  const currentFunctionId = computed(() => toValue(functionId));
+  
   const evaluationForm = ref<CreateEvaluationParams>({
-    functionId: functionId || 0,
+    functionId: currentFunctionId.value || 0,
     evaluator: authStore.user?.username || '用户',
     evaluatedAt: new Date().toISOString(),
     personMonths: 6,
@@ -39,27 +43,47 @@ export function useFunctionEvaluation(functionId: number | undefined) {
 
   // 加载评估记录
   const loadEvaluations = async () => {
-    if (!functionId) return;
+    const id = currentFunctionId.value;
+    if (!id) {
+      evaluations.value = []; // 清空评估记录
+      return;
+    }
     try {
-      const res = await evaluationApi.getEvaluations(functionId);
+      const res = await evaluationApi.getEvaluations(id);
       if (res.data.code === 200) {
         evaluations.value = res.data.data;
       }
     } catch (error) {
       console.error('加载评估记录失败:', error);
+      evaluations.value = []; // 出错时也清空
     }
   };
 
+  // 监听 functionId 变化，自动重新加载评估记录
+  watch(currentFunctionId, (newId, oldId) => {
+    // 当 functionId 变化时，清空旧数据并重新加载
+    if (newId !== oldId) {
+      evaluations.value = []; // 先清空，避免显示错误的评估记录
+      if (newId) {
+        loadEvaluations();
+      }
+    } else if (newId && oldId === undefined) {
+      // 初始化时，如果 functionId 有值，也要加载
+      loadEvaluations();
+    }
+  }, { immediate: true }); // 立即执行，确保初始化时也能加载
+
   // 显示评估对话框
   const showEvaluationDialog = () => {
-    if (!functionId) {
+    const id = currentFunctionId.value;
+    if (!id) {
       message.warning('功能ID不存在');
       return;
     }
     editingEvaluationId.value = null;
     const now = new Date();
     evaluationForm.value = {
-      functionId: functionId,
+      functionId: id,
       evaluator: authStore.user?.username || '用户',
       evaluatedAt: now.toISOString(),
       personMonths: 6,
@@ -132,7 +156,8 @@ export function useFunctionEvaluation(functionId: number | undefined) {
         return;
       }
 
-      if (!functionId) {
+      const id = currentFunctionId.value;
+      if (!id) {
         message.warning('功能ID不存在');
         return;
       }
@@ -210,7 +235,8 @@ export function useFunctionEvaluation(functionId: number | undefined) {
   // 采纳评估
   const handleAdoptEvaluation = async (evaluation: Evaluation, functionItem: FunctionItem, onSave?: (data: any) => void) => {
     try {
-      if (!functionId) {
+      const id = currentFunctionId.value;
+      if (!id) {
         message.warning('功能ID不存在');
         return;
       }
@@ -246,7 +272,7 @@ export function useFunctionEvaluation(functionId: number | undefined) {
       changes.adoptedEvaluationId = [functionItem.adoptedEvaluationId ?? 0, evaluation.id];
 
       const { dataApi } = await import('../api/data');
-      const res = await dataApi.updateFunction(functionId, updateData, authStore.user?.username || undefined);
+      const res = await dataApi.updateFunction(id, updateData, authStore.user?.username || undefined);
       
       if (res.data.code === 200) {
         const updatedFunction = res.data.data;
@@ -292,7 +318,8 @@ export function useFunctionEvaluation(functionId: number | undefined) {
   // 归档评估
   const handleArchiveEvaluation = async (evaluation: Evaluation) => {
     try {
-      if (!functionId) {
+      const id = currentFunctionId.value;
+      if (!id) {
         message.warning('功能ID不存在');
         return;
       }
@@ -324,7 +351,7 @@ export function useFunctionEvaluation(functionId: number | undefined) {
           const { actionApi } = await import('../api/action');
           await actionApi.createAction({
             module: 'function',
-            targetId: functionId,
+            targetId: id,
             actionType: 'edit',
             changes: {},
             author: authStore.user?.username || undefined,
@@ -387,7 +414,8 @@ export function useFunctionEvaluation(functionId: number | undefined) {
 
   // 显示采纳平均值对话框
   const showAdoptAverageDialog = () => {
-    if (!functionId) {
+    const id = currentFunctionId.value;
+    if (!id) {
       message.warning('功能ID不存在');
       return;
     }
@@ -416,7 +444,8 @@ export function useFunctionEvaluation(functionId: number | undefined) {
   // 创建平均值评估记录
   const handleCreateAverageEvaluation = async () => {
     try {
-      if (!functionId) {
+      const id = currentFunctionId.value;
+      if (!id) {
         message.warning('功能ID不存在');
         return;
       }
@@ -430,7 +459,7 @@ export function useFunctionEvaluation(functionId: number | undefined) {
       }
 
       const res = await evaluationApi.createEvaluation({
-        functionId: functionId,
+        functionId: id,
         evaluator: authStore.user?.username || '系统',
         evaluatedAt: new Date().toISOString(),
         personMonths: personMonthsResult.average ?? undefined,
