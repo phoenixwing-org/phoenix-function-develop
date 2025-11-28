@@ -1,0 +1,583 @@
+.plan-schedule-container {
+  /* 宽度由 containerStyle 内联样式控制（固定宽度） */
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow-x: auto; /* 横向超出时显示滚动条 */
+  overflow-y: hidden; /* 纵向不滚动 */
+  position: relative;
+}
+
+.timeline-table {
+  /* 宽度由 tableStyle 内联样式控制（固定宽度） */
+  border-collapse: collapse;
+  table-layout: fixed;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  height: 100%;
+  flex-shrink: 0; /* 防止被压缩 */
+}
+
+.timeline-table.resizing {
+  user-select: none;
+  cursor: col-resize;
+}
+
+.timeline-table.resizing * {
+  cursor: col-resize !important;
+}
+
+.timeline-header {
+  display: table-header-group;
+  background-color: #f5f7fa;
+  border-bottom: 1px solid #e4e7ed;
+  flex-shrink: 0;
+}
+
+.timeline-body {
+  display: block;
+  flex: 1;
+  overflow-y: auto;
+  overflow-x: auto;
+  width: 100%;
+  min-height: 0; /* 重要：允许flex子元素缩小 */
+}
+
+.timeline-body tr {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+}
+
+.timeline-body td {
+  display: table-cell;
+}
+
+.timeline-body table {
+  width: 100%;
+  min-width: 100%;
+}
+
+/* 确保表头和表体的第一列宽度一致（使用动态宽度） */
+.timeline-header .plan-name-header,
+.timeline-body .plan-name-cell {
+  box-sizing: border-box;
+}
+
+/* 确保计划时间轴单元格有正确的宽度 */
+.timeline-body .plan-timeline-cell {
+  width: auto;
+  min-width: 0;
+}
+
+.timeline-header {
+  background-color: #f5f7fa;
+  border-bottom: 1px solid #e4e7ed;
+}
+
+.plan-name-header {
+  background-color: #f5f7fa;
+  border-right: 1px solid #e4e7ed;
+  padding: 8px 12px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  color: #303133;
+  position: sticky;
+  left: 0;
+  z-index: 10;
+  vertical-align: top;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.plan-name-header > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resize-handle {
+  position: absolute;
+  right: -4px;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+  z-index: 11;
+  background-color: transparent;
+  user-select: none;
+}
+
+.resize-handle:hover {
+  background-color: rgba(64, 158, 255, 0.2);
+}
+
+.resize-handle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background-color: #dcdfe6;
+  transform: translateX(-50%);
+}
+
+.timeline-header-cell {
+  padding: 0;
+  background-color: #f5f7fa;
+  overflow-x: hidden;
+  overflow-y: hidden;
+  vertical-align: top;
+  /* 宽度由 colgroup 的 timelineColumnStyle 控制（固定宽度） */
+}
+
+.timeline-months {
+  display: flex;
+  width: 100%;
+  max-width: 100%;
+}
+
+.timeline-month {
+  border-right: 1px solid #e4e7ed;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.month-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #303133;
+  text-align: center;
+  padding: 4px 0;
+  border-bottom: 1px solid #e4e7ed;
+  background-color: #f5f7fa;
+  white-space: nowrap;
+}
+
+.month-periods {
+  display: flex;
+  flex-direction: row;
+  border-top: 1px solid #e4e7ed;
+  height: 12px;
+}
+
+.period-cell {
+  flex: 1;
+  border-right: 1px dashed #d3d4d6;
+  background-color: #fafafa;
+}
+
+.period-cell:last-child {
+  border-right: none;
+}
+
+.period-cell:last-child {
+  border-right: none;
+}
+
+
+.plan-row {
+  border-bottom: 1px solid #e4e7ed;
+}
+
+.plan-name-cell {
+  padding: 8px 12px;
+  border-right: 1px solid #e4e7ed;
+  background-color: #fafafa;
+  font-size: 13px;
+  font-weight: 500;
+  color: #303133;
+  vertical-align: middle;
+  position: sticky;
+  left: 0;
+  z-index: 5;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plan-timeline-cell {
+  position: relative;
+  min-height: 40px;
+  height: 40px;
+  padding: 0;
+  overflow: visible;
+  /* 宽度由 colgroup 的 timelineColumnStyle 控制（固定宽度） */
+  box-sizing: border-box;
+  background-color: transparent; /* 确保背景透明，不遮挡计划条 */
+}
+
+/* 上中下旬分隔线网格 */
+.period-grid {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  pointer-events: none;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.period-grid-month {
+  position: relative;
+  height: 100%;
+  border-right: 1px solid #e4e7ed;
+}
+
+.period-grid-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 1px dashed #d3d4d6;
+}
+
+.period-grid-line:nth-child(1) {
+  left: 33.33%;
+}
+
+.period-grid-line:nth-child(2) {
+  left: 66.66%;
+}
+
+.plan-bar {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  height: calc(100% - 8px);
+  min-height: 32px; /* 确保有最小高度 */
+  border-radius: 4px;
+  cursor: move;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  transition: all 0.2s;
+  z-index: 10; /* 提高 z-index，确保在最上层 */
+  min-width: 20px; /* 确保计划条有最小宽度 */
+  box-sizing: border-box;
+  border: 1px solid rgba(0, 0, 0, 0.2); /* 添加边框以便调试 */
+  background-image: repeating-linear-gradient(
+    to right,
+    transparent,
+    transparent calc(33.33% - 1px),
+    rgba(255, 255, 255, 0.3) calc(33.33% - 1px),
+    rgba(255, 255, 255, 0.3) 33.33%,
+    transparent 33.33%,
+    transparent calc(66.66% - 1px),
+    rgba(255, 255, 255, 0.3) calc(66.66% - 1px),
+    rgba(255, 255, 255, 0.3) 66.66%
+  );
+}
+
+.plan-bar:hover {
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.15);
+  transform: translateY(-1px);
+}
+
+.plan-bar-content {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  color: white;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); /* 添加文字阴影提高可读性 */
+  width: 100%;
+  padding: 0 4px;
+  box-sizing: border-box;
+}
+
+.plan-start-date {
+  flex-shrink: 0;
+  font-size: 11px;
+  opacity: 0.95;
+}
+
+.plan-end-date {
+  flex-shrink: 0;
+  font-size: 11px;
+  opacity: 0.95;
+  margin-left: auto;
+}
+
+.plan-person-months {
+  flex: 1;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 1;
+  margin: 0 4px;
+}
+
+.empty-timeline {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+  min-height: 300px;
+}
+
+.header-toolbar {
+  display: flex;
+  align-items: center;
+}
+
+.year-selector-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.attributes-panel {
+  width: 100%;
+  min-width: fit-content;
+}
+
+.attributes-section {
+  flex-shrink: 0;
+}
+
+.collapsible-section {
+  margin-bottom: 10px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
+  padding: 2px 0;
+  transition: background-color 0.2s;
+  border-radius: 4px;
+  padding-left: 8px;
+  padding-right: 8px;
+  margin: -8px -8px 2px -8px;
+}
+
+.section-header:hover {
+  background-color: #f5f7fa;
+}
+
+.section-header h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+  flex: 1;
+}
+
+.collapse-icon {
+  font-size: 14px;
+  color: #909399;
+  transition: transform 0.3s;
+  flex-shrink: 0;
+}
+
+.collapse-icon.expanded {
+  transform: rotate(180deg);
+}
+
+.section-content {
+  padding-top: 8px;
+}
+
+.filter-control-group {
+  margin-bottom: 12px;
+}
+
+.filter-control-label {
+  font-size: 13px;
+  color: #606266;
+  margin-bottom: 4px;
+  font-weight: 500;
+}
+
+.filter-select {
+  width: 100%;
+}
+
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 4px 0;
+}
+
+.stat-label {
+  font-size: 13px;
+  color: #606266;
+}
+
+.stat-value {
+  font-size: 13px;
+  font-weight: 500;
+  color: #303133;
+}
+
+.plan-list-container {
+  width: 100%;
+  height: 100%;
+  padding: 16px;
+  overflow: auto;
+}
+
+
+.change-logs {
+  max-height: 400px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+
+.change-log-item {
+  padding: 8px;
+  margin-bottom: 8px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+  border-left: 3px solid #409eff;
+}
+
+.change-log-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.change-log-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.change-tag {
+  margin-left: 4px;
+  flex-shrink: 0;
+}
+
+.plan-name {
+  font-weight: 500;
+  color: #303133;
+  font-size: 13px;
+}
+
+.change-time {
+  font-size: 12px;
+  color: #909399;
+}
+
+.change-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.change-detail-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+.field-name {
+  color: #606266;
+  min-width: 60px;
+}
+
+.old-value {
+  color: #909399;
+  text-decoration: line-through;
+}
+
+.arrow-icon {
+  color: #409eff;
+  font-size: 12px;
+}
+
+.new-value {
+  color: #67c23a;
+  font-weight: 500;
+}
+
+.change-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.change-action-button {
+  flex: 1;
+  min-width: 0;
+}
+
+.history-logs {
+  max-height: 400px;
+  overflow-y: auto;
+  margin-bottom: 12px;
+}
+
+.history-log-item {
+  padding: 8px;
+  margin-bottom: 8px;
+  background-color: #fafafa;
+  border-radius: 4px;
+  border-left: 3px solid #67c23a;
+}
+
+.history-log-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  gap: 8px;
+}
+
+.history-log-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+}
+
+.history-log-header .plan-name {
+  font-weight: 500;
+  color: #303133;
+  font-size: 13px;
+}
+
+.change-user {
+  font-size: 12px;
+  color: #409eff;
+  font-weight: 500;
+  padding: 2px 6px;
+  background-color: #ecf5ff;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
+}
+
+.empty-history {
+  padding: 20px 0;
+  text-align: center;
+}
