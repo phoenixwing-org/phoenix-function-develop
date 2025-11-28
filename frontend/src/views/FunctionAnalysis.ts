@@ -773,18 +773,63 @@ export function useFunctionAnalysis() {
     }
   });
 
-  onMounted(() => {
-    // 组件挂载时初始化图表（延迟执行，确保 DOM 已渲染）
-    setTimeout(() => {
-      if (!isInitialized.value) {
-        try {
-          updateCharts();
-          isInitialized.value = true;
-        } catch (error) {
-          console.error('组件挂载时图表初始化错误:', error);
-        }
+  // 使用 ResizeObserver 监听图表容器尺寸变化
+  let chartResizeObserver: ResizeObserver | null = null;
+
+  // 初始化图表的辅助函数
+  const tryInitCharts = () => {
+    if (isInitialized.value) return;
+    
+    // 检查所有图表容器是否都有尺寸
+    const hasSize = barChartRef.value && pieChartRef.value && developGroupChartRef.value &&
+      barChartRef.value.clientWidth > 0 && barChartRef.value.clientHeight > 0 &&
+      pieChartRef.value.clientWidth > 0 && pieChartRef.value.clientHeight > 0 &&
+      developGroupChartRef.value.clientWidth > 0 && developGroupChartRef.value.clientHeight > 0;
+    
+    if (hasSize) {
+      try {
+        updateCharts();
+        isInitialized.value = true;
+      } catch (error) {
+        console.error('组件挂载时图表初始化错误:', error);
       }
-    }, 300);
+    }
+  };
+
+  onMounted(() => {
+    // 首先尝试立即初始化（如果容器已经有尺寸）
+    nextTick(() => {
+      tryInitCharts();
+      
+      // 如果还没初始化，使用 ResizeObserver 监听容器尺寸变化
+      if (!isInitialized.value) {
+        const containers = [barChartRef.value, pieChartRef.value, developGroupChartRef.value].filter(Boolean) as HTMLElement[];
+        
+        if (containers.length > 0 && window.ResizeObserver) {
+          chartResizeObserver = new ResizeObserver(() => {
+            tryInitCharts();
+            // 初始化成功后，停止观察（避免重复初始化）
+            if (isInitialized.value && chartResizeObserver) {
+              chartResizeObserver.disconnect();
+              chartResizeObserver = null;
+            }
+          });
+          
+          containers.forEach(container => {
+            if (container) {
+              chartResizeObserver?.observe(container);
+            }
+          });
+        }
+        
+        // 备用方案：延迟初始化（如果 ResizeObserver 不可用或容器尺寸一直为 0）
+        setTimeout(() => {
+          if (!isInitialized.value) {
+            tryInitCharts();
+          }
+        }, 500);
+      }
+    });
 
     window.addEventListener('resize', handleResize);
   });
@@ -792,6 +837,13 @@ export function useFunctionAnalysis() {
   // 清理函数
   onUnmounted(() => {
     window.removeEventListener('resize', handleResize);
+    
+    // 清理 ResizeObserver
+    if (chartResizeObserver) {
+      chartResizeObserver.disconnect();
+      chartResizeObserver = null;
+    }
+    
     // 销毁图表实例
     barChart?.dispose();
     pieChart?.dispose();

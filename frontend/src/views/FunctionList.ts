@@ -8,6 +8,7 @@ import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { useAuthStore } from '../stores/authStore';
+import { useOutputStore } from '../stores/outputStore';
 import { useTableList } from '../composables/useTableList';
 import { dataApi } from '../api/data';
 import { formatOutsourceCost, formatDateTime } from '../utils/format';

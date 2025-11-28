@@ -128,6 +128,10 @@ onMounted(async () => {
   await configStore.loadConfig();
   // 获取允许的登录方式
   await loadLoginMethods();
+  // 清除表单验证状态，避免页面加载时显示验证错误
+  if (loginFormRef.value) {
+    loginFormRef.value.clearValidate();
+  }
 });
 
 // 加载允许的登录方式

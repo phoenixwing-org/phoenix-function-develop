@@ -8,6 +8,7 @@ import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { useAuthStore } from '../stores/authStore';
+import { useOutputStore } from '../stores/outputStore';
 import { dataApi } from '../api/data';
 import { formatOutsourceCost } from '../utils/format';
 import { markdownToHtml } from '../utils/markdown';
@@ -943,7 +944,6 @@ onMounted(async () => {
     markdownToHtml,
     hasPermission,
     // 暴露方法供父组件调用
-    loadData,
     refresh,
   };
 }
