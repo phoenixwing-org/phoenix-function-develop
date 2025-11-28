@@ -205,7 +205,7 @@
 /* 需求详情预览样式（与 FunctionDetailView 保持一致） */
 .requirement-detail-preview {
   padding: 16px;
-  min-height: 200px;
+  /* min-height: 200px; 已移除，避免空白 */
   line-height: 1.6;
   color: #24292e;
   font-size: 14px;

@@ -22,6 +22,8 @@ export const useTabStore = defineStore('tab', {
     },
     // 人月分类：是否显示全部人月（包括没有记录的人月）
     showAllPersonMonths: false,
+    // Tab显示/隐藏状态（默认都隐藏）
+    visibleTabs: [] as string[], // 存储可见的tab名称列表
   }),
   
   actions: {
@@ -52,6 +54,28 @@ export const useTabStore = defineStore('tab', {
     },
     setShowAllPersonMonths(show: boolean) {
       this.showAllPersonMonths = show;
+    },
+    // 显示tab（如果不存在则添加）
+    showTab(tabName: string) {
+      if (!this.visibleTabs.includes(tabName)) {
+        this.visibleTabs.push(tabName);
+      }
+      this.activeTab = tabName;
+    },
+    // 隐藏tab
+    hideTab(tabName: string) {
+      const index = this.visibleTabs.indexOf(tabName);
+      if (index > -1) {
+        this.visibleTabs.splice(index, 1);
+        // 如果关闭的是当前激活的tab，切换到其他可见的tab
+        if (this.activeTab === tabName && this.visibleTabs.length > 0) {
+          this.activeTab = this.visibleTabs[this.visibleTabs.length - 1];
+        }
+      }
+    },
+    // 检查tab是否可见
+    isTabVisible(tabName: string): boolean {
+      return this.visibleTabs.includes(tabName);
     },
   },
   

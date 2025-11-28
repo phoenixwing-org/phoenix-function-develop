@@ -3,9 +3,8 @@
  * 从 ConfigManagement.vue 中提取的业务逻辑
  */
 
-import { ref, reactive, computed, watch, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import { ElMessageBox } from 'element-plus';
-import { useAuthStore } from '../stores/authStore';
 import { useConfigStore } from '../stores/configStore';
 import { dataApi } from '../api/data';
 import { hasPermission } from '../utils/permission';
@@ -18,7 +17,6 @@ export function useConfigManagement() {
   const syncing = ref(false);
   const saving = ref(false);
   const fileInput = ref<HTMLInputElement>();
-  const authStore = useAuthStore();
 
 
   // 本地配置数据（从数据库加载，初始为空）
@@ -625,9 +623,6 @@ export function useConfigManagement() {
     // Computed
     hasChanges,
     yearOptions,
-
-    // Stores
-    authStore,
 
     // Methods
     handleRefresh,

@@ -56,7 +56,7 @@ export const useAuthStore = defineStore('auth', {
     setPermissions(perms: string[]) {
       this.permissions = Array.isArray(perms) ? perms : [];
       // 更新权限 Map 缓存
-      this.updatePermissionsMap();
+      (this as any).updatePermissionsMap();
     },
 
     // 从后端获取权限列表
@@ -75,23 +75,23 @@ export const useAuthStore = defineStore('auth', {
         const { authApi } = await import('../api/auth');
         const res = await authApi.getMyPermissions();
         if (res.data.code === 200 && res.data.data?.permissions) {
-          this.setPermissions(res.data.data.permissions);
+          (this as any).setPermissions(res.data.data.permissions);
           this.permissionsTimestamp = Date.now();
           // 更新权限 Map 缓存
-          this.updatePermissionsMap();
+          (this as any).updatePermissionsMap();
         } else {
           // 如果后端接口失败，使用 fallback 逻辑
           console.warn('[authStore] 获取权限失败，使用 fallback 逻辑');
-          this.permissions = this.computePermissionsFromRole(this.user?.role);
+          this.permissions = (this as any).computePermissionsFromRole(this.user?.role);
           this.permissionsTimestamp = Date.now();
-          this.updatePermissionsMap();
+          (this as any).updatePermissionsMap();
         }
       } catch (error) {
         console.error('[authStore] 获取权限异常:', error);
         // 如果后端接口失败，使用 fallback 逻辑
-        this.permissions = this.computePermissionsFromRole(this.user?.role);
+        this.permissions = (this as any).computePermissionsFromRole(this.user?.role);
         this.permissionsTimestamp = Date.now();
-        this.updatePermissionsMap();
+        (this as any).updatePermissionsMap();
       }
     },
 
@@ -130,13 +130,13 @@ export const useAuthStore = defineStore('auth', {
     ensurePermissionsMap() {
       // 如果 permissionsMap 不是 Map 实例，重新构建
       if (this.permissions && (!this.permissionsMap || !(this.permissionsMap instanceof Map))) {
-        this.updatePermissionsMap();
+        (this as any).updatePermissionsMap();
       }
     },
 
     // 刷新权限（强制从后端获取）
     async refreshPermissions(): Promise<void> {
-      await this.fetchPermissions(true);
+      await (this as any).fetchPermissions(true);
     },
 
     // 基于 role 推导当前用户的权限点列表（fallback 方法）
@@ -253,7 +253,7 @@ export const useAuthStore = defineStore('auth', {
     },
     
     logout() {
-      this.clearToken();
+      (this as any).clearToken();
     },
   },
   
@@ -267,7 +267,7 @@ export const useAuthStore = defineStore('auth', {
         pick: ['token', 'user', 'permissions'],
       },
     ],
-  },
+  } as any,
 });
 
 // 开发环境：权限调试工具
@@ -279,8 +279,8 @@ if (import.meta.env.DEV) {
         permissions: auth.permissions,
         permissionsMap: auth.permissionsMap,
         user: auth.user,
-        hasPermission: (code: string) => {
-          const { hasPermission } = require('./utils/permission');
+        hasPermission: async (code: string) => {
+          const { hasPermission } = await import('../utils/permission');
           return hasPermission(code);
         },
         refreshPermissions: async () => {

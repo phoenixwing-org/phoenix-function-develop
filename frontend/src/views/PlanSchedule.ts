@@ -1858,13 +1858,32 @@ onMounted(async () => {
   // 初始化时加载历史变更记录
   await handleLoadHistory();
   
-  // 初始化容器宽度
-  updateContainerWidth();
+  // 初始化容器宽度（需要等待 DOM 完全渲染）
+  await nextTick();
+  
+  // 使用 requestAnimationFrame 确保 DOM 完全渲染后再计算宽度
+  requestAnimationFrame(() => {
+    updateContainerWidth();
+    
+    // 如果容器宽度为 0，再次延迟计算（可能是布局还没完成）
+    if (containerWidth.value === 0) {
+      setTimeout(() => {
+        updateContainerWidth();
+        syncColumnWidths();
+      }, 100);
+    } else {
+      syncColumnWidths();
+    }
+  });
   
   // 使用ResizeObserver监听容器宽度变化
   if (containerRef.value && window.ResizeObserver) {
     resizeObserver = new ResizeObserver(() => {
       updateContainerWidth();
+      // 当容器宽度从 0 变为有值时，重新同步列宽
+      if (containerWidth.value > 0) {
+        syncColumnWidths();
+      }
     });
     resizeObserver.observe(containerRef.value);
   }
@@ -1874,9 +1893,13 @@ onMounted(async () => {
     timelineBodyRef.value.addEventListener('scroll', syncScroll);
   }
   
-  // 同步列宽
+  // 再次同步列宽（确保在 DOM 完全渲染后）
   await nextTick();
-  syncColumnWidths();
+  setTimeout(() => {
+    updateContainerWidth();
+    syncColumnWidths();
+  }, 200);
+  
   // 监听窗口大小变化，重新同步列宽
   window.addEventListener('resize', handleResize);
 });
@@ -1991,7 +2014,6 @@ onUnmounted(() => {
     handleDiscardChanges,
     handleLoadHistory,
     hasPermission,
-    hasPlanForFunction,
     formRules,
   };
 }

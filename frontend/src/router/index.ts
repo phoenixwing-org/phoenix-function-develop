@@ -40,7 +40,9 @@ const router = createRouter({
 // 路由守卫
 router.beforeEach(async (to, _from, next) => {
   try {
-    console.log(`[路由守卫] 导航到: ${to.path}`, { from: _from.path, requiresAuth: to.meta.requiresAuth })
+    // 确保路径不为空
+    const targetPath = to.path || '/';
+    console.log(`[路由守卫] 导航到: ${targetPath}`, { from: _from?.path || '/', requiresAuth: to.meta?.requiresAuth })
     
     const authStore = useAuthStore();
     const isAuthenticated = !!authStore.token;
@@ -59,20 +61,20 @@ router.beforeEach(async (to, _from, next) => {
         const userStatus = (authStore as any).userStatus;
         
         // 如果是待审批用户，重定向到待审批页面
-        if (userStatus === 'pending' && to.path !== '/pending-approval') {
+        if (userStatus === 'pending' && targetPath !== '/pending-approval') {
           console.log(`[路由守卫] 待审批用户，重定向到待审批页面`)
           next('/pending-approval');
           return;
         }
         
         // 如果已激活用户访问待审批页面，重定向到首页
-        if (userStatus === 'active' && to.path === '/pending-approval') {
+        if (userStatus === 'active' && targetPath === '/pending-approval') {
           console.log(`[路由守卫] 已激活用户，重定向到首页`)
           next('/');
           return;
         }
         
-        console.log(`[路由守卫] 允许访问: ${to.path}`)
+        console.log(`[路由守卫] 允许访问: ${targetPath}`)
         next();
       } else {
         console.log(`[路由守卫] 未登录，重定向到登录页`)

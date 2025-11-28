@@ -54,6 +54,36 @@
                 <el-tag :type="getStatusTagType(row.status)">{{ getStatusName(row.status) }}</el-tag>
               </template>
             </el-table-column>
+            <el-table-column prop="email" label="邮箱" width="180" show-overflow-tooltip>
+              <template #default="{ row }">
+                {{ row.email || '-' }}
+              </template>
+            </el-table-column>
+            <el-table-column prop="phone" label="电话" width="130" show-overflow-tooltip>
+              <template #default="{ row }">
+                {{ row.phone || '-' }}
+              </template>
+            </el-table-column>
+            <el-table-column prop="department" label="部门" width="120" show-overflow-tooltip>
+              <template #default="{ row }">
+                {{ row.department || '-' }}
+              </template>
+            </el-table-column>
+            <el-table-column prop="position" label="职位" width="120" show-overflow-tooltip>
+              <template #default="{ row }">
+                {{ row.position || '-' }}
+              </template>
+            </el-table-column>
+            <el-table-column prop="lastLoginAt" label="最后登录时间" width="180">
+              <template #default="{ row }">
+                {{ row.lastLoginAt ? formatDateUtil(row.lastLoginAt) : '-' }}
+              </template>
+            </el-table-column>
+            <el-table-column prop="loginCount" label="登录次数" width="100" align="center">
+              <template #default="{ row }">
+                {{ row.loginCount ?? '-' }}
+              </template>
+            </el-table-column>
             <el-table-column prop="createdAt" label="创建时间" width="180">
               <template #default="{ row }">
                 {{ formatDateUtil(row.createdAt) }}
@@ -188,11 +218,9 @@ import { Plus, Search } from '@element-plus/icons-vue';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import RefreshButton from '../components/RefreshButton.vue';
 import { userApi, type User } from '../api/user.ts';
-import { useAuthStore } from '../stores/authStore';
 import { hasPermission, hasAnyPermission } from '../utils/permission';
 import { useTableList } from '../composables/useTableList';
 
-const authStore = useAuthStore();
 const users = ref<User[]>([]);
 const loading = ref(false);
 const submitting = ref(false);
