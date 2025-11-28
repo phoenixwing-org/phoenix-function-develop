@@ -1,7 +1,5 @@
-/**
- * FunctionDetailView 样式
- * 从 FunctionDetailView.vue 中提取的完整样式
- */
+/* FunctionDetailView 样式文件 */
+/* 从 FunctionDetailView.vue 中提取的样式 */
 
 .main-content-scroll {
   height: 100%;
@@ -247,6 +245,7 @@
 .requirement-detail-edit-wrapper {
   width: 100%;
   min-height: 200px;
+  /* 确保即使内容为空也能看到输入框 */
 }
 
 .requirement-detail-textarea {
@@ -256,6 +255,7 @@
 .requirement-detail-textarea :deep(.el-textarea__inner) {
   width: 100%;
   min-height: 200px;
+  /* 确保即使内容为空也能看到输入框 */
   max-height: 800px;
   overflow-y: auto;
   resize: vertical;
@@ -271,9 +271,11 @@
 
 .attributes-section {
   margin-bottom: 16px;
+  /* 匹配 .attributes-section.field-changed 的 padding、margin 和 border，确保高度一致 */
   padding: 4px;
   margin: 2px 0;
   border: 2px solid transparent;
+  /* 透明边框，占用与 .attributes-section.field-changed 相同的空间 */
   box-sizing: border-box;
 }
 
@@ -323,9 +325,11 @@
 
 .edit-form-item-row {
   margin-bottom: 10px;
+  /* 匹配 .field-changed 的 padding、margin 和 border，确保高度一致 */
   padding: 4px;
   margin: 2px 0;
   border: 2px solid transparent;
+  /* 透明边框，占用与 .field-changed 相同的空间 */
   box-sizing: border-box;
 }
 
@@ -337,14 +341,16 @@
   line-height: 32px;
   min-width: 100px;
   flex-shrink: 0;
+  min-width: 100px;
 }
 
-/* 标记已修改的字段 */
+/* 标记已修改的字段 - 整个框标记 */
 .field-changed {
   position: relative;
   background-color: #fffbf0 !important;
   border: 2px solid #f5a623 !important;
   border-radius: 4px;
+  /* padding 和 margin 与 .edit-form-item-row 保持一致，确保高度不变 */
   padding: 4px;
   margin: 2px 0;
   box-sizing: border-box;
@@ -361,17 +367,21 @@
   border-radius: 4px 0 0 4px;
 }
 
+/* 扩展属性区域的修改标记 */
 .attributes-section.field-changed {
   background-color: #fffbf0 !important;
   border: 2px solid #f5a623 !important;
   border-radius: 4px;
+  /* padding 和 margin 与 .attributes-section 保持一致，确保高度不变 */
   padding: 4px;
   margin: 2px 0;
   box-sizing: border-box;
 }
 
+/* 标记已修改的输入框 */
 :deep(.input-changed) {
   border-color: #f5a623 !important;
+  /* 使用更柔和的阴影效果 */
   box-shadow: 0 0 0 1px rgba(245, 166, 35, 0.2) !important;
   background-color: #fffbf0 !important;
 }
@@ -467,12 +477,25 @@
   gap: 8px;
 }
 
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.card-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+}
+
 .function-detail-page {
   height: 100%;
   margin: 0;
   padding: 0;
 }
 
+/* 覆盖 drawer body 的默认边距 */
 .function-detail-page :deep(.el-drawer__body),
 :deep(.el-drawer__body) {
   padding: 0 !important;
