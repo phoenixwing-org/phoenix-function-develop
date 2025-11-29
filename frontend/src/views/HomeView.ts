@@ -112,30 +112,6 @@ export function useHomeView() {
     sidebarCollapsed.value = !sidebarCollapsed.value;
   };
 
-  const logLayoutHeights = async (context: string) => {
-    await nextTick();
-
-    const getSize = (el: HTMLElement | null) => {
-      if (!el) return 'null';
-      const rect = el.getBoundingClientRect();
-      return `${Math.round(rect.width)}×${Math.round(rect.height)}`;
-    };
-
-    const tabsHeader = document.querySelector('.el-tabs__header') as HTMLElement | null;
-    const tabsContent = document.querySelector('.el-tabs__content') as HTMLElement | null;
-    const activePane = document.querySelector('.el-tab-pane.is-active') as HTMLElement | null;
-    const phoenixPage = document.querySelector('.phoenix-page') as HTMLElement | null;
-    const phoenixMain = document.querySelector('.phoenix-main') as HTMLElement | null;
-
-    console.log(
-      `[${context}] 标签栏: ${getSize(tabsHeader)} | 内容区: ${getSize(
-        tabsContent,
-      )} | 激活面板: ${getSize(activePane)} | PhoenixPage: ${getSize(
-        phoenixPage,
-      )} | PhoenixMain: ${getSize(phoenixMain)}`,
-    );
-  };
-
   const checkUnsavedChanges = (): boolean =>
     (modificationStore as any).hasUnsavedChanges && activeTab.value === 'table';
 
@@ -273,7 +249,6 @@ export function useHomeView() {
     }
 
     await loadDataFromBackend();
-    // await logLayoutHeights('mounted'); 暂时注释掉，避免影响性能
 
     window.addEventListener('beforeunload', handleBeforeUnload);
   });
