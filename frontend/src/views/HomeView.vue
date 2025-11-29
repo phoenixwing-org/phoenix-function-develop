@@ -22,6 +22,11 @@
           </el-button>
         </template>
       </div>
+      <div class="home-header-actions" v-if="visibleTabs.length > 0">
+        <el-icon class="home-header-close-all" @click="handleCloseAllTabs">
+          <Close />
+        </el-icon>
+      </div>
     </div>
     <el-container>
       <!-- 左侧栏 -->
@@ -431,6 +436,26 @@ const handleHeaderTabClose = (tabName: string) => {
   handleTabRemove(tabName);
 };
 
+// 顶部动作区：关闭所有已打开页面
+const handleCloseAllTabs = async () => {
+  if (visibleTabs.value.length === 0) return;
+  try {
+    await ElMessageBox.confirm(
+      '确定要关闭所有已打开的页面吗？',
+      '提示',
+      {
+        type: 'warning',
+        confirmButtonText: '确定关闭',
+        cancelButtonText: '取消',
+      }
+    );
+    tabStore.visibleTabs = [];
+    activeTab.value = '';
+  } catch {
+    // 用户取消
+  }
+};
+
 // 计算可见的tab列表
 const visibleTabs = computed(() => tabStore.visibleTabs);
 
@@ -823,6 +848,28 @@ const handleLogout = async () => {
   justify-content: flex-start;
   /* 标签靠左排列 */
   overflow: hidden;
+}
+
+.home-header-actions {
+  display: flex;
+  align-items: center;
+  margin-left: 8px;
+}
+
+.home-header-close-all {
+  font-size: 16px;
+  cursor: pointer;
+  color: #e5f0ff;
+  opacity: 0.8;
+  border-radius: 50%;
+  padding: 2px;
+  transition: opacity 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
+}
+
+.home-header-close-all:hover {
+  opacity: 1;
+  transform: scale(1.1);
+  background-color: rgba(255, 255, 255, 0.18);
 }
 
 .home-header-tabs :deep(.el-button) {
