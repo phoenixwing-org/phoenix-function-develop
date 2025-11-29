@@ -98,6 +98,68 @@ export function useHomeView() {
   const activeTab = ref(tabStore.activeTab);
   const isHandlingTabSwitch = ref(false);
 
+  // Tabs 容器和按钮的 refs
+  const tabsContainerRef = ref<HTMLElement | null>(null);
+  const tabButtonRefs = ref<Map<string, HTMLElement>>(new Map());
+
+  // 设置 tab 按钮的 ref
+  const setTabButtonRef = (el: any, tabName: string) => {
+    if (el) {
+      // el-button 组件：el.$el 是实际的 DOM 元素
+      // 普通 DOM 元素：el 本身就是
+      let buttonEl: HTMLElement | null = null;
+      if (el instanceof HTMLElement) {
+        buttonEl = el;
+      } else if (el.$el instanceof HTMLElement) {
+        buttonEl = el.$el;
+      } else if (el.$el?.$el instanceof HTMLElement) {
+        buttonEl = el.$el.$el;
+      }
+
+      if (buttonEl) {
+        tabButtonRefs.value.set(tabName, buttonEl);
+      }
+    } else {
+      // 元素被卸载时，清除 ref
+      tabButtonRefs.value.delete(tabName);
+    }
+  };
+
+  // 滚动到 active tab，确保它在可见范围内
+  const scrollToActiveTab = () => {
+    nextTick(() => {
+      if (!tabsContainerRef.value) return;
+
+      const activeButton = tabButtonRefs.value.get(activeTab.value);
+      if (!activeButton) return;
+
+      const container = tabsContainerRef.value;
+      const containerRect = container.getBoundingClientRect();
+      const buttonRect = activeButton.getBoundingClientRect();
+
+      // 计算按钮相对于容器的位置
+      const buttonLeft = buttonRect.left - containerRect.left + container.scrollLeft;
+      const buttonRight = buttonLeft + buttonRect.width;
+      const containerWidth = containerRect.width;
+      const scrollLeft = container.scrollLeft;
+
+      // 如果按钮在可视区域左侧，滚动到按钮左边缘
+      if (buttonLeft < scrollLeft) {
+        container.scrollTo({
+          left: buttonLeft - 8, // 留 8px 边距
+          behavior: 'smooth',
+        });
+      }
+      // 如果按钮在可视区域右侧，滚动到按钮右边缘
+      else if (buttonRight > scrollLeft + containerWidth) {
+        container.scrollTo({
+          left: buttonRight - containerWidth + 8, // 留 8px 边距
+          behavior: 'smooth',
+        });
+      }
+    });
+  };
+
   const listRef = ref<InstanceType<typeof FunctionList>>();
   const cardsRef = ref<InstanceType<typeof FunctionCards>>();
   const tableRef = ref<InstanceType<typeof PanoramaView>>();
@@ -152,12 +214,17 @@ export function useHomeView() {
     }
   };
 
+  // 监听 activeTab 变化，自动滚动到可见位置
   watch(activeTab, async (newTab, oldTab) => {
     if (isHandlingTabSwitch.value) return;
 
     if (newTab && !isTabVisible(newTab)) {
       tabStore.showTab(newTab);
     }
+
+    // 等待 DOM 更新后滚动到 active tab
+    await nextTick();
+    scrollToActiveTab();
 
     if (oldTab === 'table' && newTab !== 'table') {
       if ((modificationStore as any).hasUnsavedChanges) {
@@ -237,6 +304,15 @@ export function useHomeView() {
     }
   };
 
+  // 监听 visibleHeaderTabs 变化，确保新增 tab 时也能滚动
+  watch(visibleHeaderTabs, () => {
+    nextTick(() => {
+      if (activeTab.value) {
+        scrollToActiveTab();
+      }
+    });
+  }, { deep: true });
+
   onMounted(async () => {
     (configStore as any).forceReloadConfig();
 
@@ -252,6 +328,10 @@ export function useHomeView() {
     await loadDataFromBackend();
 
     window.addEventListener('beforeunload', handleBeforeUnload);
+
+    // 初始化时也滚动到 active tab
+    await nextTick();
+    scrollToActiveTab();
   });
 
   onBeforeUnmount(() => {
@@ -293,6 +373,7 @@ export function useHomeView() {
     planRef,
     pmsRef,
     usersRef,
+    tabsContainerRef,
 
     // 方法
     isTabVisible,
@@ -303,6 +384,7 @@ export function useHomeView() {
     handleHeaderTabClose,
     handleCloseAllTabs,
     handleLogout,
+    setTabButtonRef,
   };
 }
 

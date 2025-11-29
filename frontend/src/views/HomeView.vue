@@ -9,11 +9,11 @@
         </el-icon>
       </div>
       <div class="home-header-title">{{ systemTitle }}</div>
-      <div class="home-header-tabs">
+      <div class="home-header-tabs" ref="tabsContainerRef">
         <template v-if="(authStore as any).isActive">
           <!-- 自定义页签头：根据 visibleTabs + 权限渲染，并支持关闭 -->
           <!-- @vue-ignore template type inference -->
-          <el-button v-for="tab in visibleHeaderTabs" :key="tab.name"
+          <el-button v-for="tab in visibleHeaderTabs" :key="tab.name" :ref="el => setTabButtonRef(el, tab.name)"
             :type="activeTab === tab.name ? 'primary' : 'default'" size="small" @click="handleTabClick(tab.name)">
             {{ tab.label }}
             <el-icon class="home-header-tab-close" @click.stop="handleHeaderTabClose(tab.name)">
@@ -258,6 +258,8 @@ const {
   handleHeaderTabClose,
   handleCloseAllTabs,
   handleLogout,
+  tabsContainerRef,
+  setTabButtonRef,
 } = useHomeView();
 
 </script>
