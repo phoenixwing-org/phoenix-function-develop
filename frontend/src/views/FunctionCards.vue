@@ -377,63 +377,6 @@
       @update:edit-mode="drawerEditMode = $event" />
   </el-drawer>
 
-  <!-- 添加/编辑对话框（保留兼容性） -->
-  <el-dialog v-model="dialogVisible" :title="dialogTitle" width="600px">
-    <el-form :model="formData" label-width="100px">
-      <el-form-item label="功能名称">
-        <el-input v-model="formData.function" />
-      </el-form-item>
-      <el-form-item label="对标软件">
-        <el-select v-model="formData.competitor" filterable allow-create placeholder="请选择或输入">
-          <el-option v-for="item in configOptions.competitors" :key="item" :label="item" :value="item" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="多个竞争方">
-        <el-input v-model="formData.competitorMore" placeholder="多个竞争方，用逗号分隔" />
-      </el-form-item>
-      <el-form-item label="目标年份">
-        <el-input-number v-model="formData.targetYear" :min="2000" :max="2100" />
-      </el-form-item>
-      <el-form-item label="人月数">
-        <el-input-number v-model="formData.personMonths" :min="0" :precision="1" placeholder="人月数"
-          style="width: 100%;" />
-      </el-form-item>
-      <el-form-item label="外包费用（万元）">
-        <el-input-number v-model="formDataOutsourceCostWan" :min="0" :precision="1" placeholder="外包费用（万元）"
-          style="width: 100%;" />
-      </el-form-item>
-      <el-form-item label="自定义分组">
-        <el-select v-model="formData.clientGroup" filterable allow-create placeholder="请选择或输入">
-          <el-option v-for="item in configOptions.clientGroups" :key="item" :label="item" :value="item" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="标签">
-        <el-select v-model="formData.tag" filterable allow-create clearable placeholder="请选择或输入">
-          <el-option v-for="item in configOptions.tags" :key="item" :label="item" :value="item" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="开发分组">
-        <el-select v-model="formData.developGroup" filterable allow-create placeholder="请选择或输入">
-          <el-option v-for="item in configOptions.developGroups" :key="item" :label="item" :value="item" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="阶段">
-        <el-select v-model="formData.phase" filterable allow-create placeholder="请选择或输入">
-          <el-option v-for="item in configOptions.phases" :key="item" :label="item" :value="item" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="父功能ID">
-        <el-input-number v-model="formData.fatherFunctionId" :min="0" placeholder="父功能ID" />
-      </el-form-item>
-      <el-form-item label="父功能名称">
-        <el-input v-model="formData.fatherFunction" placeholder="父功能名称" />
-      </el-form-item>
-    </el-form>
-    <template #footer>
-      <el-button @click="dialogVisible = false">取消</el-button>
-      <el-button type="primary" @click="handleSubmit">确定</el-button>
-    </template>
-  </el-dialog>
 </template>
 
 <script setup lang="ts">
@@ -450,8 +393,6 @@ const {
   loading,
   searchKeyword,
   selectedIds,
-  dialogVisible,
-  dialogTitle,
   drawerVisible,
   drawerEditMode,
   drawerIsNew,
@@ -461,11 +402,8 @@ const {
   sortOrder,
   filters,
   pagination,
-  formData,
   canFunctionView,
   sortConfig,
-  configOptions,
-  formDataOutsourceCostWan,
   tableData,
   clientGroupOptions,
   competitorOptions,
@@ -489,7 +427,6 @@ const {
   handleDetailCancel,
   handleDetailClose,
   handleAdd,
-  handleSubmit,
   handleFilterChange,
   handleOutsourceFilterChange,
   handleEvaluatedFilterChange,

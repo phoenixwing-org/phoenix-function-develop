@@ -38,6 +38,7 @@ export function useHomeView() {
 
   const tabConfigs: TabConfig[] = [
     { name: 'list', label: '功能列表', icon: Document, permission: 'function.view' },
+    { name: 'cards', label: '功能卡片', icon: DataAnalysis, permission: 'function.view' },
     { name: 'table', label: '全景图', icon: Grid, permission: 'function.view' },
     { name: 'analysis', label: '人员需求分析', icon: DataAnalysis, permission: 'evaluation.view' },
     { name: 'data', label: '数据管理', icon: FolderOpened, permission: 'function.update' },

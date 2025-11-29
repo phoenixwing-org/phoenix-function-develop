@@ -4,6 +4,7 @@
  */
 
 import { ref, computed, onMounted, watch } from 'vue';
+import { ElMessageBox } from 'element-plus';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
@@ -11,11 +12,10 @@ import { useAuthStore } from '../stores/authStore';
 import { useOutputStore } from '../stores/outputStore';
 import { dataApi } from '../api/data';
 import { formatOutsourceCost } from '../utils/format';
-import { markdownToHtml } from '../utils/markdown';
+import { markdownToHtml, adjustHeadingLevels } from '../utils/markdown';
 import { hasPermission } from '../utils/permission';
 import { message } from '../utils/message';
 import type { FunctionItem } from '../api/data';
-import FunctionDetailView from './FunctionDetailView.vue';
 
 export function useFunctionCards() {
   const attributesExpanded = ref(true);
@@ -33,8 +33,6 @@ export function useFunctionCards() {
   const canFunctionView = computed(() => hasPermission('function.view'));
   const searchKeyword = ref('');
   const selectedIds = ref<number[]>([]);
-  const dialogVisible = ref(false);
-  const dialogTitle = ref('添加功能');
 
 // 抽屉相关状态
   const drawerVisible = ref(false);
@@ -174,34 +172,6 @@ watch(() => sortConfig.value, (newVal) => {
   page: 1,
   pageSize: 20,
   total: 0,
-});
-
-  const formData = ref<Partial<FunctionItem>>({
-  function: '',
-  competitor: '',
-  competitorMore: '',
-  targetYear: new Date().getFullYear(),
-  clientGroup: '',
-  tag: '',
-  developGroup: '',
-  phase: '',
-  fatherFunctionId: undefined,
-  fatherFunction: '',
-  personMonths: undefined,
-  outsourceCost: 0,
-});
-
-// 格式化外包费用显示（元转万元，保留1位小数）
-
-// 外包费用万元输入的计算属性（用于编辑对话框）
-  const formDataOutsourceCostWan = computed({
-  get: () => {
-    const cost = formData.value.outsourceCost ?? 0;
-    return cost / 10000;
-  },
-  set: (value: number) => {
-    formData.value.outsourceCost = value * 10000;
-  }
 });
 
   const tableData = computed(() => {
@@ -805,75 +775,6 @@ watch(() => sortConfig.value, (newVal) => {
   drawerVisible.value = true;
 };
 
-
-// 对话框表单提交（保留兼容性）
-  const handleSubmit = async () => {
-  try {
-    // 验证必填字段
-    if (!formData.value.function) {
-      message.warning('请输入功能名称');
-      return;
-    }
-
-    let res;
-    const isNew = !formData.value.id;
-
-    if (isNew) {
-      // 新建功能
-      res = await dataApi.createFunction(formData.value, authStore.user?.username || undefined);
-      if (res.data.code === 200 && res.data.data) {
-        const newItem = res.data.data;
-        // 添加到前端缓存
-        (functionStore as any).updateFunctionInCache(newItem);
-        message.success(`创建成功，ID: ${newItem.id}`);
-        dialogVisible.value = false;
-        // 重置表单
-        formData.value = {
-          function: '',
-          competitor: '',
-          competitorMore: '',
-          targetYear: new Date().getFullYear(),
-          clientGroup: '',
-          tag: '',
-          developGroup: '',
-          phase: '',
-          fatherFunctionId: undefined,
-          fatherFunction: '',
-          personMonths: undefined,
-          outsourceCost: 0,
-        };
-        // 触发视图刷新
-        refresh();
-      } else {
-        message.error(res.data.message || '创建失败');
-      }
-    } else {
-      // 更新功能
-      if (!formData.value.id) {
-        message.error('无法获取功能ID');
-        return;
-      }
-      res = await dataApi.updateFunction(formData.value.id, formData.value, authStore.user?.username || undefined);
-      if (res.data.code === 200 && res.data.data) {
-        const updatedItem = res.data.data;
-        // 更新前端缓存
-        (functionStore as any).updateFunctionInCache(updatedItem);
-        message.success('更新成功');
-        dialogVisible.value = false;
-        // 触发视图刷新
-        refresh();
-      } else {
-        message.error(res.data.message || '更新失败');
-      }
-    }
-  } catch (error: any) {
-    const errorMessage = error.response?.data?.message || error.message || '操作失败';
-    message.error(errorMessage);
-    console.error('提交功能失败:', error);
-  }
-};
-
-
 onMounted(async () => {
   // 如果 store 中没有数据，从后端加载
   if (functionStore.functionList.length === 0) {
@@ -888,8 +789,6 @@ onMounted(async () => {
     loading,
     searchKeyword,
     selectedIds,
-    dialogVisible,
-    dialogTitle,
     drawerVisible,
     drawerEditMode,
     drawerIsNew,
@@ -899,14 +798,12 @@ onMounted(async () => {
     sortOrder,
     filters,
     pagination,
-    formData,
 
     // Computed
     canFunctionView,
     sortConfig,
     tagIconMap,
     configOptions,
-    formDataOutsourceCostWan,
     tableData,
     allFilteredData,
     clientGroupOptions,
@@ -935,7 +832,6 @@ onMounted(async () => {
     handleDetailCancel,
     handleDetailClose,
     handleAdd,
-    handleSubmit,
     handleFilterChange,
     handleOutsourceFilterChange,
     handleEvaluatedFilterChange,

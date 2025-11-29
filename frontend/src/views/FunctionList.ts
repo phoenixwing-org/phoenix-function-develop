@@ -4,6 +4,7 @@
  */
 
 import { ref, computed, onMounted, watch } from 'vue';
+import { ElMessageBox } from 'element-plus';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
@@ -17,8 +18,6 @@ import { message } from '../utils/message';
 import type { FunctionItem } from '../api/data';
 import type { ColumnConfig } from '../stores/configStore';
 import { DEFAULT_FUNCTION_LIST_COLUMNS } from '../config/columnConfig';
-import FunctionDetailView from './FunctionDetailView.vue';
-import SortableTableHeader from '../components/SortableTableHeader.vue';
 
 export function useFunctionList() {
   const attributesExpanded = ref(true);
@@ -34,8 +33,6 @@ export function useFunctionList() {
   const canFunctionUpdate = computed(() => hasPermission('function.update'));
   const searchKeyword = ref('');
   const selectedIds = ref<number[]>([]);
-  const dialogVisible = ref(false);
-  const dialogTitle = ref('添加功能');
 
 // 抽屉相关状态
   const drawerVisible = ref(false);
@@ -291,33 +288,6 @@ initColumnConfigs();
   page: 1,
   pageSize: 20,
   total: 0,
-});
-
-  const formData = ref<Partial<FunctionItem>>({
-  function: '',
-  competitor: '',
-  competitorMore: '',
-  targetYear: new Date().getFullYear(),
-  clientGroup: '',
-  tag: '',
-  developGroup: '',
-  phase: '',
-  fatherFunctionId: undefined,
-  fatherFunction: '',
-  personMonths: undefined,
-  outsourceCost: 0,
-});
-
-
-// 外包费用万元输入的计算属性（用于编辑对话框）
-  const formDataOutsourceCostWan = computed({
-  get: () => {
-    const cost = formData.value.outsourceCost ?? 0;
-    return cost / 10000;
-  },
-  set: (value: number) => {
-    formData.value.outsourceCost = value * 10000;
-  }
 });
 
   const tableData = computed(() => {
@@ -704,93 +674,6 @@ initColumnConfigs();
   drawerEditMode.value = true;
   drawerIsNew.value = false;
   drawerVisible.value = true;
-
-  // 兼容旧对话框模式：如果对话框还在使用，也设置formData
-  // 注意：这里保留兼容性，但推荐使用抽屉模式
-  formData.value = {
-    ...row,
-  };
-  dialogTitle.value = '编辑功能';
-  dialogVisible.value = false; // 默认使用抽屉，不打开对话框
-};
-
-// 对话框打开时的处理（兼容性）
-  const handleDialogOpened = () => {
-  // 如果对话框打开时formData没有id，说明是新建模式
-  // 如果formData有id，说明是编辑模式，数据应该已经在handleEdit中设置了
-  console.log('对话框打开，formData:', formData.value);
-};
-
-// 对话框表单提交（保留兼容性）
-  const handleSubmit = async () => {
-  try {
-    // 验证必填字段
-    if (!formData.value.function) {
-      message.warning('请输入功能名称');
-      return;
-    }
-
-    // 准备提交数据
-    const submitData: Partial<FunctionItem> = { ...formData.value };
-
-    let res;
-    const isNew = !formData.value.id;
-
-    const username = authStore.user?.username || undefined;
-
-    if (isNew) {
-      // 新建功能
-      res = await dataApi.createFunction(submitData, username);
-      if (res.data.code === 200 && res.data.data) {
-        const newItem = res.data.data;
-        // 添加到前端缓存
-        (functionStore as any).updateFunctionInCache(newItem);
-        message.success(`创建成功，ID: ${newItem.id}`);
-        dialogVisible.value = false;
-        // 重置表单
-        formData.value = {
-          function: '',
-          competitor: '',
-          competitorMore: '',
-          targetYear: new Date().getFullYear(),
-          clientGroup: '',
-          tag: '',
-          developGroup: '',
-          phase: '',
-          fatherFunctionId: undefined,
-          fatherFunction: '',
-          personMonths: undefined,
-          outsourceCost: 0,
-        };
-        // 触发视图刷新
-        refresh();
-      } else {
-        message.error(res.data.message || '创建失败');
-      }
-    } else {
-      // 更新功能
-      if (!formData.value.id) {
-        message.error('无法获取功能ID');
-        return;
-      }
-      res = await dataApi.updateFunction(formData.value.id, submitData, username);
-      if (res.data.code === 200 && res.data.data) {
-        const updatedItem = res.data.data;
-        // 更新前端缓存
-        (functionStore as any).updateFunctionInCache(updatedItem);
-        message.success('更新成功');
-        dialogVisible.value = false;
-        // 触发视图刷新
-        refresh();
-      } else {
-        message.error(res.data.message || '更新失败');
-      }
-    }
-  } catch (error: any) {
-    const errorMessage = error.response?.data?.message || error.message || '操作失败';
-    message.error(errorMessage);
-    console.error('提交功能失败:', error);
-  }
 };
 
   const handleSelectionChange = (selection: FunctionItem[]) => {
@@ -818,8 +701,6 @@ watch(() => configStore.config?.functionListColumns, () => {
     loading,
     searchKeyword,
     selectedIds,
-    dialogVisible,
-    dialogTitle,
     drawerVisible,
     drawerEditMode,
     drawerIsNew,
@@ -827,7 +708,6 @@ watch(() => configStore.config?.functionListColumns, () => {
     drawerSize,
     filters,
     pagination,
-    formData,
     draggedColumnIndex,
     dragOverColumnIndex,
 
@@ -839,7 +719,6 @@ watch(() => configStore.config?.functionListColumns, () => {
     visibleColumnConfigs,
     tableData,
     configOptions,
-    formDataOutsourceCostWan,
     clientGroupOptions,
     competitorOptions,
     yearOptions,
@@ -873,8 +752,6 @@ watch(() => configStore.config?.functionListColumns, () => {
     handleDetailSave,
     handleDetailCancel,
     handleDetailClose,
-    handleDialogOpened,
-    handleSubmit,
     formatOutsourceCost,
     formatDateTime,
     hasPermission,
