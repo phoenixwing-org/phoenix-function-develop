@@ -291,6 +291,4 @@ if (import.meta.env.DEV) {
       };
     },
   };
-  console.log('[权限调试] 开发环境已启用权限调试工具，使用 window.__PERMISSION_DEBUG__.getPermissions() 查看权限信息');
 }
-

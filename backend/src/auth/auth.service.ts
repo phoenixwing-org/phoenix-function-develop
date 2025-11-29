@@ -42,9 +42,7 @@ export class AuthService {
       return { user: null, error: '账号已被删除' };
     }
 
-    if (user.status === 'pending') {
-      return { user: null, error: '账号待审批，请联系管理员' };
-    }
+    // 待审批用户可以登录，但是不能进行数据操作(user.status === 'pending')
 
     // 验证密码
     const isValid = await this.userService.validatePassword(user, password);
