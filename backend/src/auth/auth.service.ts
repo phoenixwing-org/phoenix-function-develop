@@ -6,6 +6,7 @@ import { FunctionEntity } from '../database/entities/function.entity';
 import { UserEntity } from '../database/entities/user.entity';
 import { UserService } from '../user/user.service';
 import { ALL_PERMISSIONS, PERMISSIONS } from './permissions.registry';
+import axios from 'axios';
 
 @Injectable()
 export class AuthService {
@@ -115,6 +116,148 @@ export class AuthService {
       return null;
     } catch {
       return null;
+    }
+  }
+
+  /**
+   * 使用授权码换取飞书 access_token
+   * 飞书 OAuth 2.0 API 文档：https://open.feishu.cn/document/ukTMukTMukTM/ukzN4UjL5cDO14SO3gTN
+   */
+  async getFeishuAccessToken(code: string): Promise<{ access_token: string; token_type: string; expires_in: number }> {
+    const appId = this.configService.get<string>('FEISHU_APP_ID');
+    const appSecret = this.configService.get<string>('FEISHU_APP_SECRET');
+
+    if (!appId || !appSecret) {
+      throw new Error('飞书应用配置不完整，请检查 FEISHU_APP_ID 和 FEISHU_APP_SECRET 环境变量');
+    }
+
+    try {
+      // 飞书 OAuth 2.0 获取 access_token 的 API
+      // 需要在请求体中传递 app_id 和 app_secret
+      const response = await axios.post('https://open.feishu.cn/open-apis/authen/v1/access_token', {
+        grant_type: 'authorization_code',
+        code: code,
+      }, {
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        // 使用 Basic Auth 传递 app_id 和 app_secret
+        auth: {
+          username: appId,
+          password: appSecret,
+        },
+      });
+
+      // 飞书 API 返回格式：{ code: 0, msg: 'success', data: { ... } }
+      if (response.data.code !== 0) {
+        throw new Error(`飞书获取 access_token 失败: ${response.data.msg || '未知错误'}`);
+      }
+
+      return {
+        access_token: response.data.data.access_token,
+        token_type: response.data.data.token_type || 'Bearer',
+        expires_in: response.data.data.expires_in || 7200,
+      };
+    } catch (error: any) {
+      if (error.response) {
+        const errorData = error.response.data;
+        const errorMsg = errorData?.msg || errorData?.message || error.response.statusText;
+        throw new Error(`飞书获取 access_token 失败: ${errorMsg}`);
+      }
+      throw new Error(`飞书获取 access_token 失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 使用 access_token 获取飞书用户信息
+   * 飞书 OAuth 2.0 API 文档：https://open.feishu.cn/document/ukTMukTMukTM/ukzN4UjL5cDO14SO3gTN
+   */
+  async getFeishuUserInfo(accessToken: string): Promise<{
+    open_id: string;
+    union_id?: string;
+    user_id?: string;
+    name?: string;
+    avatar_url?: string;
+    email?: string;
+  }> {
+    try {
+      // 飞书 OAuth 2.0 获取用户信息的 API
+      const response = await axios.get('https://open.feishu.cn/open-apis/authen/v1/user_info', {
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+      });
+
+      // 飞书 API 返回格式：{ code: 0, msg: 'success', data: { ... } }
+      if (response.data.code !== 0) {
+        throw new Error(`飞书获取用户信息失败: ${response.data.msg || '未知错误'}`);
+      }
+
+      const userInfo = response.data.data;
+      return {
+        open_id: userInfo.open_id,
+        union_id: userInfo.union_id,
+        user_id: userInfo.user_id,
+        name: userInfo.name,
+        avatar_url: userInfo.avatar_url,
+        email: userInfo.email,
+      };
+    } catch (error: any) {
+      if (error.response) {
+        const errorData = error.response.data;
+        const errorMsg = errorData?.msg || errorData?.message || error.response.statusText;
+        throw new Error(`飞书获取用户信息失败: ${errorMsg}`);
+      }
+      throw new Error(`飞书获取用户信息失败: ${error.message}`);
+    }
+  }
+
+  /**
+   * 验证飞书登录并返回用户
+   */
+  async validateFeishuLogin(code: string): Promise<{ user: UserEntity | null; error?: string }> {
+    try {
+      // 1. 使用 code 换取 access_token
+      const tokenInfo = await this.getFeishuAccessToken(code);
+
+      // 2. 使用 access_token 获取用户信息
+      const feishuUserInfo = await this.getFeishuUserInfo(tokenInfo.access_token);
+
+      if (!feishuUserInfo.open_id) {
+        return { user: null, error: '无法获取飞书用户信息' };
+      }
+
+      // 3. 检查数据库中是否存在该飞书用户
+      let user = await this.userService.findByFeishuOpenId(feishuUserInfo.open_id);
+      
+      if (!user) {
+        // 如果不存在，创建新用户
+        const feishuUserId = feishuUserInfo.user_id || feishuUserInfo.open_id;
+        const realName = feishuUserInfo.name || `飞书用户_${feishuUserInfo.open_id.substring(0, 8)}`;
+        
+        user = await this.userService.createFeishuUser(
+          feishuUserId,
+          feishuUserInfo.open_id,
+          realName,
+        );
+      } else {
+        // 如果存在，检查用户状态
+        if (user.status === 'disabled') {
+          return { user: null, error: '账号已被禁用' };
+        }
+
+        if (user.status === 'deleted') {
+          return { user: null, error: '账号已被删除' };
+        }
+
+        // 如果状态为 pending，允许登录但会跳转到待审批页面
+        // 这里不返回错误，让前端根据状态处理
+      }
+
+      return { user };
+    } catch (error: any) {
+      return { user: null, error: error.message || '飞书登录失败' };
     }
   }
 

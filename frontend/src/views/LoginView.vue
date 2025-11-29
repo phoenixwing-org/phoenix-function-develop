@@ -132,6 +132,16 @@ onMounted(async () => {
   if (loginFormRef.value) {
     loginFormRef.value.clearValidate();
   }
+  
+  // 检查是否是飞书回调（URL中有code参数）
+  const urlParams = new URLSearchParams(window.location.search);
+  const code = urlParams.get('code');
+  if (code && allowFeishuLogin.value) {
+    // 飞书回调，自动完成登录
+    await handleFeishuCallback(code);
+    // 清除URL中的code参数，避免刷新时重复处理
+    window.history.replaceState({}, '', window.location.pathname);
+  }
 });
 
 // 加载允许的登录方式
@@ -215,15 +225,70 @@ const handleLogin = async () => {
   });
 };
 
-// 飞书登录
+// 飞书登录 - 跳转到飞书授权页面
 const handleFeishuLogin = async () => {
   feishuLoading.value = true;
   try {
-    // TODO: 实现飞书 OAuth 流程
-    // 1. 跳转到飞书授权页面
-    // 2. 获取 code
-    // 3. 调用后端接口
-    message.warning('飞书登录功能待实现');
+    // 获取飞书应用ID（从环境变量或后端配置获取）
+    // 注意：飞书应用ID需要配置在飞书开放平台，这里暂时从环境变量读取
+    // 如果环境变量没有配置，可以从后端获取（需要新增接口）
+    const appId = import.meta.env.VITE_FEISHU_APP_ID;
+    
+    if (!appId) {
+      message.error('飞书应用ID未配置，请联系管理员');
+      feishuLoading.value = false;
+      return;
+    }
+    
+    // 构建回调地址（当前页面的完整URL）
+    const redirectUri = encodeURIComponent(window.location.origin + window.location.pathname);
+    
+    // 生成随机state用于防止CSRF攻击
+    const state = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+    sessionStorage.setItem('feishu_oauth_state', state);
+    
+    // 跳转到飞书授权页面
+    const authUrl = `https://open.feishu.cn/open-apis/authen/v1/index?app_id=${appId}&redirect_uri=${redirectUri}&state=${state}`;
+    window.location.href = authUrl;
+    
+    // 注意：这里不会执行到 finally，因为页面会跳转
+    // 但如果跳转失败，会在 catch 中处理
+  } catch (error: any) {
+    const errorMessage = error.response?.data?.message || error.message || '飞书登录失败';
+    message.error(errorMessage);
+    feishuLoading.value = false;
+  }
+};
+
+// 处理飞书回调（从URL参数中获取code并完成登录）
+const handleFeishuCallback = async (code: string) => {
+  feishuLoading.value = true;
+  try {
+    // 验证state（防止CSRF攻击）
+    const urlParams = new URLSearchParams(window.location.search);
+    const state = urlParams.get('state');
+    const savedState = sessionStorage.getItem('feishu_oauth_state');
+    
+    if (state && savedState && state !== savedState) {
+      message.error('授权验证失败，请重试');
+      sessionStorage.removeItem('feishu_oauth_state');
+      feishuLoading.value = false;
+      return;
+    }
+    
+    // 清除state
+    sessionStorage.removeItem('feishu_oauth_state');
+    
+    // 调用后端接口完成登录
+    const res = await authApi.feishuLogin(code);
+    if (res.data.code === 200 && res.data.data) {
+      await handleLoginSuccess({
+        token: res.data.data.token,
+        user: res.data.data.user,
+      });
+    } else {
+      message.error(res.data.message || '飞书登录失败');
+    }
   } catch (error: any) {
     const errorMessage = error.response?.data?.message || error.message || '飞书登录失败';
     message.error(errorMessage);
