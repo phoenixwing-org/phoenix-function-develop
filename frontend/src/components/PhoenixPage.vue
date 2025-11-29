@@ -158,7 +158,7 @@ onMounted(() => {
 
 <style scoped>
 .phoenix-page {
-  height: 100vh;
+  height: 100%;
   width: 100%;
   margin: 0;
   padding: 0;
@@ -211,7 +211,6 @@ onMounted(() => {
 .phoenix-container {
   flex: 1;
   min-height: 0;
-  max-height: calc(100vh - 48px);
   width: 100%;
   display: flex;
   overflow: hidden;
