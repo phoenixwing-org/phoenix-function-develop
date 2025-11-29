@@ -11,10 +11,14 @@
       <div class="home-header-title">{{ systemTitle }}</div>
       <div class="home-header-tabs">
         <template v-if="(authStore as any).isActive">
+          <!-- 自定义页签头：根据 visibleTabs + 权限渲染，并支持关闭 -->
           <!-- @vue-ignore template type inference -->
-          <el-button v-for="item in tabConfigs" :key="item.name" :type="activeTab === item.name ? 'primary' : 'text'"
-            size="small" @click="handleTabClick(item.name)">
-            {{ item.label }}
+          <el-button v-for="tab in visibleHeaderTabs" :key="tab.name"
+            :type="activeTab === tab.name ? 'primary' : 'default'" size="small" @click="handleTabClick(tab.name)">
+            {{ tab.label }}
+            <el-icon class="home-header-tab-close" @click.stop="handleHeaderTabClose(tab.name)">
+              <Close />
+            </el-icon>
           </el-button>
         </template>
       </div>
@@ -37,17 +41,9 @@
             <!-- 只有 active 状态的用户才能看到功能 tab -->
             <template v-if="(authStore as any).isActive">
               <!-- @vue-ignore template type inference -->
-              <el-tooltip
-                v-for="item in tabConfigs"
-                :key="item.name"
-                :content="item.label"
-                placement="right"
-              >
-                <el-button
-                  :type="activeTab === item.name ? 'primary' : 'default'"
-                  class="tab-button"
-                  @click="handleTabClick(item.name)"
-                >
+              <el-tooltip v-for="item in tabConfigs" :key="item.name" :content="item.label" placement="right">
+                <el-button :type="activeTab === item.name ? 'primary' : 'default'" class="tab-button"
+                  @click="handleTabClick(item.name)">
                   <el-icon>
                     <component :is="item.icon" />
                   </el-icon>
@@ -89,146 +85,135 @@
             </template>
           </el-alert>
         </div>
-
-        <!-- 只有 active 状态的用户才能看到功能 tab -->
-        <div v-if="(authStore as any).isActive">
-          <!-- 如果没有显示的tab，显示欢迎信息 -->
-          <div v-if="visibleTabs.length === 0" class="welcome-message">
-            <el-empty description="欢迎使用系统">
-              <template #image>
-                <el-icon style="font-size: 80px; color: #409eff;">
-                  <Document />
-                </el-icon>
-              </template>
-              <template #description>
-                <p style="font-size: 16px; color: #606266; margin: 20px 0;">
-                  请从左侧菜单选择功能模块开始使用
-                </p>
-              </template>
-            </el-empty>
-          </div>
-
-          <!-- Tab标签页 -->
-          <el-tabs v-else v-model="activeTab" @tab-change="handleTabChangeWithCheck" @tab-remove="handleTabRemove">
-            <el-tab-pane v-if="isTabVisible('list')" name="list" closable>
-              <template #label>
-                <span class="tab-label">
-                  <el-icon>
-                    <Document />
-                  </el-icon>
-                  <span>功能列表</span>
-                </span>
-              </template>
-              <FunctionList ref="listRef" />
-            </el-tab-pane>
-            <el-tab-pane v-if="isTabVisible('cards')" name="cards" closable>
-              <template #label>
-                <span class="tab-label">
-                  <el-icon>
-                    <DataAnalysis />
-                  </el-icon>
-                  <span>功能卡片</span>
-                </span>
-              </template>
-              <FunctionCards ref="cardsRef" />
-            </el-tab-pane>
-            <el-tab-pane v-if="isTabVisible('table')" name="table" closable>
-              <template #label>
-                <span class="tab-label">
-                  <el-icon>
-                    <Grid />
-                  </el-icon>
-                  <span>全景图</span>
-                </span>
-              </template>
-              <PanoramaView ref="tableRef" />
-            </el-tab-pane>
-            <el-tab-pane v-if="isTabVisible('analysis')" name="analysis" closable>
-              <template #label>
-                <span class="tab-label">
-                  <el-icon>
-                    <DataAnalysis />
-                  </el-icon>
-                  <span>人员需求分析</span>
-                </span>
-              </template>
-              <FunctionAnalysis ref="analysisRef" :active="activeTab === 'analysis'" />
-            </el-tab-pane>
-            <!-- 需要数据管理相关权限才能看到数据管理 -->
-            <el-tab-pane
-              v-if="hasAnyPermission(['function.import', 'excel.import', 'function.update', 'data.db.init']) && isTabVisible('data')"
-              name="data" closable>
-              <template #label>
-                <span class="tab-label">
-                  <el-icon>
-                    <FolderOpened />
-                  </el-icon>
-                  <span>数据管理</span>
-                </span>
-              </template>
-              <DataManagement ref="dataRef" />
-            </el-tab-pane>
-            <el-tab-pane v-if="isTabVisible('config')" name="config" closable>
-              <template #label>
-                <span class="tab-label">
-                  <el-icon>
-                    <Setting />
-                  </el-icon>
-                  <span>配置管理</span>
-                </span>
-              </template>
-              <ConfigManagement ref="configRef" />
-            </el-tab-pane>
-            <el-tab-pane v-if="isTabVisible('plan')" name="plan" closable>
-              <template #label>
-                <span class="tab-label">
-                  <el-icon>
-                    <Calendar />
-                  </el-icon>
-                  <span>年度计划</span>
-                </span>
-              </template>
-              <PlanSchedule ref="planRef" />
-            </el-tab-pane>
-            <el-tab-pane v-if="isTabVisible('pms')" name="pms" closable>
-              <template #label>
-                <span class="tab-label">
-                  <el-icon>
-                    <Calendar />
-                  </el-icon>
-                  <span>项目排期管理</span>
-                </span>
-              </template>
-              <PMSView ref="pmsRef" />
-            </el-tab-pane>
-            <!-- 需要用户管理相关权限才能看到用户和权限管理 -->
-            <el-tab-pane v-if="hasPermission('users.list') && isTabVisible('users')" name="users" closable>
-              <template #label>
-                <span class="tab-label">
-                  <el-icon>
-                    <User />
-                  </el-icon>
-                  <span>用户列表</span>
-                </span>
-              </template>
-              <UserList ref="usersRef" />
-            </el-tab-pane>
-            <el-tab-pane v-if="hasPermission('users.list') && isTabVisible('permissions')" name="permissions" closable>
-              <template #label>
-                <span class="tab-label">
-                  <el-icon>
-                    <Setting />
-                  </el-icon>
-                  <span>权限管理</span>
-                </span>
-              </template>
-              <PermissionManagementView />
-            </el-tab-pane>
-          </el-tabs>
+        <!-- 如果没有显示的tab，显示欢迎信息 -->
+        <div v-if="visibleTabs.length === 0 && (authStore as any).isActive" class="welcome-message">
+          <el-empty description="欢迎使用系统">
+            <template #image>
+              <el-icon style="font-size: 80px; color: #409eff;">
+                <Document />
+              </el-icon>
+            </template>
+            <template #description>
+              <p style="font-size: 16px; color: #606266; margin: 20px 0;">
+                请从左侧菜单选择功能模块开始使用
+              </p>
+            </template>
+          </el-empty>
         </div>
+
+
+
+        <!-- Tab标签页（仅负责内容渲染，切换逻辑由顶部 header 控制） -->
+        <el-tabs v-if="visibleTabs.length > 0" v-model="activeTab">
+          <el-tab-pane v-if="isTabVisible('list')" name="list" closable>
+            <FunctionList ref="listRef" />
+          </el-tab-pane>
+          <el-tab-pane v-if="isTabVisible('cards')" name="cards" closable>
+            <template #label>
+              <span class="tab-label">
+                <el-icon>
+                  <DataAnalysis />
+                </el-icon>
+                <span>功能卡片</span>
+              </span>
+            </template>
+            <FunctionCards ref="cardsRef" />
+          </el-tab-pane>
+          <el-tab-pane v-if="isTabVisible('table')" name="table" closable>
+            <template #label>
+              <span class="tab-label">
+                <el-icon>
+                  <Grid />
+                </el-icon>
+                <span>全景图</span>
+              </span>
+            </template>
+            <PanoramaView ref="tableRef" />
+          </el-tab-pane>
+          <el-tab-pane v-if="isTabVisible('analysis')" name="analysis" closable>
+            <template #label>
+              <span class="tab-label">
+                <el-icon>
+                  <DataAnalysis />
+                </el-icon>
+                <span>人员需求分析</span>
+              </span>
+            </template>
+            <FunctionAnalysis ref="analysisRef" :active="activeTab === 'analysis'" />
+          </el-tab-pane>
+          <!-- 需要数据管理相关权限才能看到数据管理 -->
+          <el-tab-pane
+            v-if="hasAnyPermission(['function.import', 'excel.import', 'function.update', 'data.db.init']) && isTabVisible('data')"
+            name="data" closable>
+            <template #label>
+              <span class="tab-label">
+                <el-icon>
+                  <FolderOpened />
+                </el-icon>
+                <span>数据管理</span>
+              </span>
+            </template>
+            <DataManagement ref="dataRef" />
+          </el-tab-pane>
+          <el-tab-pane v-if="isTabVisible('config')" name="config" closable>
+            <template #label>
+              <span class="tab-label">
+                <el-icon>
+                  <Setting />
+                </el-icon>
+                <span>配置管理</span>
+              </span>
+            </template>
+            <ConfigManagement ref="configRef" />
+          </el-tab-pane>
+          <el-tab-pane v-if="isTabVisible('plan')" name="plan" closable>
+            <template #label>
+              <span class="tab-label">
+                <el-icon>
+                  <Calendar />
+                </el-icon>
+                <span>年度计划</span>
+              </span>
+            </template>
+            <PlanSchedule ref="planRef" />
+          </el-tab-pane>
+          <el-tab-pane v-if="isTabVisible('pms')" name="pms" closable>
+            <template #label>
+              <span class="tab-label">
+                <el-icon>
+                  <Calendar />
+                </el-icon>
+                <span>项目排期管理</span>
+              </span>
+            </template>
+            <PMSView ref="pmsRef" />
+          </el-tab-pane>
+          <!-- 需要用户管理相关权限才能看到用户和权限管理 -->
+          <el-tab-pane v-if="hasPermission('users.list') && isTabVisible('users')" name="users" closable>
+            <template #label>
+              <span class="tab-label">
+                <el-icon>
+                  <User />
+                </el-icon>
+                <span>用户列表</span>
+              </span>
+            </template>
+            <UserList ref="usersRef" />
+          </el-tab-pane>
+          <el-tab-pane v-if="hasPermission('users.list') && isTabVisible('permissions')" name="permissions" closable>
+            <template #label>
+              <span class="tab-label">
+                <el-icon>
+                  <Setting />
+                </el-icon>
+                <span>权限管理</span>
+              </span>
+            </template>
+            <PermissionManagementView />
+          </el-tab-pane>
+        </el-tabs>
       </el-main>
     </el-container>
-
   </div>
 </template>
 
@@ -236,7 +221,7 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { message } from '../utils/message';
-import { Grid, ArrowLeft, ArrowRight, DataAnalysis, User, SwitchButton, FolderOpened, Setting, Document, Calendar } from '@element-plus/icons-vue';
+import { Grid, ArrowLeft, ArrowRight, DataAnalysis, User, SwitchButton, FolderOpened, Setting, Document, Calendar, Close } from '@element-plus/icons-vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
@@ -350,6 +335,11 @@ const isTabVisible = (tabName: string) => {
   return tabStore.visibleTabs.includes(tabName);
 };
 
+// 头部需要展示的标签（已打开 + 有权限）
+const visibleHeaderTabs = computed(() =>
+  tabConfigs.filter((tab) => isTabVisible(tab.name) && canAccessTab(tab))
+);
+
 // 系统标题（使用公司名，优先从前端配置读取）
 const systemTitle = computed(() => {
   // 优先从 localStorage 的前端配置读取
@@ -436,6 +426,11 @@ const handleTabRemove = (tabName: string) => {
   }
 };
 
+// 顶部自定义标签栏关闭事件（复用原有逻辑）
+const handleHeaderTabClose = (tabName: string) => {
+  handleTabRemove(tabName);
+};
+
 // 计算可见的tab列表
 const visibleTabs = computed(() => tabStore.visibleTabs);
 
@@ -499,14 +494,6 @@ watch(activeTab, async (newTab, oldTab) => {
     }
   }
 });
-
-// Tab 切换处理（el-tabs 的 @tab-change 事件）
-const handleTabChangeWithCheck = async (tabName: string) => {
-  // 正常切换（提示已在 watch 中处理）
-  handleTabChange(tabName);
-  // 调试：打印当前布局高度
-  await logLayoutHeights(`tab-change:${tabName}`);
-};
 
 // 标签页切换处理（实际执行切换）
 const handleTabChange = (tabName: string) => {
@@ -669,6 +656,8 @@ const handleLogout = async () => {
   /* 允许 flex 子元素正确收缩 */
   width: 0;
   /* 确保 flex 子元素可以收缩 */
+  display: flex;
+  flex-direction: column;
 }
 
 .home-view :deep(.el-tabs) {
@@ -788,10 +777,11 @@ const handleLogout = async () => {
 }
 
 .welcome-message {
+  flex: 1;
+  /* 占满 el-main 可用高度 */
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100%;
   width: 100%;
   padding: 40px;
 }
@@ -852,5 +842,11 @@ const handleLogout = async () => {
   /* 选中文本：深蓝 */
   border-radius: 4px;
   font-weight: 500;
+}
+
+.home-header-tab-close {
+  margin-left: 4px;
+  font-size: 12px;
+  cursor: pointer;
 }
 </style>
