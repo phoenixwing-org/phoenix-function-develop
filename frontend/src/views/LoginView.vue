@@ -174,8 +174,7 @@ const handleLoginSuccess = async (user: any) => {
 
   // 根据用户状态跳转
   if (user.user?.status === 'pending') {
-    // 待审批用户跳转到待审批页面
-    message.warning('您的账号正在等待管理员审批');
+    // 待审批用户跳转到待审批页面，由页面本身展示待审批提示，不再弹出气泡
     router.push('/pending-approval');
   } else {
     message.success('登录成功');
