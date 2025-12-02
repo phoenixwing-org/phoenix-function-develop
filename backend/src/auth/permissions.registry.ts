@@ -243,6 +243,15 @@ export const PERMISSIONS = {
     name: '变更记录-创建',
     description: '手动记录 Action（通常由系统内部调用）',
   } satisfies PermissionDefinition,
+
+  // ==== 工时分析（Work Hours） ====
+  WORK_HOURS_VIEW: {
+    code: 'work-hours.view',
+    module: 'work-hours',
+    action: 'view',
+    name: '工时分析-查看',
+    description: '查看工时分析数据、导入工时记录、查看工时趋势图表',
+  } satisfies PermissionDefinition,
 } as const;
 
 // 方便后续遍历/初始化到数据库的权限点列表

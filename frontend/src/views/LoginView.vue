@@ -173,13 +173,13 @@ const handleLoginSuccess = async (user: any) => {
   (authStore as any).setToken(user.token);
   if (user.user) {
     (authStore as any).setUser(user.user);
-    // 从后端获取权限列表
-    await (authStore as any).fetchPermissions();
+    // 从后端获取权限列表（强制刷新，清除缓存）
+    await (authStore as any).fetchPermissions(true);
   } else {
     // 兼容旧代码
     (authStore as any).setUsername(user.username || loginForm.username.trim());
-    // 如果没有用户信息，也尝试获取权限（可能只有 username）
-    await (authStore as any).fetchPermissions();
+    // 如果没有用户信息，也尝试获取权限（可能只有 username）（强制刷新）
+    await (authStore as any).fetchPermissions(true);
   }
 
   // 根据用户状态跳转

@@ -146,6 +146,17 @@
             </template>
             <FunctionAnalysis ref="analysisRef" :active="activeTab === 'analysis'" />
           </el-tab-pane>
+          <el-tab-pane v-if="isTabVisible('work-hours')" name="work-hours" closable>
+            <template #label>
+              <span class="tab-label">
+                <el-icon>
+                  <Calendar />
+                </el-icon>
+                <span>工时分析</span>
+              </span>
+            </template>
+            <WorkHoursAnalysis ref="workHoursRef" />
+          </el-tab-pane>
           <!-- 需要数据管理相关权限才能看到数据管理 -->
           <el-tab-pane v-if="isTabVisible('data')" name="data" closable>
             <template #label>
@@ -226,6 +237,7 @@ import FunctionList from './FunctionList.vue';
 import FunctionCards from './FunctionCards.vue';
 import PanoramaView from './PanoramaView.vue';
 import FunctionAnalysis from './FunctionAnalysis.vue';
+import WorkHoursAnalysis from './WorkHoursAnalysis.vue';
 import ConfigManagement from './ConfigManagement.vue';
 import DataManagement from './DataManagement.vue';
 import PlanSchedule from './PlanSchedule.vue';
@@ -247,6 +259,7 @@ const {
   cardsRef,
   tableRef,
   analysisRef,
+  workHoursRef,
   configRef,
   dataRef,
   planRef,

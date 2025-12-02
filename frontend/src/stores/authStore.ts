@@ -182,6 +182,8 @@ export const useAuthStore = defineStore('auth', {
           // 数据库
           'data.db.status',
           'data.db.init',
+          // 工时分析
+          'work-hours.view',
         ];
       }
 
@@ -215,6 +217,8 @@ export const useAuthStore = defineStore('auth', {
           'actions.view',
           // 数据库状态可见
           'data.db.status',
+          // 工时分析
+          'work-hours.view',
         ];
       }
 
@@ -237,6 +241,8 @@ export const useAuthStore = defineStore('auth', {
           'actions.view',
           // 数据库状态可见
           'data.db.status',
+          // 工时分析
+          'work-hours.view',
         ];
       }
 

@@ -13,6 +13,7 @@ import FunctionList from './FunctionList.vue';
 import FunctionCards from './FunctionCards.vue';
 import PanoramaView from './PanoramaView.vue';
 import FunctionAnalysis from './FunctionAnalysis.vue';
+import WorkHoursAnalysis from './WorkHoursAnalysis.vue';
 import ConfigManagement from './ConfigManagement.vue';
 import DataManagement from './DataManagement.vue';
 import PlanSchedule from './PlanSchedule.vue';
@@ -47,6 +48,7 @@ export function useHomeView() {
     { name: 'pms', label: '项目排期管理', icon: Calendar, permission: 'plan.view' },
     { name: 'users', label: '用户列表', icon: User, permission: 'users.list' },
     { name: 'permissions', label: '权限管理', icon: Setting, permission: 'users.list' },
+    { name: 'work-hours', label: '工时分析', icon: Calendar, permission: 'work-hours.view' },
   ];
 
   // 方便按 name 查配置
@@ -164,6 +166,7 @@ export function useHomeView() {
   const cardsRef = ref<InstanceType<typeof FunctionCards>>();
   const tableRef = ref<InstanceType<typeof PanoramaView>>();
   const analysisRef = ref<InstanceType<typeof FunctionAnalysis>>();
+  const workHoursRef = ref<InstanceType<typeof WorkHoursAnalysis>>();
   const configRef = ref<InstanceType<typeof ConfigManagement>>();
   const dataRef = ref<InstanceType<typeof DataManagement>>();
   const planRef = ref<InstanceType<typeof PlanSchedule>>();
@@ -368,6 +371,7 @@ export function useHomeView() {
     cardsRef,
     tableRef,
     analysisRef,
+    workHoursRef,
     configRef,
     dataRef,
     planRef,

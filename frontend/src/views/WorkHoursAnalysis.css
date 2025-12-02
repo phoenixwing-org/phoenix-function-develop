@@ -1,0 +1,121 @@
+.work-hours-analysis {
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.sub-tabs-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+}
+
+.sub-tab-content {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  height: 100%;
+}
+
+.import-section,
+.list-section,
+.chart-section {
+  height: 100%;
+  padding: 0px;
+}
+
+.import-content {
+  padding: 20px;
+}
+
+.import-stats {
+  text-align: center;
+}
+
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.chart-type-selector {
+  margin-left: 20px;
+}
+
+.user-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.record-count {
+  font-size: 14px;
+  color: #909399;
+  font-weight: normal;
+}
+
+.attributes-panel {
+  padding: 16px;
+}
+
+.attributes-panel h3 {
+  margin: 0 0 16px 0;
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.attributes-panel h4 {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #606266;
+}
+
+.filter-section {
+  margin-bottom: 20px;
+}
+
+.stat-section {
+  margin-top: 20px;
+}
+
+.stat-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid #f0f0f0;
+}
+
+.stat-item:last-child {
+  border-bottom: none;
+}
+
+.stat-label {
+  font-size: 14px;
+  color: #606266;
+}
+
+.stat-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: #409EFF;
+}
+
+.import-logs {
+  margin-top: 20px;
+}
+
+.log-content {
+  margin: 0;
+  padding: 10px;
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #606266;
+  white-space: pre-wrap;
+  word-wrap: break-word;
+}
+

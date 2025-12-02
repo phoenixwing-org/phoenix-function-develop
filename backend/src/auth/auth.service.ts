@@ -317,6 +317,9 @@ export class AuthService {
 
         // 数据库状态可见，但不可初始化
         PERMISSIONS.DATA_DB_STATUS.code,
+
+        // 工时分析
+        PERMISSIONS.WORK_HOURS_VIEW.code,
       ];
     }
 
@@ -332,6 +335,8 @@ export class AuthService {
         PERMISSIONS.USERS_ME.code,
         PERMISSIONS.ACTIONS_VIEW.code,
         PERMISSIONS.DATA_DB_STATUS.code,
+        // 工时分析
+        PERMISSIONS.WORK_HOURS_VIEW.code,
       ];
     }
 
