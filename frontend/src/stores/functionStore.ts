@@ -139,12 +139,14 @@ export const useFunctionStore = defineStore('function', {
         
         const evaluationResults = await Promise.all(evaluationPromises);
         
-        // 建立评估ID到评估人的映射
+        // 建立评估ID到评估人的映射（使用真实姓名）
         const evaluatorMap = new Map<number, string>();
         evaluationResults.forEach((res, index) => {
           if (res && res.data.code === 200 && res.data.data) {
             const evaluation = res.data.data;
-            evaluatorMap.set(uniqueEvaluationIds[index], evaluation.evaluator);
+            // 优先使用 evaluatorRealName，如果没有则使用 evaluator
+            const evaluatorName = evaluation.evaluatorRealName || evaluation.evaluator || '未知';
+            evaluatorMap.set(uniqueEvaluationIds[index], evaluatorName);
           }
         });
         

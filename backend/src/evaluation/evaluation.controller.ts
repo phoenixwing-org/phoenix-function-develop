@@ -7,6 +7,8 @@ import { Roles } from '../auth/decorators/roles.decorator';
 import { PermissionGuard } from '../auth/guards/permission.guard';
 import { Permissions } from '../auth/decorators/permissions.decorator';
 
+type EvaluationWithRealName = EvaluationEntity & { evaluatorRealName?: string };
+
 @Controller('api/evaluations')
 @UseGuards(AuthGuard) // 所有接口都需要认证
 export class EvaluationController {
@@ -49,7 +51,7 @@ export class EvaluationController {
   @Get()
   @UseGuards(PermissionGuard)
   @Permissions('evaluation.view')
-  async getEvaluations(@Query('functionId', ParseIntPipe) functionId: number): Promise<{ code: number; data: EvaluationEntity[]; message: string }> {
+  async getEvaluations(@Query('functionId', ParseIntPipe) functionId: number): Promise<{ code: number; data: EvaluationWithRealName[]; message: string }> {
     const evaluations = await this.evaluationService.getEvaluationsByFunction(functionId);
     return {
       code: 200,
@@ -151,7 +153,7 @@ export class EvaluationController {
   @Get(':id')
   @UseGuards(PermissionGuard)
   @Permissions('evaluation.view')
-  async getEvaluationById(@Param('id', ParseIntPipe) id: number): Promise<{ code: number; data: EvaluationEntity | null; message: string }> {
+  async getEvaluationById(@Param('id', ParseIntPipe) id: number): Promise<{ code: number; data: EvaluationWithRealName | null; message: string }> {
     const evaluation = await this.evaluationService.getEvaluationById(id);
     return {
       code: 200,

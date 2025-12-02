@@ -135,7 +135,7 @@
               :class="{ 'evaluation-item-adopted': functionData?.adoptedEvaluationId === evaluation.id }">
               <div class="evaluation-item-content">
                 <span class="evaluation-index">#{{ index + 1 }}</span>
-                <span class="evaluation-evaluator">{{ evaluation.evaluator }}</span>
+                <span class="evaluation-evaluator">{{ evaluation.evaluatorRealName || evaluation.evaluator || '未知' }}</span>
                 <span class="evaluation-time">{{ formatDateTime(evaluation.evaluatedAt) }}</span>
                 <span v-if="evaluation.personMonths" class="evaluation-value evaluation-value-personMonths">人月：{{
                   evaluation.personMonths }}</span>
@@ -439,7 +439,7 @@
   <el-dialog v-model="evaluationDialogVisible" :title="editingEvaluationId ? '编辑评估' : '进行评估'" width="600px">
     <el-form ref="evaluationFormRef" :model="evaluationForm" :rules="evaluationFormRules" label-width="100px">
       <el-form-item label="评估人" prop="evaluator">
-        <el-input v-model="evaluationForm.evaluator" placeholder="评估人" disabled />
+        <el-input :value="authStore.user?.realName || evaluationForm.evaluator || '未知'" placeholder="评估人" disabled />
       </el-form-item>
       <el-form-item label="评估时间">
         <el-date-picker v-model="evaluationForm.evaluatedAt" type="datetime" placeholder="选择评估时间（默认当前时间）"
@@ -498,6 +498,7 @@ import type { FunctionItem } from '../api/data';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import RefreshButton from '../components/RefreshButton.vue';
 import { useFunctionDetailView } from './FunctionDetailView';
+import { useAuthStore } from '../stores/authStore';
 
 interface Props {
   function?: FunctionItem | null;
@@ -517,6 +518,9 @@ const emit = defineEmits<{
   close: [];
   'update:editMode': [value: boolean];
 }>();
+
+// 使用 authStore
+const authStore = useAuthStore();
 
 // 使用提取的业务逻辑
 const {

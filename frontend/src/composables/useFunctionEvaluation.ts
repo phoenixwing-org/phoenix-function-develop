@@ -250,7 +250,8 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
       changes.personMonths = [functionItem.personMonths ?? 0, evaluation.personMonths ?? 0];
       changes.outsourceCost = [functionItem.outsourceCost ?? 0, evaluation.outsourceCost ?? 0];
 
-      const confirmMessage = `确定要采纳 ${evaluation.evaluator} 的评估吗？\n\n` +
+      const evaluatorName = evaluation.evaluatorRealName || evaluation.evaluator || '未知';
+      const confirmMessage = `确定要采纳 ${evaluatorName} 的评估吗？\n\n` +
         (evaluation.personMonths ? `人月数：${evaluation.personMonths}\n` : '') +
         (evaluation.outsourceCost ? `外包费用：${(evaluation.outsourceCost / 10000).toFixed(2)}万元\n` : '') +
         (evaluation.reason ? `\n评估理由：${evaluation.reason}` : '');
@@ -268,7 +269,8 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
 
       // 更新功能数据，包括adoptedEvaluationId和adoptedEvaluator（前端缓存字段）
       updateData.adoptedEvaluationId = evaluation.id;
-      updateData.adoptedEvaluator = evaluation.evaluator; // 缓存评估人信息
+      // 使用 evaluatorRealName 而不是 evaluator（username）
+      updateData.adoptedEvaluator = evaluation.evaluatorRealName || evaluation.evaluator || '未知'; // 缓存评估人真实姓名
       changes.adoptedEvaluationId = [functionItem.adoptedEvaluationId ?? 0, evaluation.id];
 
       const { dataApi } = await import('../api/data');
@@ -276,9 +278,9 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
       
       if (res.data.code === 200) {
         const updatedFunction = res.data.data;
-        // 确保前端缓存字段也被更新
+        // 确保前端缓存字段也被更新（使用真实姓名）
         if (updatedFunction) {
-          (updatedFunction as any).adoptedEvaluator = evaluation.evaluator;
+          (updatedFunction as any).adoptedEvaluator = evaluation.evaluatorRealName || evaluation.evaluator || '未知';
         }
 
         // 标记评估记录为已归档（采纳必须同时归档）
@@ -329,9 +331,10 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
         return;
       }
 
+      const evaluatorName = evaluation.evaluatorRealName || evaluation.evaluator || '未知';
       const { ElMessageBox } = await import('element-plus');
       await ElMessageBox.confirm(
-        `确定要归档 ${evaluation.evaluator} 的评估吗？\n\n归档后，该评估记录将不可编辑或删除。`,
+        `确定要归档 ${evaluatorName} 的评估吗？\n\n归档后，该评估记录将不可编辑或删除。`,
         '确认归档',
         {
           type: 'warning',
