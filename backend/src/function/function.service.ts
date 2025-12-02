@@ -1205,8 +1205,8 @@ export class FunctionService {
     }
 
     try {
-      // 使用 actionService 获取操作日志
-      let actions: ActionEntity[];
+      // 使用 actionService 获取操作日志（已包含 authorRealName）
+      let actions: (ActionEntity & { authorRealName?: string })[];
       if (planId) {
         // 如果指定了 planId，获取该计划的日志
         actions = await this.actionService.getActionsByTarget('planSchedule', planId);
@@ -1248,7 +1248,7 @@ export class FunctionService {
           planId: action.targetId,
           planName: action.description?.replace(/^(新增|删除|变更)计划：/, '') || '未命名计划',
           changes: changesArray,
-          changeUser: action.author,
+          changeUser: action.authorRealName || action.author || '未知',
           tag,
           changeTime: action.createdAt?.toISOString(),
           createdAt: action.createdAt?.toISOString(),

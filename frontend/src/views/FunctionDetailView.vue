@@ -413,7 +413,7 @@
               <el-tag :type="getActionTypeTag(action.actionType)" size="small">
                 {{ getActionTypeLabel(action.actionType) }}
               </el-tag>
-              <span class="action-author">{{ action.author || '未知' }}</span>
+              <span class="action-author">{{ action.authorRealName || action.author || '未知' }}</span>
               <span class="action-time">{{ formatDateTime(action.createdAt) }}</span>
             </div>
             <div v-if="action.description" class="action-description">{{ action.description }}</div>

@@ -7,6 +7,7 @@ export interface Action {
   actionType: string;
   changes: Record<string, [any | null, any | null]>;
   author?: string;
+  authorRealName?: string; // 用户真实姓名（通过联表查询获取）
   description?: string;
   createdAt: string;
   updatedAt: string;
