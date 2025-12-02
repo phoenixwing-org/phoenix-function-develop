@@ -240,8 +240,11 @@ const handleFeishuLogin = async () => {
       return;
     }
     
-    // 构建回调地址（当前页面的完整URL）
-    const redirectUri = encodeURIComponent(window.location.origin + window.location.pathname);
+    // 构建回调地址
+    // 如果配置了 VITE_FEISHU_REDIRECT_URI，使用配置的值；否则使用当前页面的完整URL
+    const redirectUri = import.meta.env.VITE_FEISHU_REDIRECT_URI 
+      ? encodeURIComponent(import.meta.env.VITE_FEISHU_REDIRECT_URI)
+      : encodeURIComponent(window.location.origin + window.location.pathname);
     
     // 生成随机state用于防止CSRF攻击
     const state = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);

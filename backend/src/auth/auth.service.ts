@@ -127,24 +127,45 @@ export class AuthService {
     const appId = this.configService.get<string>('FEISHU_APP_ID');
     const appSecret = this.configService.get<string>('FEISHU_APP_SECRET');
 
-    if (!appId || !appSecret) {
-      throw new Error('飞书应用配置不完整，请检查 FEISHU_APP_ID 和 FEISHU_APP_SECRET 环境变量');
+    // 检查环境变量是否存在且不为空（包括去除空格后）
+    const trimmedAppId = appId?.trim();
+    const trimmedAppSecret = appSecret?.trim();
+
+    if (!trimmedAppId || !trimmedAppSecret) {
+      const missingVars: string[] = [];
+      if (!trimmedAppId) missingVars.push('FEISHU_APP_ID');
+      if (!trimmedAppSecret) missingVars.push('FEISHU_APP_SECRET');
+      throw new Error(`飞书应用配置不完整，缺少环境变量: ${missingVars.join(', ')}。请在 backend/.env 文件中配置这些变量。`);
     }
+
+    // 调试日志：检查环境变量是否正确加载（不输出敏感信息）
+    console.log('[飞书登录] 环境变量检查:', {
+      hasAppId: !!trimmedAppId,
+      hasAppSecret: !!trimmedAppSecret,
+      appIdLength: trimmedAppId.length,
+      appSecretLength: trimmedAppSecret.length,
+    });
 
     try {
       // 飞书 OAuth 2.0 获取 access_token 的 API
-      // 需要在请求体中传递 app_id 和 app_secret
-      const response = await axios.post('https://open.feishu.cn/open-apis/authen/v1/access_token', {
+      // 根据飞书文档，需要在请求体中传递 app_id 和 app_secret
+      const requestBody = {
         grant_type: 'authorization_code',
         code: code,
-      }, {
+        app_id: trimmedAppId,
+        app_secret: trimmedAppSecret,
+      };
+      
+      console.log('[飞书登录] 请求参数:', {
+        grant_type: requestBody.grant_type,
+        code: code.substring(0, 10) + '...',
+        hasAppId: !!requestBody.app_id,
+        hasAppSecret: !!requestBody.app_secret,
+      });
+
+      const response = await axios.post('https://open.feishu.cn/open-apis/authen/v1/access_token', requestBody, {
         headers: {
           'Content-Type': 'application/json',
-        },
-        // 使用 Basic Auth 传递 app_id 和 app_secret
-        auth: {
-          username: appId,
-          password: appSecret,
         },
       });
 
@@ -159,9 +180,23 @@ export class AuthService {
         expires_in: response.data.data.expires_in || 7200,
       };
     } catch (error: any) {
+      // 详细的错误日志
+      console.error('[飞书登录] 获取 access_token 失败:', {
+        message: error.message,
+        response: error.response?.data,
+        status: error.response?.status,
+        statusText: error.response?.statusText,
+      });
+
       if (error.response) {
         const errorData = error.response.data;
         const errorMsg = errorData?.msg || errorData?.message || error.response.statusText;
+        
+        // 如果是缺少 app_id 或 app_secret 的错误，提供更详细的提示
+        if (errorMsg && (errorMsg.includes('app id') || errorMsg.includes('app secret') || errorMsg.includes('app_id') || errorMsg.includes('app_secret'))) {
+          throw new Error(`飞书获取 access_token 失败: ${errorMsg}。请检查 backend/.env 文件中的 FEISHU_APP_ID 和 FEISHU_APP_SECRET 是否正确配置。`);
+        }
+        
         throw new Error(`飞书获取 access_token 失败: ${errorMsg}`);
       }
       throw new Error(`飞书获取 access_token 失败: ${error.message}`);
