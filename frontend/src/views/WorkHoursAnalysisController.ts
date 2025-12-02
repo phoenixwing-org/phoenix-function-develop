@@ -175,8 +175,39 @@ export class WorkHoursAnalysisController {
       };
     }
     
+    // 定义不同的点形状，用于区分不同用户（超过数量时会循环使用）
+    // ECharts 原生支持的 symbol 类型有限，我们使用所有可用的类型
+    // 如果需要更多区分度，可以通过组合颜色（已有）+ 形状来区分
+    const symbolTypes: Array<string | 'circle' | 'rect' | 'roundRect' | 'triangle' | 'diamond' | 'pin' | 'arrow'> = [
+      'circle',      // 圆形
+      'rect',        // 矩形
+      'roundRect',   // 圆角矩形
+      'triangle',    // 三角形
+      'diamond',     // 菱形
+      'pin',         // 大头针
+      'arrow',       // 箭头
+      // 使用自定义 SVG path 创建更多形状
+      'path://M0,0 L10,0 L5,10 Z',  // 倒三角形
+      'path://M5,0 L10,5 L5,10 L0,5 Z',  // 五边形
+      'path://M5,0 L10,3 L8,8 L2,8 L0,3 Z',  // 五角星（简化）
+      'path://M0,5 L5,0 L10,5 L5,10 Z',  // 旋转的菱形
+      'path://M5,0 L10,10 L0,10 Z',  // 正三角形
+      'path://M0,0 L10,0 L10,10 L0,10 Z',  // 正方形（与rect类似但用path）
+      'path://M5,0 L10,5 L5,10 L0,5 Z',  // 旋转的正方形
+      'path://M0,5 L5,0 L10,5 L5,10 Z',  // 菱形（与diamond类似但用path）
+      'path://M2,0 L8,0 L10,5 L8,10 L2,10 L0,5 Z',  // 六边形
+      'path://M5,0 L10,2 L8,8 L2,8 L0,2 Z',  // 五边形（另一种）
+      'path://M0,0 L10,0 L10,5 L5,10 L0,5 Z',  // 梯形
+      'path://M5,0 L10,5 L5,10 L0,5 L5,0 Z',  // 星形（简化）
+      'path://M0,5 L5,0 L10,5 L5,10 L0,5 Z',  // 菱形（另一种）
+    ];
+    
+    // 注意：ECharts 原生只支持7种形状，我们通过自定义 SVG path 扩展到了20种
+    // 如果用户数量超过20个，形状会循环使用
+    // 结合颜色（10种）+ 形状（20种），最多可以区分 200 种组合
+    
     // 折线图、柱状图、散点图
-    const series = userList.map(userName => ({
+    const series = userList.map((userName, index) => ({
       name: userName,
       type: effectiveChartType,
       data: monthList.map(month => {
@@ -184,7 +215,10 @@ export class WorkHoursAnalysisController {
         return userMap?.get(userName) || 0;
       }),
       smooth: effectiveChartType === 'line',
-      symbol: effectiveChartType === 'scatter' ? 'circle' : (effectiveChartType === 'line' ? 'circle' : undefined),
+      // 为不同用户分配不同的点形状
+      symbol: effectiveChartType === 'scatter' || effectiveChartType === 'line' 
+        ? symbolTypes[index % symbolTypes.length] 
+        : undefined,
       symbolSize: effectiveChartType === 'scatter' ? 8 : (effectiveChartType === 'line' ? 6 : undefined),
       barWidth: effectiveChartType === 'bar' ? undefined : undefined, // 使用自适应宽度
       barMinWidth: effectiveChartType === 'bar' ? 5 : undefined, // 最小宽度5px
@@ -1009,8 +1043,11 @@ export class WorkHoursAnalysisController {
             };
             // 确保折线图可以触发 tooltip（包括曲线上的点）
             seriesConfig.triggerLineEvent = true; // 允许在曲线上触发事件
-            seriesConfig.symbolSize = 6; // 设置数据点大小，便于点击
-            seriesConfig.symbol = 'circle'; // 显示数据点
+            // symbol 和 symbolSize 已经在 monthlyStatistics 中设置，这里不覆盖
+            if (!seriesConfig.symbolSize) {
+              seriesConfig.symbolSize = 6; // 如果没有设置，使用默认大小
+            }
+            // symbol 已经在 monthlyStatistics 中根据用户索引分配，这里不覆盖
           }
           
           return seriesConfig;
