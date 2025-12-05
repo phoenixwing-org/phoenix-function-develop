@@ -8,6 +8,29 @@ export interface UserInfo {
   status?: string;
 }
 
+// 从环境变量读取配置，提供默认值
+const getTokenExpireHours = (): number => {
+  const envValue = import.meta.env.VITE_TOKEN_EXPIRE_HOURS;
+  if (envValue) {
+    const parsed = parseFloat(envValue);
+    if (!isNaN(parsed) && parsed > 0) {
+      return parsed;
+    }
+  }
+  return 24; // 默认24小时
+};
+
+const getTokenCheckInterval = (): number => {
+  const envValue = import.meta.env.VITE_TOKEN_CHECK_INTERVAL_MINUTES;
+  if (envValue) {
+    const parsed = parseFloat(envValue);
+    if (!isNaN(parsed) && parsed > 0) {
+      return parsed * 60 * 1000; // 转换为毫秒
+    }
+  }
+  return 5 * 60 * 1000; // 默认5分钟（毫秒）
+};
+
 export const useAuthStore = defineStore('auth', {
   state: () => ({
     token: null as string | null,
@@ -18,6 +41,8 @@ export const useAuthStore = defineStore('auth', {
     permissionsTimestamp: null as number | null,
     // 权限检查性能优化：使用 Map 缓存权限检查结果
     permissionsMap: null as Map<string, boolean> | null,
+    // token过期检查定时器ID
+    tokenCheckTimer: null as number | null,
   }),
   
   getters: {
@@ -35,6 +60,12 @@ export const useAuthStore = defineStore('auth', {
   actions: {
     setToken(token: string) {
       this.token = token;
+      // 启动token过期检查定时器
+      if (token) {
+        (this as any).startTokenExpireCheck();
+      } else {
+        (this as any).stopTokenExpireCheck();
+      }
     },
     
     setUser(user: UserInfo) {
@@ -250,12 +281,139 @@ export const useAuthStore = defineStore('auth', {
       return ['users.me'];
     },
     
+    /**
+     * 解析token获取生成时间戳
+     * token格式：base64编码的 `${timestamp}-${random}-${userInfo}`
+     */
+    parseTokenTimestamp(token: string): number | null {
+      try {
+        const decoded = atob(token);
+        const parts = decoded.split('-');
+        if (parts.length >= 1 && parts[0]) {
+          const timestamp = parseInt(parts[0], 10);
+          if (!isNaN(timestamp) && timestamp > 0) {
+            return timestamp;
+          }
+        }
+        return null;
+      } catch {
+        return null;
+      }
+    },
+
+    /**
+     * 检查token是否过期
+     * @param tokenExpireHours token过期时间（小时），默认从环境变量读取，未配置则使用24小时
+     * @returns true表示已过期，false表示未过期
+     */
+    isTokenExpired(tokenExpireHours?: number): boolean {
+      // 如果未传入参数，从环境变量读取
+      const expireHours = tokenExpireHours ?? getTokenExpireHours();
+      if (!this.token) {
+        return true;
+      }
+
+      const timestamp = this.parseTokenTimestamp(this.token);
+      if (!timestamp) {
+        // 无法解析时间戳，认为已过期
+        return true;
+      }
+
+      const now = Date.now();
+      const expireTime = expireHours * 60 * 60 * 1000; // 转换为毫秒
+      const isExpired = now - timestamp > expireTime;
+
+      if (isExpired) {
+        console.log('[authStore] Token已过期', {
+          tokenTime: new Date(timestamp).toLocaleString(),
+          now: new Date(now).toLocaleString(),
+          expiredHours: (now - timestamp) / (60 * 60 * 1000),
+        });
+      }
+
+      return isExpired;
+    },
+
+    /**
+     * 检查并处理token过期
+     * @param tokenExpireHours token过期时间（小时），默认从环境变量读取，未配置则使用24小时
+     * @returns true表示已过期并已处理，false表示未过期
+     */
+    checkAndHandleTokenExpired(tokenExpireHours?: number): boolean {
+      if (this.isTokenExpired(tokenExpireHours)) {
+        console.log('[authStore] Token已过期，清除token并跳转到登录页');
+        this.clearToken();
+        return true;
+      }
+      return false;
+    },
+
+    /**
+     * 启动token过期检查定时器
+     * @param checkInterval 检查间隔（毫秒），默认从环境变量读取，未配置则使用5分钟
+     * @param tokenExpireHours token过期时间（小时），默认从环境变量读取，未配置则使用24小时
+     */
+    startTokenExpireCheck(checkInterval?: number, tokenExpireHours?: number) {
+      // 清除之前的定时器
+      this.stopTokenExpireCheck();
+
+      if (!this.token) {
+        return;
+      }
+
+      // 如果未传入参数，从环境变量读取
+      const interval = checkInterval ?? getTokenCheckInterval();
+      const expireHours = tokenExpireHours ?? getTokenExpireHours();
+
+      // 立即检查一次
+      if (this.checkAndHandleTokenExpired(expireHours)) {
+        // 如果已过期，跳转到登录页
+        const router = (window as any).__ROUTER__;
+        if (router) {
+          router.push('/login');
+        }
+        return;
+      }
+
+      // 设置定时检查
+      this.tokenCheckTimer = window.setInterval(() => {
+        if (this.checkAndHandleTokenExpired(expireHours)) {
+          // 如果已过期，跳转到登录页
+          const router = (window as any).__ROUTER__;
+          if (router) {
+            router.push('/login');
+          }
+          // 清除定时器
+          this.stopTokenExpireCheck();
+        }
+      }, interval);
+
+      console.log('[authStore] Token过期检查定时器已启动', {
+        checkInterval: `${interval / 1000}秒`,
+        tokenExpireHours: `${expireHours}小时`,
+        source: '环境变量配置',
+      });
+    },
+
+    /**
+     * 停止token过期检查定时器
+     */
+    stopTokenExpireCheck() {
+      if (this.tokenCheckTimer !== null) {
+        clearInterval(this.tokenCheckTimer);
+        this.tokenCheckTimer = null;
+        console.log('[authStore] Token过期检查定时器已停止');
+      }
+    },
+
     clearToken() {
       this.token = null;
       this.user = null;
       this.permissions = [];
       this.permissionsTimestamp = null;
       this.permissionsMap = null;
+      // 清除token检查定时器
+      this.stopTokenExpireCheck();
     },
     
     logout() {

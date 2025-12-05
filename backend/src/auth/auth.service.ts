@@ -120,10 +120,10 @@ export class AuthService {
   }
 
   /**
-   * 使用授权码换取飞书 access_token
+   * 使用授权码换取飞书 access_token（带重试机制）
    * 飞书 OAuth 2.0 API 文档：https://open.feishu.cn/document/ukTMukTMukTM/ukzN4UjL5cDO14SO3gTN
    */
-  async getFeishuAccessToken(code: string): Promise<{ access_token: string; token_type: string; expires_in: number }> {
+  async getFeishuAccessToken(code: string, retryCount: number = 0): Promise<{ access_token: string; token_type: string; expires_in: number }> {
     const appId = this.configService.get<string>('FEISHU_APP_ID');
     const appSecret = this.configService.get<string>('FEISHU_APP_SECRET');
 
@@ -161,17 +161,32 @@ export class AuthService {
         code: code.substring(0, 10) + '...',
         hasAppId: !!requestBody.app_id,
         hasAppSecret: !!requestBody.app_secret,
+        retryCount,
       });
 
       const response = await axios.post('https://open.feishu.cn/open-apis/authen/v1/access_token', requestBody, {
         headers: {
           'Content-Type': 'application/json',
         },
+        timeout: 15000, // 设置15秒超时
       });
 
       // 飞书 API 返回格式：{ code: 0, msg: 'success', data: { ... } }
       if (response.data.code !== 0) {
-        throw new Error(`飞书获取 access_token 失败: ${response.data.msg || '未知错误'}`);
+        const errorMsg = response.data.msg || '未知错误';
+        const errorCode = response.data.code;
+        
+        // 识别授权码过期的错误（飞书API通常返回 code: 40001 或包含 "invalid"、"expired" 等关键词）
+        if (errorCode === 40001 || 
+            errorMsg.toLowerCase().includes('invalid') || 
+            errorMsg.toLowerCase().includes('expired') ||
+            errorMsg.toLowerCase().includes('过期') ||
+            errorMsg.toLowerCase().includes('无效') ||
+            errorMsg.includes('code') && (errorMsg.includes('invalid') || errorMsg.includes('expired'))) {
+          throw new Error(`授权码已过期或无效，请重新授权登录`);
+        }
+        
+        throw new Error(`飞书获取 access_token 失败: ${errorMsg}`);
       }
 
       return {
@@ -180,17 +195,77 @@ export class AuthService {
         expires_in: response.data.data.expires_in || 7200,
       };
     } catch (error: any) {
-      // 详细的错误日志
-      console.error('[飞书登录] 获取 access_token 失败:', {
+      // 详细的错误日志 - 记录所有可能的错误属性
+      const errorInfo: any = {
         message: error.message,
+        code: error.code,
+        errno: error.errno,
+        syscall: error.syscall,
+        hostname: error.hostname,
+        address: error.address,
+        port: error.port,
         response: error.response?.data,
         status: error.response?.status,
         statusText: error.response?.statusText,
-      });
+        retryCount,
+        // 记录完整的错误对象（用于调试）
+        errorType: error.constructor?.name,
+        stack: error.stack?.split('\n').slice(0, 3).join('\n'), // 只记录前3行堆栈
+      };
+      console.error('[飞书登录] 获取 access_token 失败:', JSON.stringify(errorInfo, null, 2));
 
+      // 判断是否为网络错误或超时错误，可以重试
+      // 如果 error.response 不存在，说明请求没有到达服务器，可能是网络问题
+      const hasNoResponse = !error.response;
+      const isTimeout = error.code === 'ECONNABORTED' || 
+                       error.code === 'ETIMEDOUT' ||
+                       error.message?.toLowerCase().includes('timeout') ||
+                       error.message === 'Error'; // 某些情况下超时错误只返回 'Error'
+      
+      const isNetworkError = hasNoResponse && (
+        error.code === 'ECONNABORTED' || // 超时
+        error.code === 'ENOTFOUND' || // DNS解析失败
+        error.code === 'ECONNREFUSED' || // 连接被拒绝
+        error.code === 'ETIMEDOUT' || // 连接超时
+        error.code === 'EAI_AGAIN' || // DNS查询超时
+        error.code === 'ENETUNREACH' || // 网络不可达
+        error.message?.toLowerCase().includes('timeout') ||
+        error.message?.toLowerCase().includes('network error') ||
+        error.message?.toLowerCase().includes('econnrefused') ||
+        error.message?.toLowerCase().includes('enotfound') ||
+        (error.message === 'Error' && hasNoResponse) // 如果只有 'Error' 且没有响应，很可能是网络问题
+      );
+
+      // 如果是网络错误且未达到最大重试次数，进行重试
+      const maxRetries = 2; // 最多重试2次
+      if (isNetworkError && retryCount < maxRetries) {
+        const delay = (retryCount + 1) * 1000; // 递增延迟：1秒、2秒
+        console.log(`[飞书登录] 网络错误，${delay}ms 后重试 (${retryCount + 1}/${maxRetries})...`, {
+          errorCode: error.code,
+          errorMessage: error.message,
+          hasResponse: !!error.response,
+        });
+        await new Promise(resolve => setTimeout(resolve, delay));
+        return this.getFeishuAccessToken(code, retryCount + 1);
+      }
+
+      // 处理有响应的错误（API返回的错误）
       if (error.response) {
         const errorData = error.response.data;
         const errorMsg = errorData?.msg || errorData?.message || error.response.statusText;
+        const errorCode = errorData?.code;
+        
+        // 识别授权码过期的错误
+        if (errorCode === 40001 || 
+            (errorMsg && (
+              errorMsg.toLowerCase().includes('invalid') || 
+              errorMsg.toLowerCase().includes('expired') ||
+              errorMsg.toLowerCase().includes('过期') ||
+              errorMsg.toLowerCase().includes('无效') ||
+              (errorMsg.includes('code') && (errorMsg.includes('invalid') || errorMsg.includes('expired')))
+            ))) {
+          throw new Error(`授权码已过期或无效，请重新授权登录`);
+        }
         
         // 如果是缺少 app_id 或 app_secret 的错误，提供更详细的提示
         if (errorMsg && (errorMsg.includes('app id') || errorMsg.includes('app secret') || errorMsg.includes('app_id') || errorMsg.includes('app_secret'))) {
@@ -199,15 +274,24 @@ export class AuthService {
         
         throw new Error(`飞书获取 access_token 失败: ${errorMsg}`);
       }
-      throw new Error(`飞书获取 access_token 失败: ${error.message}`);
+
+      // 处理网络错误（无响应）
+      if (isNetworkError) {
+        const errorDetails = error.code || error.message || '未知错误';
+        throw new Error(`飞书获取 access_token 失败: 网络连接异常，请检查网络连接或稍后重试。错误代码: ${errorDetails}`);
+      }
+
+      // 其他未知错误
+      const errorDetails = error.code ? `${error.code}: ${error.message}` : error.message || '未知错误';
+      throw new Error(`飞书获取 access_token 失败: ${errorDetails}`);
     }
   }
 
   /**
-   * 使用 access_token 获取飞书用户信息
+   * 使用 access_token 获取飞书用户信息（带重试机制）
    * 飞书 OAuth 2.0 API 文档：https://open.feishu.cn/document/ukTMukTMukTM/ukzN4UjL5cDO14SO3gTN
    */
-  async getFeishuUserInfo(accessToken: string): Promise<{
+  async getFeishuUserInfo(accessToken: string, retryCount: number = 0): Promise<{
     open_id: string;
     union_id?: string;
     user_id?: string;
@@ -222,6 +306,7 @@ export class AuthService {
           'Authorization': `Bearer ${accessToken}`,
           'Content-Type': 'application/json',
         },
+        timeout: 15000, // 设置15秒超时
       });
 
       // 飞书 API 返回格式：{ code: 0, msg: 'success', data: { ... } }
@@ -239,12 +324,67 @@ export class AuthService {
         email: userInfo.email,
       };
     } catch (error: any) {
+      // 详细的错误日志 - 记录所有可能的错误属性
+      const errorInfo: any = {
+        message: error.message,
+        code: error.code,
+        errno: error.errno,
+        syscall: error.syscall,
+        hostname: error.hostname,
+        address: error.address,
+        port: error.port,
+        response: error.response?.data,
+        status: error.response?.status,
+        statusText: error.response?.statusText,
+        retryCount,
+        errorType: error.constructor?.name,
+      };
+      console.error('[飞书登录] 获取用户信息失败:', JSON.stringify(errorInfo, null, 2));
+
+      // 判断是否为网络错误或超时错误，可以重试
+      const hasNoResponse = !error.response;
+      const isNetworkError = hasNoResponse && (
+        error.code === 'ECONNABORTED' || // 超时
+        error.code === 'ENOTFOUND' || // DNS解析失败
+        error.code === 'ECONNREFUSED' || // 连接被拒绝
+        error.code === 'ETIMEDOUT' || // 连接超时
+        error.code === 'EAI_AGAIN' || // DNS查询超时
+        error.code === 'ENETUNREACH' || // 网络不可达
+        error.message?.toLowerCase().includes('timeout') ||
+        error.message?.toLowerCase().includes('network error') ||
+        error.message?.toLowerCase().includes('econnrefused') ||
+        error.message?.toLowerCase().includes('enotfound') ||
+        (error.message === 'Error' && hasNoResponse) // 如果只有 'Error' 且没有响应，很可能是网络问题
+      );
+
+      // 如果是网络错误且未达到最大重试次数，进行重试
+      const maxRetries = 2; // 最多重试2次
+      if (isNetworkError && retryCount < maxRetries) {
+        const delay = (retryCount + 1) * 1000; // 递增延迟：1秒、2秒
+        console.log(`[飞书登录] 获取用户信息网络错误，${delay}ms 后重试 (${retryCount + 1}/${maxRetries})...`, {
+          errorCode: error.code,
+          errorMessage: error.message,
+          hasResponse: !!error.response,
+        });
+        await new Promise(resolve => setTimeout(resolve, delay));
+        return this.getFeishuUserInfo(accessToken, retryCount + 1);
+      }
+
       if (error.response) {
         const errorData = error.response.data;
         const errorMsg = errorData?.msg || errorData?.message || error.response.statusText;
         throw new Error(`飞书获取用户信息失败: ${errorMsg}`);
       }
-      throw new Error(`飞书获取用户信息失败: ${error.message}`);
+
+      // 处理网络错误（无响应）
+      if (isNetworkError) {
+        const errorDetails = error.code || error.message || '未知错误';
+        throw new Error(`飞书获取用户信息失败: 网络连接异常，请检查网络连接或稍后重试。错误代码: ${errorDetails}`);
+      }
+
+      // 其他未知错误
+      const errorDetails = error.code ? `${error.code}: ${error.message}` : error.message || '未知错误';
+      throw new Error(`飞书获取用户信息失败: ${errorDetails}`);
     }
   }
 
