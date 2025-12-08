@@ -113,34 +113,64 @@
 
           <el-divider />
 
-          <!-- 详细数据表格 -->
-          <div class="table-section">
-            <el-card>
-              <template #header>
-                <span>按年份详细统计</span>
-              </template>
-              <el-table :data="yearStatistics" style="width: 100%">
-                <el-table-column prop="year" label="年份" width="120" />
-                <el-table-column prop="personMonths" label="人月数" width="150" align="right">
-                  <template #default="{ row }">
-                    <span style="font-weight: bold; color: #409EFF;">{{ row.personMonths.toFixed(1) }}</span>
+          <!-- 费用分析图表和详细数据表格 -->
+          <div class="cost-and-table-section">
+            <el-row :gutter="12">
+              <!-- 费用分析图表 -->
+              <el-col :span="12">
+                <el-card>
+                  <template #header>
+                    <div class="chart-header">
+                      <span>按年份费用分析</span>
+                      <div class="chart-controls">
+                        <el-radio-group v-model="costChartType" size="small" @change="updateCostChart">
+                          <el-radio-button value="bar">柱状图</el-radio-button>
+                          <el-radio-button value="pie">饼图</el-radio-button>
+                        </el-radio-group>
+                      </div>
+                    </div>
                   </template>
-                </el-table-column>
-                <el-table-column prop="personYears" label="人年" width="120" align="right">
-                  <template #default="{ row }">
-                    <span style="font-weight: bold; color: #67C23A;">{{ (row.personMonths / 12).toFixed(1) }}</span>
+                  <div ref="costChartRef" style="width: 100%; height: 400px;"></div>
+                </el-card>
+              </el-col>
+
+              <!-- 详细数据表格 -->
+              <el-col :span="12">
+                <el-card>
+                  <template #header>
+                    <span>按年份详细统计</span>
                   </template>
-                </el-table-column>
-                <el-table-column prop="functionCount" label="功能数量" width="120" align="right" />
-                <el-table-column prop="percentage" label="占比" width="120" align="right">
-                  <template #default="{ row }">
-                    <span style="font-weight: bold; color: #606266;">
-                      {{ formatPercentage(row.percentage) }}%
-                    </span>
-                  </template>
-                </el-table-column>
-              </el-table>
-            </el-card>
+                  <el-table :data="yearStatistics" style="width: 100%">
+                    <el-table-column prop="year" label="年份" width="120" />
+                    <el-table-column prop="personMonths" label="人月数" width="150" align="right">
+                      <template #default="{ row }">
+                        <span style="font-weight: bold; color: #409EFF;">{{ row.personMonths.toFixed(1) }}</span>
+                      </template>
+                    </el-table-column>
+                    <el-table-column prop="personYears" label="人年" width="120" align="right">
+                      <template #default="{ row }">
+                        <span style="font-weight: bold; color: #67C23A;">{{ (row.personMonths / 12).toFixed(1) }}</span>
+                      </template>
+                    </el-table-column>
+                    <el-table-column prop="outsourceCostWan" label="费用（万元）" width="150" align="right">
+                      <template #default="{ row }">
+                        <span style="font-weight: bold; color: #E6A23C;">
+                          {{ row.outsourceCostWan.toFixed(1) }}
+                        </span>
+                      </template>
+                    </el-table-column>
+                    <el-table-column prop="functionCount" label="功能数量" width="120" align="right" />
+                    <el-table-column prop="percentage" label="占比" width="120" align="right">
+                      <template #default="{ row }">
+                        <span style="font-weight: bold; color: #606266;">
+                          {{ formatPercentage(row.percentage) }}%
+                        </span>
+                      </template>
+                    </el-table-column>
+                  </el-table>
+                </el-card>
+              </el-col>
+            </el-row>
           </div>
         </div>
       </div>
@@ -194,11 +224,13 @@ const {
   barChartRef,
   pieChartRef,
   developGroupChartRef,
+  costChartRef,
   selectedYear,
   chartDisplayType,
   barChartUnit,
   barChartMode,
   barChartShowLabel,
+  costChartType,
   yearStatistics,
   totalPersonMonths,
   functionCountWithData,
@@ -210,6 +242,7 @@ const {
   getDisplayTypeLabel,
   updateBarChart,
   updateDevelopGroupChart,
+  updateCostChart,
   handleRefresh,
   refresh,
   initCharts,

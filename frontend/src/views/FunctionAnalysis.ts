@@ -18,6 +18,9 @@ export function useFunctionAnalysis() {
   let barChart: echarts.ECharts | null = null;
   let pieChart: echarts.ECharts | null = null;
   let developGroupChart: echarts.ECharts | null = null;
+  const costChartRef = ref<HTMLDivElement>();
+  let costChart: echarts.ECharts | null = null;
+  const costChartType = ref<'bar' | 'pie'>('bar'); // 费用图表类型：柱状图或饼图
 
   // 从 store 恢复设置
   const selectedYear = ref<string>(analysisStore.developGroupChart.selectedYear);
@@ -26,21 +29,37 @@ export function useFunctionAnalysis() {
   const barChartMode = ref<'stack' | 'group'>(analysisStore.yearBarChart.mode);
   const barChartShowLabel = ref(analysisStore.yearBarChart.showLabel);
 
-  // 按年份统计人月数
+  // 按年份统计人月数和费用
   const yearStatistics = computed(() => {
-    const yearMap = new Map<number, { personMonths: number; functionCount: number }>();
+    const yearMap = new Map<number, { personMonths: number; functionCount: number; outsourceCost: number }>();
 
     functionStore.functionList.forEach(item => {
-      if (item.targetYear && item.personMonths != null && item.personMonths > 0) {
+      if (item.targetYear) {
         const year = item.targetYear;
-        const current = yearMap.get(year) || { personMonths: 0, functionCount: 0 };
-        current.personMonths += item.personMonths;
-        current.functionCount += 1;
+        const current = yearMap.get(year) || { personMonths: 0, functionCount: 0, outsourceCost: 0 };
+        
+        // 统计人月数（只统计有值的）
+        if (item.personMonths != null && item.personMonths > 0) {
+          current.personMonths += item.personMonths;
+        }
+        
+        // 统计费用（只统计有值的）
+        if (item.outsourceCost != null && item.outsourceCost > 0) {
+          current.outsourceCost += item.outsourceCost;
+        }
+        
+        // 功能数：只要有人月数或费用，就计入功能数（每个功能只计一次）
+        if ((item.personMonths != null && item.personMonths > 0) || 
+            (item.outsourceCost != null && item.outsourceCost > 0)) {
+          current.functionCount += 1;
+        }
+        
         yearMap.set(year, current);
       }
     });
 
-    const total = Array.from(yearMap.values()).reduce((sum, item) => sum + item.personMonths, 0);
+    const totalPersonMonths = Array.from(yearMap.values()).reduce((sum, item) => sum + item.personMonths, 0);
+    const totalCost = Array.from(yearMap.values()).reduce((sum, item) => sum + item.outsourceCost, 0);
 
     return Array.from(yearMap.entries())
       .map(([year, data]) => ({
@@ -48,7 +67,10 @@ export function useFunctionAnalysis() {
         personMonths: data.personMonths,
         personYears: data.personMonths / 12, // 人年 = 人月/12
         functionCount: data.functionCount,
-        percentage: total > 0 ? (data.personMonths / total) * 100 : 0,
+        outsourceCost: data.outsourceCost, // 费用（元）
+        outsourceCostWan: data.outsourceCost / 10000, // 费用（万元）
+        percentage: totalPersonMonths > 0 ? (data.personMonths / totalPersonMonths) * 100 : 0,
+        costPercentage: totalCost > 0 ? (data.outsourceCost / totalCost) * 100 : 0,
       }))
       .sort((a, b) => a.year - b.year);
   });
@@ -676,6 +698,174 @@ export function useFunctionAnalysis() {
     });
   };
 
+  // 初始化费用图表（支持柱状图和饼图切换）
+  const initCostChart = () => {
+    if (!costChartRef.value) return;
+
+    // 检查 DOM 元素的尺寸，如果为 0 则延迟初始化
+    if (costChartRef.value.clientWidth === 0 || costChartRef.value.clientHeight === 0) {
+      setTimeout(() => {
+        if (costChartRef.value && costChartRef.value.clientWidth > 0 && costChartRef.value.clientHeight > 0) {
+          initCostChart();
+        }
+      }, 100);
+      return;
+    }
+
+    if (costChart) {
+      costChart.dispose();
+    }
+
+    costChart = echarts.init(costChartRef.value);
+
+    const data = yearStatistics.value
+      .filter(item => item.outsourceCostWan > 0)
+      .map(item => ({
+        year: item.year,
+        cost: item.outsourceCostWan,
+      }));
+
+    let option: echarts.EChartsOption;
+
+    if (costChartType.value === 'bar') {
+      // 柱状图
+      option = {
+        title: {
+          text: '按年份费用统计',
+          left: 'center',
+          textStyle: {
+            fontSize: 16,
+          },
+        },
+        tooltip: {
+          trigger: 'axis',
+          formatter: (params: any) => {
+            if (!Array.isArray(params)) {
+              return '';
+            }
+            const param = params[0];
+            return `${param.name}年<br/>费用: ${param.value.toFixed(1)}万元`;
+          },
+        },
+        xAxis: {
+          type: 'category',
+          data: data.map(item => `${item.year}年`),
+          name: '年份',
+          axisLabel: {
+            rotate: 45,
+          },
+        },
+        yAxis: {
+          type: 'value',
+          name: '费用（万元）',
+        },
+        series: [
+          {
+            name: '费用',
+            type: 'bar',
+            data: data.map(item => item.cost),
+            itemStyle: {
+              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                { offset: 0, color: '#ffd93d' },
+                { offset: 0.5, color: '#E6A23C' },
+                { offset: 1, color: '#c97a1e' },
+              ]),
+            },
+            label: {
+              show: true,
+              position: 'top',
+              formatter: (params: any) => {
+                if (params?.value != null && typeof params.value === 'number' && params.value > 0) {
+                  return params.value.toFixed(1);
+                }
+                return '';
+              },
+            },
+          },
+        ],
+        grid: {
+          left: '10%',
+          right: '10%',
+          bottom: '20%',
+          top: '15%',
+          containLabel: true,
+        },
+      };
+    } else {
+      // 饼图
+      const pieData = data.map(item => ({
+        value: item.cost,
+        name: `${item.year}年`,
+      }));
+
+      option = {
+        title: {
+          text: '按年份费用分布',
+          left: 'center',
+          textStyle: {
+            fontSize: 16,
+          },
+        },
+        tooltip: {
+          trigger: 'item',
+          formatter: (params: any) => {
+            if (!params || params.value == null) {
+              return '';
+            }
+            const value = typeof params.value === 'number' ? params.value.toFixed(1) : params.value;
+            const percent = params.percent != null ? params.percent : 0;
+            return `${params.name || ''}<br/>费用: ${value}万元<br/>占比: ${percent}%`;
+          },
+        },
+        legend: {
+          orient: 'horizontal',
+          left: 'center',
+          top: 30,
+          type: 'scroll',
+        },
+        series: [
+          {
+            name: '费用',
+            type: 'pie',
+            radius: ['40%', '70%'],
+            avoidLabelOverlap: false,
+            itemStyle: {
+              borderRadius: 10,
+              borderColor: '#fff',
+              borderWidth: 2,
+            },
+            label: {
+              show: true,
+              formatter: '{b}: {c}万元 ({d}%)',
+              position: 'outside',
+              distanceToLabelLine: 5,
+            },
+            labelLine: {
+              show: true,
+              length: 15,
+              length2: 10,
+            },
+            emphasis: {
+              label: {
+                show: true,
+                fontSize: 16,
+                fontWeight: 'bold',
+              },
+            },
+            data: pieData,
+          },
+        ],
+      };
+    }
+
+    costChart.setOption(option);
+  };
+
+  // 更新费用图表（切换类型时调用）
+  const updateCostChart = () => {
+    initCostChart();
+  };
+
   // 刷新图表
   const updateCharts = () => {
     nextTick(() => {
@@ -701,6 +891,7 @@ export function useFunctionAnalysis() {
       initBarChart();
       initPieChart();
       updateDevelopGroupChart();
+      updateCostChart();
     });
   };
 
@@ -732,6 +923,7 @@ export function useFunctionAnalysis() {
         barChart?.resize();
         pieChart?.resize();
         developGroupChart?.resize();
+        costChart?.resize();
       } catch (error) {
         console.error('图表resize错误:', error);
       }
@@ -782,9 +974,11 @@ export function useFunctionAnalysis() {
     
     // 检查所有图表容器是否都有尺寸
     const hasSize = barChartRef.value && pieChartRef.value && developGroupChartRef.value &&
+      costChartRef.value &&
       barChartRef.value.clientWidth > 0 && barChartRef.value.clientHeight > 0 &&
       pieChartRef.value.clientWidth > 0 && pieChartRef.value.clientHeight > 0 &&
-      developGroupChartRef.value.clientWidth > 0 && developGroupChartRef.value.clientHeight > 0;
+      developGroupChartRef.value.clientWidth > 0 && developGroupChartRef.value.clientHeight > 0 &&
+      costChartRef.value.clientWidth > 0 && costChartRef.value.clientHeight > 0;
     
     if (hasSize) {
       try {
@@ -796,31 +990,54 @@ export function useFunctionAnalysis() {
     }
   };
 
+  // 监听费用数据变化
+  watch(
+    () => yearStatistics.value.map(item => item.outsourceCostWan),
+    () => {
+      if (isInitialized.value) {
+        updateCostChart();
+      }
+    },
+    { deep: true }
+  );
+
+  // 监听费用图表类型变化
+  watch(costChartType, () => {
+    if (isInitialized.value) {
+      updateCostChart();
+    }
+  });
+
   onMounted(() => {
     // 首先尝试立即初始化（如果容器已经有尺寸）
     nextTick(() => {
       tryInitCharts();
       
-      // 如果还没初始化，使用 ResizeObserver 监听容器尺寸变化
-      if (!isInitialized.value) {
-        const containers = [barChartRef.value, pieChartRef.value, developGroupChartRef.value].filter(Boolean) as HTMLElement[];
-        
-        if (containers.length > 0 && window.ResizeObserver) {
-          chartResizeObserver = new ResizeObserver(() => {
-            tryInitCharts();
-            // 初始化成功后，停止观察（避免重复初始化）
-            if (isInitialized.value && chartResizeObserver) {
-              chartResizeObserver.disconnect();
-              chartResizeObserver = null;
-            }
-          });
+        // 如果还没初始化，使用 ResizeObserver 监听容器尺寸变化
+        if (!isInitialized.value) {
+          const containers = [
+            barChartRef.value, 
+            pieChartRef.value, 
+            developGroupChartRef.value,
+            costChartRef.value
+          ].filter(Boolean) as HTMLElement[];
           
-          containers.forEach(container => {
-            if (container) {
-              chartResizeObserver?.observe(container);
-            }
-          });
-        }
+          if (containers.length > 0 && window.ResizeObserver) {
+            chartResizeObserver = new ResizeObserver(() => {
+              tryInitCharts();
+              // 初始化成功后，停止观察（避免重复初始化）
+              if (isInitialized.value && chartResizeObserver) {
+                chartResizeObserver.disconnect();
+                chartResizeObserver = null;
+              }
+            });
+            
+            containers.forEach(container => {
+              if (container) {
+                chartResizeObserver?.observe(container);
+              }
+            });
+          }
         
         // 备用方案：延迟初始化（如果 ResizeObserver 不可用或容器尺寸一直为 0）
         setTimeout(() => {
@@ -848,9 +1065,11 @@ export function useFunctionAnalysis() {
     barChart?.dispose();
     pieChart?.dispose();
     developGroupChart?.dispose();
+    costChart?.dispose();
     barChart = null;
     pieChart = null;
     developGroupChart = null;
+    costChart = null;
   });
 
   return {
@@ -859,11 +1078,13 @@ export function useFunctionAnalysis() {
     barChartRef,
     pieChartRef,
     developGroupChartRef,
+    costChartRef,
     selectedYear,
     chartDisplayType,
     barChartUnit,
     barChartMode,
     barChartShowLabel,
+    costChartType,
 
     // Computed
     yearStatistics,
@@ -879,6 +1100,7 @@ export function useFunctionAnalysis() {
     getDisplayTypeLabel,
     updateBarChart,
     updateDevelopGroupChart,
+    updateCostChart,
     handleRefresh,
     updateCharts,
     // 暴露方法供父组件调用
