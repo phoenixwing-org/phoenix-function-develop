@@ -148,6 +148,30 @@
                 style="width: 100%; height: 500px; cursor: pointer;" 
                 :title="controller.currentHoveredUser.value ? `当前曲线：${controller.currentHoveredUser.value}（点击可切换到该用户的详细图表）` : '点击曲线可切换到该用户的详细图表'">
               </div>
+              <!-- 饼图和雷达图时间范围滑块 -->
+              <div v-if="(controller.chartType.value === 'pie' || controller.chartType.value === 'radar') && controller.monthlyStatistics.value.months.length > 0" 
+                style="padding: 10px 20px; border-top: 1px solid #ebeef5;">
+                <div style="margin-bottom: 8px; font-size: 12px; color: #909399;">
+                  时间范围筛选：
+                  <span style="color: #409EFF;">
+                    {{ controller.formatTimeRange(
+                      controller.monthlyStatistics.value.months,
+                      workHoursStore.mainChartTimeRange.start,
+                      workHoursStore.mainChartTimeRange.end
+                    ) }}
+                  </span>
+                </div>
+                <el-slider
+                  v-model="mainRadarTimeRange"
+                  :min="0"
+                  :max="100"
+                  range
+                  :step="1"
+                  :format-tooltip="(val: number) => controller.formatSliderTooltip(val)"
+                  @change="controller.handleRadarTimeRangeChange"
+                  style="margin: 0;"
+                />
+              </div>
             </el-card>
             
             <!-- 单人图表 -->
@@ -193,6 +217,30 @@
               </template>
               
               <div :ref="(el) => controller.detailChartRef.value = el as HTMLDivElement" style="width: 100%; height: 400px;">
+              </div>
+              <!-- 单人图雷达图时间范围滑块 -->
+              <div v-if="controller.detailChartType.value === 'radar' && controller.monthlyStatistics.value.months.length > 0" 
+                style="padding: 10px 20px; border-top: 1px solid #ebeef5;">
+                <div style="margin-bottom: 8px; font-size: 12px; color: #909399;">
+                  时间范围筛选：
+                  <span style="color: #409EFF;">
+                    {{ controller.formatTimeRange(
+                      controller.monthlyStatistics.value.months,
+                      workHoursStore.detailChartTimeRange.start,
+                      workHoursStore.detailChartTimeRange.end
+                    ) }}
+                  </span>
+                </div>
+                <el-slider
+                  v-model="detailRadarTimeRange"
+                  :min="0"
+                  :max="100"
+                  range
+                  :step="1"
+                  :format-tooltip="(val: number) => controller.formatSliderTooltip(val)"
+                  @change="controller.handleDetailRadarTimeRangeChange"
+                  style="margin: 0;"
+                />
               </div>
             </el-card>
           </div>
@@ -297,7 +345,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue';
+import { onMounted, onUnmounted, computed, ref, watch } from 'vue';
 import { Upload, Delete, ArrowLeft, ArrowRight } from '@element-plus/icons-vue';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import { WorkHoursAnalysisController } from './WorkHoursAnalysisController';
@@ -307,6 +355,21 @@ const workHoursStore = useWorkHoursStore();
 
 // 实例化 Controller
 const controller = new WorkHoursAnalysisController();
+
+// 主图表雷达图时间范围滑块的值（用于双向绑定）
+const mainRadarTimeRange = ref([workHoursStore.mainChartTimeRange.start, workHoursStore.mainChartTimeRange.end]);
+
+// 单人图表雷达图时间范围滑块的值（用于双向绑定）
+const detailRadarTimeRange = ref([workHoursStore.detailChartTimeRange.start, workHoursStore.detailChartTimeRange.end]);
+
+// 同步 store 的值到 ref
+watch(() => workHoursStore.mainChartTimeRange, (newVal) => {
+  mainRadarTimeRange.value = [newVal.start, newVal.end];
+}, { deep: true });
+
+watch(() => workHoursStore.detailChartTimeRange, (newVal) => {
+  detailRadarTimeRange.value = [newVal.start, newVal.end];
+}, { deep: true });
 
 // 初始化生命周期
 let cleanup: (() => void) | undefined;

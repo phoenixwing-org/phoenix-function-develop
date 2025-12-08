@@ -39,7 +39,7 @@ export class WorkHoursAnalysisController {
   public currentHoveredUser = ref<string | null>(null);
   
   // 格式化时间范围（根据月份数组和dataZoom状态）
-  private formatTimeRange = (months: string[], start: number, end: number): string => {
+  public formatTimeRange = (months: string[], start: number, end: number): string => {
     if (months.length === 0) return '';
     if (start === 0 && end === 100) {
       // 显示全部时间范围
@@ -51,6 +51,29 @@ export class WorkHoursAnalysisController {
     const startMonth = months[Math.max(0, startIndex)] || months[0];
     const endMonth = months[Math.min(months.length - 1, endIndex)] || months[months.length - 1];
     return `${startMonth} ~ ${endMonth}`;
+  };
+  
+  // 根据时间范围过滤月份
+  private getFilteredMonths = (months: string[], start: number, end: number): string[] => {
+    if (months.length === 0) return [];
+    if (start === 0 && end === 100) {
+      // 显示全部月份
+      return months;
+    }
+    // 计算实际显示的月份索引
+    const startIndex = Math.floor((start / 100) * months.length);
+    const endIndex = Math.ceil((end / 100) * months.length) - 1;
+    return months.slice(Math.max(0, startIndex), Math.min(months.length, endIndex + 1));
+  };
+  
+  // 格式化滑块提示（将百分比转换为月份）
+  public formatSliderTooltip = (value: number): string => {
+    const stats = this.monthlyStatistics.value;
+    if (stats.months.length === 0) return '';
+    
+    const index = Math.floor((value / 100) * stats.months.length);
+    const monthIndex = Math.max(0, Math.min(stats.months.length - 1, index));
+    return stats.months[monthIndex] || '';
   };
   
   // 计算属性（使用 computed）
@@ -121,10 +144,17 @@ export class WorkHoursAnalysisController {
     
     // 饼图需要特殊处理
     if (effectiveChartType === 'pie') {
-      // 饼图：按用户汇总总工时
+      // 饼图：根据时间范围过滤月份，然后按用户汇总总工时
+      const savedTimeRange = this.workHoursStore.mainChartTimeRange;
+      const filteredMonths = this.getFilteredMonths(
+        monthList,
+        savedTimeRange.start,
+        savedTimeRange.end
+      );
+      
       const userTotalHours = new Map<string, number>();
       userList.forEach(userName => {
-        const total = monthList.reduce((sum, month) => {
+        const total = filteredMonths.reduce((sum, month) => {
           const userMap = stats.get(month);
           return sum + (userMap?.get(userName) || 0);
         }, 0);
@@ -136,7 +166,7 @@ export class WorkHoursAnalysisController {
         .sort((a, b) => b.value - a.value);
       
       return {
-        months: monthList,
+        months: monthList, // 保留所有月份用于时间范围计算
         users: userList,
         series: [{
           name: '工时分布',
@@ -167,9 +197,29 @@ export class WorkHoursAnalysisController {
           if (hours > maxHours) maxHours = hours;
         });
       });
-      const maxValue = Math.ceil(maxHours * 1.2) || 100; // 留20%余量
+      // 计算合理的最大值：至少是 10 的倍数，且留 20% 余量
+      let maxValue = Math.ceil(maxHours * 1.2);
+      // 如果 maxValue 太小，至少设为 10
+      if (maxValue < 10) maxValue = 10;
+      // 向上取整到最近的 10 的倍数，使刻度更易读
+      maxValue = Math.ceil(maxValue / 10) * 10;
+      // 确保 max 值能被 splitNumber (4) 整除，避免 alignTicks 警告
+      // 使用 4 段分割，刻度间隔更合理
+      const splitNumber = 4;
+      // 计算理想的间隔值（向上取整）
+      const idealInterval = Math.ceil(maxValue / splitNumber);
+      // 确保 max 值能被 splitNumber 整除
+      maxValue = idealInterval * splitNumber;
+      // 如果 maxValue 小于原始计算值，再增加一个间隔
+      if (maxValue < Math.ceil(maxHours * 1.2)) {
+        maxValue = (idealInterval + 1) * splitNumber;
+      }
       
-      const indicator = monthList.map(month => ({ name: month, max: maxValue }));
+      const indicator = monthList.map(month => ({ 
+        name: month, 
+        max: maxValue,
+        min: 0, // 明确设置 min 为 0
+      }));
       
       return {
         months: monthList,
@@ -297,6 +347,20 @@ export class WorkHoursAnalysisController {
         this.updateChart();
       });
     });
+    
+    // 监听主图表时间范围变化（用于雷达图的 dataZoom）
+    watch(() => this.workHoursStore.mainChartTimeRange, () => {
+      nextTick(() => {
+        this.updateChart();
+      });
+    }, { deep: true });
+    
+    // 监听单人图表时间范围变化（用于雷达图的 dataZoom）
+    watch(() => this.workHoursStore.detailChartTimeRange, () => {
+      nextTick(() => {
+        this.updateDetailChart();
+      });
+    }, { deep: true });
     
     // 监听用户列表变化，如果当前没有选中用户，默认选择第一个
     watch(this.userNames, (newUserNames) => {
@@ -745,6 +809,32 @@ export class WorkHoursAnalysisController {
       }
     }
   };
+  
+  // 处理雷达图时间范围滑块变化（主图表）
+  handleRadarTimeRangeChange = (value: number | [number, number]) => {
+    const range = Array.isArray(value) ? value : [0, 100];
+    this.workHoursStore.updateMainChartTimeRange({
+      start: range[0],
+      end: range[1],
+    });
+    // 更新图表（使用防抖，避免频繁更新）
+    nextTick(() => {
+      this.updateChart();
+    });
+  };
+  
+  // 处理雷达图时间范围滑块变化（单人图表）
+  handleDetailRadarTimeRangeChange = (value: number | [number, number]) => {
+    const range = Array.isArray(value) ? value : [0, 100];
+    this.workHoursStore.updateDetailChartTimeRange({
+      start: range[0],
+      end: range[1],
+    });
+    // 更新图表（使用防抖，避免频繁更新）
+    nextTick(() => {
+      this.updateDetailChart();
+    });
+  };
 
   // 将日期字符串转换为 Date 对象用于排序
   private parseDateString(dateStr: string): Date | null {
@@ -777,6 +867,17 @@ export class WorkHoursAnalysisController {
   private initChart = () => {
     if (!this.chartRef.value) return;
     
+    // 检查 DOM 元素的尺寸，如果为 0 则延迟初始化
+    if (this.chartRef.value.clientWidth === 0 || this.chartRef.value.clientHeight === 0) {
+      // 延迟初始化，等待 DOM 渲染完成
+      setTimeout(() => {
+        if (this.chartRef.value && this.chartRef.value.clientWidth > 0 && this.chartRef.value.clientHeight > 0) {
+          this.initChart();
+        }
+      }, 100);
+      return;
+    }
+    
     if (this.chartInstance) {
       this.chartInstance.dispose();
     }
@@ -788,8 +889,10 @@ export class WorkHoursAnalysisController {
       // 如果鼠标指向系列（数据点或曲线）
       if (params && params.componentType === 'series') {
         this.hoveringDataPoint.value = true;
-        this.hoveredSeriesName.value = params.seriesName;
-        this.currentHoveredUser.value = params.seriesName; // 更新当前悬停的用户
+        // 对于饼图，用户名在 params.name 中；对于其他图表，用户名在 params.seriesName 中
+        const userName = this.chartType.value === 'pie' ? (params.name || params.seriesName) : params.seriesName;
+        this.hoveredSeriesName.value = userName;
+        this.currentHoveredUser.value = userName; // 更新当前悬停的用户
       } else {
         // 鼠标在坐标轴或其他区域
         this.hoveringDataPoint.value = false;
@@ -804,8 +907,10 @@ export class WorkHoursAnalysisController {
       // 如果鼠标在系列上（数据点或曲线）
       if (params && params.componentType === 'series') {
         this.hoveringDataPoint.value = true;
-        this.hoveredSeriesName.value = params.seriesName;
-        this.currentHoveredUser.value = params.seriesName; // 更新当前悬停的用户
+        // 对于饼图，用户名在 params.name 中；对于其他图表，用户名在 params.seriesName 中
+        const userName = this.chartType.value === 'pie' ? (params.name || params.seriesName) : params.seriesName;
+        this.hoveredSeriesName.value = userName;
+        this.currentHoveredUser.value = userName; // 更新当前悬停的用户
       } else {
         // 鼠标不在系列上
         this.hoveringDataPoint.value = false;
@@ -816,24 +921,37 @@ export class WorkHoursAnalysisController {
     
     // 监听点击事件，点击曲线后切换到单人图表
     this.chartInstance.on('click', (params: any) => {
-      if (params && params.componentType === 'series' && params.seriesName) {
-        // 获取当前主图表的时间范围并传递给单人图表
-        const currentOption = this.chartInstance?.getOption() as any;
-        if (currentOption && currentOption.dataZoom && currentOption.dataZoom.length > 0) {
-          const sliderZoom = currentOption.dataZoom.find((dz: any) => dz.type === 'slider');
-          if (sliderZoom) {
-            const timeRange = {
-              start: sliderZoom.start || 0,
-              end: sliderZoom.end || 100,
-            };
-            // 保存到store，这样单人图表会使用这个时间范围
-            this.workHoursStore.updateDetailChartTimeRange(timeRange);
-          }
+      if (params && params.componentType === 'series') {
+        // 对于饼图，用户名在 params.name 中；对于其他图表，用户名在 params.seriesName 中
+        let userName: string | null = null;
+        
+        if (this.chartType.value === 'pie') {
+          // 饼图：用户名在 params.name 中
+          userName = params.name || null;
+        } else {
+          // 其他图表：用户名在 params.seriesName 中
+          userName = params.seriesName || null;
         }
-        // 设置选中的用户，切换到单人图表
-        this.selectedUserForDetail.value = params.seriesName;
-        // 显示提示信息
-        ElMessage.success(`已切换到 ${params.seriesName} 的详细图表`);
+        
+        if (userName) {
+          // 获取当前主图表的时间范围并传递给单人图表
+          const currentOption = this.chartInstance?.getOption() as any;
+          if (currentOption && currentOption.dataZoom && currentOption.dataZoom.length > 0) {
+            const sliderZoom = currentOption.dataZoom.find((dz: any) => dz.type === 'slider');
+            if (sliderZoom) {
+              const timeRange = {
+                start: sliderZoom.start || 0,
+                end: sliderZoom.end || 100,
+              };
+              // 保存到store，这样单人图表会使用这个时间范围
+              this.workHoursStore.updateDetailChartTimeRange(timeRange);
+            }
+          }
+          // 设置选中的用户，切换到单人图表
+          this.selectedUserForDetail.value = userName;
+          // 显示提示信息
+          ElMessage.success(`已切换到 ${userName} 的详细图表`);
+        }
       }
     });
     
@@ -950,10 +1068,75 @@ export class WorkHoursAnalysisController {
     }
     // 雷达图配置
     else if (this.chartType.value === 'radar' && 'indicator' in stats) {
+      // 恢复保存的时间范围
+      const savedTimeRange = this.workHoursStore.mainChartTimeRange;
+      
+      // 根据时间范围过滤月份
+      const filteredMonths = this.getFilteredMonths(
+        stats.months,
+        savedTimeRange.start,
+        savedTimeRange.end
+      );
+      
+      // 根据过滤后的月份重新构建indicator和series数据
+      // 先提取过滤后的数据值，然后根据这些值重新计算 max
+      const filteredSeriesData = stats.series.map((s: any) => {
+        const originalValues = s.data[0].value;
+        return filteredMonths.map(month => {
+          const monthIndex = stats.months.indexOf(month);
+          return monthIndex >= 0 ? originalValues[monthIndex] : 0;
+        });
+      });
+      
+      // 根据过滤后的数据重新计算最大工时值
+      let maxHours = 0;
+      filteredSeriesData.forEach(values => {
+        const max = Math.max(...values, 0);
+        if (max > maxHours) maxHours = max;
+      });
+      
+      // 计算合理的最大值：至少是 10 的倍数，且留 20% 余量
+      let maxValue = Math.ceil(maxHours * 1.2);
+      // 如果 maxValue 太小，至少设为 10
+      if (maxValue < 10) maxValue = 10;
+      // 向上取整到最近的 10 的倍数，使刻度更易读
+      maxValue = Math.ceil(maxValue / 10) * 10;
+      // 确保 max 值能被 splitNumber (4) 整除，避免 alignTicks 警告
+      // 使用 4 段分割，刻度间隔更合理
+      const splitNumber = 4;
+      // 计算理想的间隔值（向上取整）
+      const idealInterval = Math.ceil(maxValue / splitNumber);
+      // 确保 max 值能被 splitNumber 整除
+      maxValue = idealInterval * splitNumber;
+      // 如果 maxValue 小于原始计算值，再增加一个间隔
+      if (maxValue < Math.ceil(maxHours * 1.2)) {
+        maxValue = (idealInterval + 1) * splitNumber;
+      }
+      
+      const filteredIndicator = filteredMonths.map(month => ({
+        name: month,
+        max: maxValue,
+        min: 0, // 明确设置 min 为 0
+      }));
+      
+      const filteredSeries = stats.series.map((s: any, index: number) => {
+        return {
+          ...s,
+          data: [{
+            value: filteredSeriesData[index],
+            name: s.name,
+          }],
+          itemStyle: {
+            color: colors[index % colors.length],
+          },
+        };
+      });
+      
       option = {
         title: {
           text: timeRange ? `工时分布（雷达图）\n${timeRange}` : '工时分布（雷达图）',
           left: 'center',
+          top: 10,
           textStyle: {
             fontSize: 16,
             fontWeight: 'bold',
@@ -968,19 +1151,24 @@ export class WorkHoursAnalysisController {
         },
         legend: {
           data: stats.users,
-          top: 30,
+          top: timeRange ? 60 : 40,
         },
         radar: {
-          indicator: stats.indicator,
+          indicator: filteredIndicator,
           radius: '70%', // 设置雷达图半径为容器的70%，使其更大
-          center: ['50%', '55%'], // 调整中心位置，稍微下移以容纳标题和图例
-        },
-        series: stats.series.map((s, index) => ({
-          ...s,
-          itemStyle: {
-            color: colors[index % colors.length],
+          center: ['50%', timeRange ? '58%' : '55%'], // 调整中心位置，稍微下移以容纳标题和图例
+          splitNumber: 4, // 使用 4 段分割，与 max 值计算保持一致
+          axisName: {
+            show: true,
           },
-        })),
+          axisLine: {
+            show: true,
+          },
+          splitArea: {
+            show: true,
+          },
+        },
+        series: filteredSeries,
       };
     }
     // 折线图、柱状图、散点图配置
@@ -992,6 +1180,7 @@ export class WorkHoursAnalysisController {
       title: {
         text: timeRange ? `工时趋势分析\n${timeRange}` : '工时趋势分析',
         left: 'center',
+        top: 10,
         textStyle: {
           fontSize: 16,
           fontWeight: 'bold',
@@ -1024,7 +1213,7 @@ export class WorkHoursAnalysisController {
       },
       legend: {
         data: stats.users,
-        top: 30,
+        top: timeRange ? 60 : 40,
         type: 'scroll',
         orient: 'horizontal',
           // 移除 selectedMode: 'single'，允许显示所有曲线
@@ -1033,7 +1222,7 @@ export class WorkHoursAnalysisController {
         left: '3%',
         right: '4%',
         bottom: '3%',
-        top: '15%',
+        top: timeRange ? '20%' : '15%',
         containLabel: true,
       },
       xAxis: {
@@ -1140,6 +1329,17 @@ export class WorkHoursAnalysisController {
   private initDetailChart = () => {
     if (!this.detailChartRef.value) return;
     
+    // 检查 DOM 元素的尺寸，如果为 0 则延迟初始化
+    if (this.detailChartRef.value.clientWidth === 0 || this.detailChartRef.value.clientHeight === 0) {
+      // 延迟初始化，等待 DOM 渲染完成
+      setTimeout(() => {
+        if (this.detailChartRef.value && this.detailChartRef.value.clientWidth > 0 && this.detailChartRef.value.clientHeight > 0) {
+          this.initDetailChart();
+        }
+      }, 100);
+      return;
+    }
+    
     if (this.detailChartInstance) {
       this.detailChartInstance.dispose();
     }
@@ -1219,18 +1419,59 @@ export class WorkHoursAnalysisController {
     // 根据图表类型生成不同的配置
     if (this.detailChartType.value === 'radar') {
       // 雷达图配置
-      const maxHours = Math.max(...userHoursData, 0);
-      const maxValue = Math.ceil(maxHours * 1.2) || 100; // 留20%余量
+      // 恢复保存的时间范围
+      const savedDetailTimeRange = this.workHoursStore.detailChartTimeRange;
       
-      const indicator = stats.months.map(month => ({
+      // 根据时间范围过滤月份
+      const filteredMonths = this.getFilteredMonths(
+        stats.months,
+        savedDetailTimeRange.start,
+        savedDetailTimeRange.end
+      );
+      
+      // 根据过滤后的月份提取对应的工时数据
+      const filteredUserHoursData = filteredMonths.map(month => {
+        const monthIndex = stats.months.indexOf(month);
+        return monthIndex >= 0 ? userHoursData[monthIndex] : 0;
+      });
+      
+      // 计算最大工时值：使用所有月份的数据，而不是过滤后的数据，确保 max 值稳定
+      // 这样即使拖动滑块过滤月份，max 值也不会变化，避免刻度警告
+      const allUserHoursData = stats.months.map(month => {
+        const monthIndex = stats.months.indexOf(month);
+        return monthIndex >= 0 ? userHoursData[monthIndex] : 0;
+      });
+      const maxHours = Math.max(...allUserHoursData, 0);
+      
+      // 计算合理的最大值：至少是 10 的倍数，且留 20% 余量
+      let maxValue = Math.ceil(maxHours * 1.2);
+      // 如果 maxValue 太小，至少设为 10
+      if (maxValue < 10) maxValue = 10;
+      // 向上取整到最近的 10 的倍数，使刻度更易读
+      maxValue = Math.ceil(maxValue / 10) * 10;
+      // 确保 max 值能被 splitNumber (4) 整除，避免 alignTicks 警告
+      // 使用 4 段分割，刻度间隔更合理
+      const splitNumber = 4;
+      // 计算理想的间隔值（向上取整）
+      const idealInterval = Math.ceil(maxValue / splitNumber);
+      // 确保 max 值能被 splitNumber 整除
+      maxValue = idealInterval * splitNumber;
+      // 如果 maxValue 小于原始计算值，再增加一个间隔
+      if (maxValue < Math.ceil(maxHours * 1.2)) {
+        maxValue = (idealInterval + 1) * splitNumber;
+      }
+      
+      const indicator = filteredMonths.map(month => ({
         name: month,
         max: maxValue,
+        min: 0, // 明确设置 min 为 0
       }));
       
       option = {
         title: {
           text: detailTimeRange ? `${userName} - 工时详情（雷达图）\n${detailTimeRange}` : `${userName} - 工时详情（雷达图）`,
           left: 'center',
+          top: 10,
           textStyle: {
             fontSize: 14,
             fontWeight: 'bold',
@@ -1246,13 +1487,23 @@ export class WorkHoursAnalysisController {
         radar: {
           indicator: indicator,
           radius: '70%', // 设置雷达图半径为容器的70%，使其更大
-          center: ['50%', '55%'], // 调整中心位置
+          center: ['50%', detailTimeRange ? '58%' : '55%'], // 调整中心位置
+          splitNumber: 4, // 使用 4 段分割，与 max 值计算保持一致
+          axisName: {
+            show: true,
+          },
+          axisLine: {
+            show: true,
+          },
+          splitArea: {
+            show: true,
+          },
         },
         series: [{
           name: userName,
           type: 'radar',
           data: [{
-            value: userHoursData,
+            value: filteredUserHoursData,
             name: userName,
           }],
           itemStyle: {
