@@ -21,6 +21,18 @@ export const useWorkHoursStore = defineStore('workHours', {
     
     // 最后更新时间
     lastUpdateTime: null as string | null,
+    
+    // 主图表（多用户趋势图）的时间范围（dataZoom状态）
+    mainChartTimeRange: {
+      start: 0,
+      end: 100,
+    } as { start: number; end: number },
+    
+    // 单人图表的时间范围（dataZoom状态）
+    detailChartTimeRange: {
+      start: 0,
+      end: 100,
+    } as { start: number; end: number },
   }),
 
   getters: {
@@ -136,6 +148,16 @@ export const useWorkHoursStore = defineStore('workHours', {
         this.records.splice(index, 1);
       });
       this.lastUpdateTime = new Date().toISOString();
+    },
+    
+    // 更新主图表时间范围
+    updateMainChartTimeRange(range: { start: number; end: number }) {
+      this.mainChartTimeRange = range;
+    },
+    
+    // 更新单人图表时间范围
+    updateDetailChartTimeRange(range: { start: number; end: number }) {
+      this.detailChartTimeRange = range;
     },
   },
 

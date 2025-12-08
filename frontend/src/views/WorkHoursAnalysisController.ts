@@ -38,6 +38,21 @@ export class WorkHoursAnalysisController {
   // 当前悬停的用户名（用于显示在图表容器的 title 中）
   public currentHoveredUser = ref<string | null>(null);
   
+  // 格式化时间范围（根据月份数组和dataZoom状态）
+  private formatTimeRange = (months: string[], start: number, end: number): string => {
+    if (months.length === 0) return '';
+    if (start === 0 && end === 100) {
+      // 显示全部时间范围
+      return `${months[0]} ~ ${months[months.length - 1]}`;
+    }
+    // 计算实际显示的月份索引
+    const startIndex = Math.floor((start / 100) * months.length);
+    const endIndex = Math.ceil((end / 100) * months.length) - 1;
+    const startMonth = months[Math.max(0, startIndex)] || months[0];
+    const endMonth = months[Math.min(months.length - 1, endIndex)] || months[months.length - 1];
+    return `${startMonth} ~ ${endMonth}`;
+  };
+  
   // 计算属性（使用 computed）
   userNames = computed(() => this.workHoursStore.userNames);
   functionIds = computed(() => this.workHoursStore.functionIds);
@@ -802,10 +817,33 @@ export class WorkHoursAnalysisController {
     // 监听点击事件，点击曲线后切换到单人图表
     this.chartInstance.on('click', (params: any) => {
       if (params && params.componentType === 'series' && params.seriesName) {
+        // 获取当前主图表的时间范围并传递给单人图表
+        const currentOption = this.chartInstance?.getOption() as any;
+        if (currentOption && currentOption.dataZoom && currentOption.dataZoom.length > 0) {
+          const sliderZoom = currentOption.dataZoom.find((dz: any) => dz.type === 'slider');
+          if (sliderZoom) {
+            const timeRange = {
+              start: sliderZoom.start || 0,
+              end: sliderZoom.end || 100,
+            };
+            // 保存到store，这样单人图表会使用这个时间范围
+            this.workHoursStore.updateDetailChartTimeRange(timeRange);
+          }
+        }
         // 设置选中的用户，切换到单人图表
         this.selectedUserForDetail.value = params.seriesName;
         // 显示提示信息
         ElMessage.success(`已切换到 ${params.seriesName} 的详细图表`);
+      }
+    });
+    
+    // 监听dataZoom事件，保存时间范围
+    this.chartInstance.on('datazoom', (params: any) => {
+      if (params && params.start !== undefined && params.end !== undefined) {
+        this.workHoursStore.updateMainChartTimeRange({
+          start: params.start,
+          end: params.end,
+        });
       }
     });
     
@@ -855,6 +893,13 @@ export class WorkHoursAnalysisController {
     
     let option: echarts.EChartsOption;
     
+    // 获取时间范围（用于显示在title中）
+    const timeRange = this.formatTimeRange(
+      stats.months,
+      this.workHoursStore.mainChartTimeRange.start,
+      this.workHoursStore.mainChartTimeRange.end
+    );
+    
     // 饼图配置
     if (this.chartType.value === 'pie' && 'pieData' in stats) {
       const pieData = (stats as any).pieData;
@@ -868,11 +913,15 @@ export class WorkHoursAnalysisController {
       
       option = {
         title: {
-          text: '工时分布（饼图）',
+          text: timeRange ? `工时分布（饼图）\n${timeRange}` : '工时分布（饼图）',
           left: 'center',
           textStyle: {
             fontSize: 16,
             fontWeight: 'bold',
+          },
+          subtextStyle: {
+            fontSize: 12,
+            color: '#666',
           },
         },
         tooltip: {
@@ -903,11 +952,15 @@ export class WorkHoursAnalysisController {
     else if (this.chartType.value === 'radar' && 'indicator' in stats) {
       option = {
         title: {
-          text: '工时分布（雷达图）',
+          text: timeRange ? `工时分布（雷达图）\n${timeRange}` : '工时分布（雷达图）',
           left: 'center',
           textStyle: {
             fontSize: 16,
             fontWeight: 'bold',
+          },
+          subtextStyle: {
+            fontSize: 12,
+            color: '#666',
           },
         },
         tooltip: {
@@ -932,13 +985,20 @@ export class WorkHoursAnalysisController {
     }
     // 折线图、柱状图、散点图配置
     else {
+      // 恢复保存的时间范围
+      const savedTimeRange = this.workHoursStore.mainChartTimeRange;
+      
       option = {
       title: {
-        text: '工时趋势分析',
+        text: timeRange ? `工时趋势分析\n${timeRange}` : '工时趋势分析',
         left: 'center',
         textStyle: {
           fontSize: 16,
           fontWeight: 'bold',
+        },
+        subtextStyle: {
+          fontSize: 12,
+          color: '#666',
         },
       },
       tooltip: {
@@ -1057,14 +1117,14 @@ export class WorkHoursAnalysisController {
             type: 'slider',
             show: true,
             xAxisIndex: [0],
-            start: 0,
-            end: 100,
+            start: savedTimeRange.start,
+            end: savedTimeRange.end,
           },
           {
             type: 'inside',
             xAxisIndex: [0],
-            start: 0,
-            end: 100,
+            start: savedTimeRange.start,
+            end: savedTimeRange.end,
           },
         ] : undefined,
       };
@@ -1085,6 +1145,17 @@ export class WorkHoursAnalysisController {
     }
     
     this.detailChartInstance = echarts.init(this.detailChartRef.value);
+    
+    // 监听dataZoom事件，保存时间范围
+    this.detailChartInstance.on('datazoom', (params: any) => {
+      if (params && params.start !== undefined && params.end !== undefined) {
+        this.workHoursStore.updateDetailChartTimeRange({
+          start: params.start,
+          end: params.end,
+        });
+      }
+    });
+    
     this.updateDetailChart();
   };
   
@@ -1138,6 +1209,13 @@ export class WorkHoursAnalysisController {
     
     let option: echarts.EChartsOption;
     
+    // 获取时间范围（用于显示在title中）
+    const detailTimeRange = this.formatTimeRange(
+      stats.months,
+      this.workHoursStore.detailChartTimeRange.start,
+      this.workHoursStore.detailChartTimeRange.end
+    );
+    
     // 根据图表类型生成不同的配置
     if (this.detailChartType.value === 'radar') {
       // 雷达图配置
@@ -1151,11 +1229,15 @@ export class WorkHoursAnalysisController {
       
       option = {
         title: {
-          text: `${userName} - 工时详情（雷达图）`,
+          text: detailTimeRange ? `${userName} - 工时详情（雷达图）\n${detailTimeRange}` : `${userName} - 工时详情（雷达图）`,
           left: 'center',
           textStyle: {
             fontSize: 14,
             fontWeight: 'bold',
+          },
+          subtextStyle: {
+            fontSize: 12,
+            color: '#666',
           },
         },
         tooltip: {
@@ -1181,14 +1263,20 @@ export class WorkHoursAnalysisController {
     } else {
       // 折线图和柱状图配置
       const chartType = this.detailChartType.value;
+      // 恢复保存的时间范围
+      const savedDetailTimeRange = this.workHoursStore.detailChartTimeRange;
       
       option = {
         title: {
-          text: `${userName} - 工时详情`,
+          text: detailTimeRange ? `${userName} - 工时详情\n${detailTimeRange}` : `${userName} - 工时详情`,
           left: 'center',
           textStyle: {
             fontSize: 14,
             fontWeight: 'bold',
+          },
+          subtextStyle: {
+            fontSize: 12,
+            color: '#666',
           },
         },
         tooltip: {
@@ -1243,14 +1331,14 @@ export class WorkHoursAnalysisController {
           type: 'slider',
           show: true,
           xAxisIndex: [0],
-          start: 0,
-          end: 100,
+          start: savedDetailTimeRange.start,
+          end: savedDetailTimeRange.end,
         },
         {
           type: 'inside',
           xAxisIndex: [0],
-          start: 0,
-          end: 100,
+          start: savedDetailTimeRange.start,
+          end: savedDetailTimeRange.end,
         },
       ],
     };
