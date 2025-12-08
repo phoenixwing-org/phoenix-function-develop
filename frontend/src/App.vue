@@ -1,5 +1,21 @@
 <script setup lang="ts">
 import { RouterView } from 'vue-router'
+import { onMounted, onBeforeUnmount } from 'vue'
+import { useAuthStore } from './stores/authStore'
+
+const authStore = useAuthStore()
+
+// 应用挂载时，如果已有token，启动过期检查
+onMounted(() => {
+  if (authStore.token) {
+    (authStore as any).startTokenExpireCheck()
+  }
+})
+
+// 应用卸载时，停止过期检查
+onBeforeUnmount(() => {
+  (authStore as any).stopTokenExpireCheck()
+})
 </script>
 
 <template>
