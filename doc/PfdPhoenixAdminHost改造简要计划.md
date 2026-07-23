@@ -28,11 +28,12 @@
 
 ## 编辑抽屉 TODO（Wing 共享整合）
 
-- [ ] Function 当前 `FunctionList` / `FunctionCards` 的编辑抽屉保持原实现，本阶段不做界面重写。
-- [ ] 由 Wing 提炼共享编辑抽屉 / Editor Host 契约，Function 作为首个验证场景，Open Issue 作为第二个真实消费者。
-- [ ] Wing 只共享容器、生命周期、dirty 关闭保护、多 Tab 隔离、路由回退和键盘/焦点行为；`FunctionDetailView`、业务 DTO、API、权限与校验继续留在 Function。
-- [ ] 两个消费者的 fixture 与行为验收通过后，再用 Wing 公共组件替换现有 `el-drawer`；在此之前不复制临时 Host。
-- [ ] 该事项不属于 Cool Admin / Phoenix Admin Host 改造，不能阻塞当前 Function 的 Wing 低风险整合。
+- [x] Function 当前 `FunctionList` / `FunctionCards` 的编辑抽屉保持原实现，不为过渡期重写业务表单。
+- [x] Wing 已提炼 `PnwEditorDrawerHost`、编辑身份与关闭守卫契约，完成构建、类型检查和单元测试。
+- [x] Wing 只共享容器、生命周期、dirty 关闭保护、响应式样式和工作台身份；`FunctionDetailView`、业务 DTO、API、权限与校验继续留在 Function。
+- [ ] Wing 新版本发布后，Function 从 Registry 升级并用公共组件替换两处 `el-drawer`，完成首个真实消费者验收。
+- [ ] Open Issue 作为第二消费者完成 fixture 与行为验收后，再宣布该公共 API 稳定。
+- [x] 该事项不属于 Cool Admin / Phoenix Admin Host 改造，不阻塞当前 Function 的其他 Wing 低风险整合。
 
 ## 顺序
 
