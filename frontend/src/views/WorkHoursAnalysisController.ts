@@ -30,6 +30,8 @@ export class WorkHoursAnalysisController {
   private workHoursStore = useWorkHoursStore();
   private functionStore = useFunctionStore();
   private chartInstance: echarts.ECharts | null = null;
+  private chartResizeObserver: ResizeObserver | null = null;
+  private chartResizeFrame: number | null = null;
   // 用于跟踪鼠标是否指向数据点
   private hoveringDataPoint = ref(false);
   private hoveredSeriesName = ref<string | null>(null);
@@ -393,6 +395,8 @@ export class WorkHoursAnalysisController {
         nextTick(() => {
           this.initChart();
           this.initDetailChart();
+          this.observeChartContainers();
+          this.scheduleChartResize();
         });
       }
     });
@@ -408,28 +412,36 @@ export class WorkHoursAnalysisController {
   
   // 初始化生命周期（需要在 Vue 组件的 setup 中调用）
   public initializeLifecycle() {
+      const handleResize = () => {
+        this.scheduleChartResize();
+      };
+
+      if (typeof ResizeObserver !== 'undefined') {
+        this.chartResizeObserver = new ResizeObserver(handleResize);
+      }
+
       // 如果切换到图表页，初始化图表
       if (this.activeSubTab.value === 'chart') {
         nextTick(() => {
           this.initChart();
-        this.initDetailChart();
+          this.initDetailChart();
+          this.observeChartContainers();
+          this.scheduleChartResize();
         });
       }
       
       // 监听窗口大小变化
-      const handleResize = () => {
-        if (this.chartInstance) {
-          this.chartInstance.resize();
-        }
-      if (this.detailChartInstance) {
-        this.detailChartInstance.resize();
-      }
-      };
       window.addEventListener('resize', handleResize);
       
     // 返回清理函数
     return () => {
         window.removeEventListener('resize', handleResize);
+        this.chartResizeObserver?.disconnect();
+        this.chartResizeObserver = null;
+        if (this.chartResizeFrame !== null) {
+          cancelAnimationFrame(this.chartResizeFrame);
+          this.chartResizeFrame = null;
+        }
         if (this.chartInstance) {
           this.chartInstance.dispose();
         }
@@ -864,6 +876,28 @@ export class WorkHoursAnalysisController {
   };
   
   // 私有方法
+  private observeChartContainers = () => {
+    if (!this.chartResizeObserver) return;
+    if (this.chartRef.value) this.chartResizeObserver.observe(this.chartRef.value);
+    if (this.detailChartRef.value) this.chartResizeObserver.observe(this.detailChartRef.value);
+  };
+
+  private scheduleChartResize = () => {
+    if (this.chartResizeFrame !== null) {
+      cancelAnimationFrame(this.chartResizeFrame);
+    }
+
+    this.chartResizeFrame = requestAnimationFrame(() => {
+      this.chartResizeFrame = null;
+      if (this.chartInstance && this.chartRef.value?.clientWidth) {
+        this.chartInstance.resize();
+      }
+      if (this.detailChartInstance && this.detailChartRef.value?.clientWidth) {
+        this.detailChartInstance.resize();
+      }
+    });
+  };
+
   private initChart = () => {
     if (!this.chartRef.value) return;
     

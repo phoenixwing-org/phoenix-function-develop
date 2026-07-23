@@ -204,6 +204,7 @@ onMounted(() => {
 .header-left {
   display: flex;
   align-items: center;
+  flex: 0 0 auto;
 }
 
 .page-title {
@@ -211,19 +212,28 @@ onMounted(() => {
   font-size: 16px;
   font-weight: 500;
   color: #303133;
+  white-space: nowrap;
 }
 
 .header-center {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 0 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.header-center::-webkit-scrollbar {
+  display: none;
 }
 
 .header-right {
   display: flex;
   align-items: center;
+  flex: 0 0 auto;
   gap: 10px;
 }
 

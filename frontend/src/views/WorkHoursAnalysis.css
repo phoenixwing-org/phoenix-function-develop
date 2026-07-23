@@ -43,6 +43,21 @@
   margin-left: 20px;
 }
 
+.work-hours-header-chart-types {
+  margin-left: 0;
+}
+
+.main-chart-card :deep(.el-card__body) {
+  padding-top: 8px;
+}
+
+@media (max-width: 1280px) {
+  .work-hours-header-chart-types :deep(.el-radio-button__inner) {
+    padding-right: 9px;
+    padding-left: 9px;
+  }
+}
+
 .user-controls {
   display: flex;
   align-items: center;
@@ -118,4 +133,3 @@
   white-space: pre-wrap;
   word-wrap: break-word;
 }
-

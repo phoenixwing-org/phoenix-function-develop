@@ -349,7 +349,8 @@
 
 .attributes-panel {
   width: 100%;
-  min-width: fit-content;
+  min-width: 0;
+  container-type: inline-size;
 }
 
 .attributes-section {
@@ -468,6 +469,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-width: 0;
 }
 
 .change-tag {
@@ -479,11 +481,15 @@
   font-weight: 500;
   color: #303133;
   font-size: 13px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .change-time {
   font-size: 12px;
   color: #909399;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .change-details {
@@ -496,6 +502,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
+  min-width: 0;
   font-size: 12px;
 }
 
@@ -557,6 +564,7 @@
   align-items: center;
   gap: 8px;
   flex: 1;
+  min-width: 0;
 }
 
 .history-log-header .plan-name {
@@ -580,4 +588,51 @@
 .empty-history {
   padding: 20px 0;
   text-align: center;
+}
+
+@container (max-width: 360px) {
+  .change-log-header,
+  .history-log-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .change-log-title,
+  .history-log-title {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .change-log-title .plan-name,
+  .history-log-title .plan-name {
+    flex: 1 0 100%;
+    line-height: 1.5;
+  }
+
+  .change-time {
+    align-self: flex-start;
+  }
+
+  .change-detail-item {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    display: grid;
+    gap: 4px 6px;
+  }
+
+  .field-name {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .old-value,
+  .new-value {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+@container (max-width: 260px) {
+  .change-actions {
+    flex-direction: column;
+  }
 }

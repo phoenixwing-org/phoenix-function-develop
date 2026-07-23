@@ -4,15 +4,15 @@
     <template #titleCenter>
       <div class="sub-tabs-header">
         <el-button-group>
-          <el-button :type="controller.activeSubTab.value === 'import' ? 'primary' : ''"
+          <el-button size="small" :type="controller.activeSubTab.value === 'import' ? 'primary' : ''"
             @click="controller.activeSubTab.value = 'import'">
             数据导入
           </el-button>
-          <el-button :type="controller.activeSubTab.value === 'list' ? 'primary' : ''"
+          <el-button size="small" :type="controller.activeSubTab.value === 'list' ? 'primary' : ''"
             @click="controller.activeSubTab.value = 'list'">
             数据列表
           </el-button>
-          <el-button :type="controller.activeSubTab.value === 'chart' ? 'primary' : ''"
+          <el-button size="small" :type="controller.activeSubTab.value === 'chart' ? 'primary' : ''"
             @click="controller.activeSubTab.value = 'chart'">
             图表分析
           </el-button>
@@ -20,7 +20,17 @@
       </div>
     </template>
     <template #titleActions>
-      <el-button type="danger" :icon="Delete" @click="controller.handleClearAll"
+      <div v-if="controller.activeSubTab.value === 'chart'" class="chart-type-selector work-hours-header-chart-types">
+        <el-radio-group v-model="controller.chartType.value" size="small" aria-label="主图表类型"
+          @change="() => controller.updateChart()">
+          <el-radio-button value="line">折线图</el-radio-button>
+          <el-radio-button value="bar">柱状图</el-radio-button>
+          <el-radio-button value="scatter">散点图</el-radio-button>
+          <el-radio-button value="pie">饼图</el-radio-button>
+          <el-radio-button value="radar">雷达图</el-radio-button>
+        </el-radio-group>
+      </div>
+      <el-button size="small" type="danger" :icon="Delete" @click="controller.handleClearAll"
         v-if="controller.filteredRecords.value.length > 0">
         清空所有
       </el-button>
@@ -127,22 +137,7 @@
 
         <div v-if="controller.activeSubTab.value === 'chart'" class="sub-tab-content">
           <div class="chart-section">
-            <el-card>
-              <template #header>
-                <div class="card-header">
-                  <span>工时趋势分析</span>
-                  <div class="chart-type-selector">
-                    <el-radio-group v-model="controller.chartType.value" size="small" @change="() => controller.updateChart()">
-                      <el-radio-button value="line">折线图</el-radio-button>
-                      <el-radio-button value="bar">柱状图</el-radio-button>
-                      <el-radio-button value="scatter">散点图</el-radio-button>
-                      <el-radio-button value="pie">饼图</el-radio-button>
-                      <el-radio-button value="radar">雷达图</el-radio-button>
-                    </el-radio-group>
-                  </div>
-                </div>
-              </template>
-
+            <el-card class="main-chart-card" aria-label="工时趋势分析">
               <div 
                 :ref="(el) => controller.chartRef.value = el as HTMLDivElement" 
                 style="width: 100%; height: 500px; cursor: pointer;" 
