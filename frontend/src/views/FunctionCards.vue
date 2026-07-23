@@ -370,12 +370,13 @@
   </PhoenixPage>
 
   <!-- 功能详情抽屉 -->
-  <el-drawer v-model="drawerVisible" :size="drawerSize" :with-header="false" :close-on-click-modal="true"
-    :close-on-press-escape="true" direction="rtl" :before-close="handleDrawerBeforeClose">
+  <PfdEditorDrawerHost v-model="drawerVisible" :size="drawerSize" :dirty="drawerEditMode"
+    :mode="drawerIsNew ? 'create' : drawerEditMode ? 'edit' : 'view'" editor-id="function-detail"
+    page-id="function-cards" :resource-key="currentFunction?.id" :guard-close="handleDrawerCloseGuard">
     <FunctionDetailView :function="currentFunction" :edit-mode="drawerEditMode" :is-new="drawerIsNew"
       @save="handleDetailSave" @cancel="handleDetailCancel" @close="handleDetailClose"
       @update:edit-mode="drawerEditMode = $event" />
-  </el-drawer>
+  </PfdEditorDrawerHost>
 
 </template>
 
@@ -383,6 +384,7 @@
 import { Download, Plus, ArrowDown } from '@element-plus/icons-vue';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import RefreshButton from '../components/RefreshButton.vue';
+import PfdEditorDrawerHost from '../components/PfdEditorDrawerHost.vue';
 import FunctionDetailView from './FunctionDetailView.vue';
 import { useFunctionCards } from './FunctionCards';
 
@@ -422,7 +424,7 @@ const {
   handleRefresh,
   handleExportMD,
   handleViewDetail,
-  handleDrawerBeforeClose,
+  handleDrawerCloseGuard,
   handleDetailSave,
   handleDetailCancel,
   handleDetailClose,

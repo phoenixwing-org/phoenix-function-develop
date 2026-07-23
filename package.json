@@ -2,6 +2,7 @@
   "name": "phoenix-function-develop",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "scripts": {
     "dev": "concurrently \"pnpm --filter ./backend start:dev\" \"pnpm --filter ./frontend dev\"",
     "dev:backend": "pnpm --filter ./backend start:dev",
@@ -14,4 +15,3 @@
     "axios": "^1.13.2"
   }
 }
-

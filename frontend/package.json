@@ -2,10 +2,13 @@
   "name": "phoenix-function-develop-frontend",
   "private": true,
   "version": "0.1.0",
+  "license": "Apache-2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:local-wing": "node scripts/PfdRunWithLocalWing.mjs dev",
     "build": "vue-tsc -b && vite build",
+    "build:local-wing": "node scripts/PfdRunWithLocalWing.mjs build",
     "preview": "vite preview"
   },
   "dependencies": {

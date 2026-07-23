@@ -28,16 +28,18 @@
 
 ## 编辑抽屉 TODO（Wing 共享整合）
 
-- [x] Function 当前 `FunctionList` / `FunctionCards` 的编辑抽屉保持原实现，不为过渡期重写业务表单。
+- [x] Function 未重写 `FunctionDetailView`、业务表单、DTO、API、权限和校验，只替换两处抽屉宿主。
 - [x] Wing 已提炼 `PnwEditorDrawerHost`、编辑身份与关闭守卫契约，完成构建、类型检查和单元测试。
 - [x] Wing 只共享容器、生命周期、dirty 关闭保护、响应式样式和工作台身份；`FunctionDetailView`、业务 DTO、API、权限与校验继续留在 Function。
-- [ ] Wing 新版本发布后，Function 从 Registry 升级并用公共组件替换两处 `el-drawer`，完成首个真实消费者验收。
+- [x] Wing 0.5.1 本地候选已由 Function 受控本地模式消费；`FunctionList` / `FunctionCards` 两处 `el-drawer` 已替换为 `PfdEditorDrawerHost`，完成宽窄屏、编辑身份和 dirty 关闭保护浏览器验收。
+- [x] 普通 Registry 0.4.3 模式保留兼容回退并通过 Vite 构建；未写入 `link:`、`file:`、override 或修改 `node_modules`。
+- [ ] 待用户另行决定发布 Wing 0.5.1 后，再把 Function manifest / lockfile 从 Registry 0.4.3 精确升级并移除兼容回退。
 - [ ] Open Issue 作为第二消费者完成 fixture 与行为验收后，再宣布该公共 API 稳定。
 - [x] 该事项不属于 Cool Admin / Phoenix Admin Host 改造，不阻塞当前 Function 的其他 Wing 低风险整合。
 
 ## 顺序
 
-1. 记录历史贡献范围，建立 AGPL-3.0/Apache-2.0 过渡期边界，并形成接口、权限和数据基线。
+1. 记录历史贡献范围，完成 Apache-2.0 默认许可切换，并形成接口、权限和数据基线。
 2. 完成 Wing 低风险共享改造，不涉及复杂界面架构。
 3. 分叉 Cool Admin 前后端，建立 Phoenix Admin Host，先加固认证和 PostgreSQL 支持。
 4. 用 Open Issue 验证模块机制、身份映射和双层权限。
@@ -53,28 +55,16 @@
 - 数据库从手写初始化 SQL 转为版本化 migration，并提供导入校验和回滚。
 - 原全局壳、手写页签和宿主 process store 不能并存为多套状态真相。
 
-## 过渡期许可策略
+## 许可切换与历史贡献说明
 
-迁移期间允许 AGPL-3.0 与 Apache-2.0 按文件/模块并存。历史个人贡献通过提交记录和 `AUTHORS.md` 保留署名。
-
-采用以下规则：
-
-- 项目集合称谓使用 `The Phoenix Contributors` / “Phoenix 贡献者”。
-- 每位个人贡献者保留其原有著作权和署名。
-- 现有 Function 历史代码继续标记为 `AGPL-3.0-only`。
-- 全新且独立编写的 Wing 接入、Ribbon 适配、测试和新模块可标记为 `Apache-2.0`。
-- 在原 AGPL 文件上直接修改形成的文件继续使用 `AGPL-3.0-only`，不因本次修改自动改成 Apache-2.0。
-- 同一发行物同时包含两类文件时，必须同时携带两份许可证；组合应用按其中适用的 copyleft 要求发布。
-- 只有独立子包/模块全部由 Apache-2.0 文件组成时，其 `package.json` 才写 `Apache-2.0`；当前混合应用不能提前标成纯 Apache-2.0。
-- 第三方源码继续保留原许可证和权利声明；Cool Admin 的 MIT 声明不得改成 Apache-2.0。
-
-许可边界使用独立提交，包含：
-
-- 新增 `LICENSES/AGPL-3.0-only.txt` 与 `LICENSES/Apache-2.0.txt`；
-- 新增许可边界说明、`NOTICE`、`AUTHORS.md`、`THIRD-PARTY-NOTICES.md`；
-- 为新增 Apache 文件及继续维护的 AGPL 文件添加准确的 SPDX 标识；
-- 当前根、前端和后端应用包统一标记 `AGPL-3.0-only`；新建纯 Apache 独立子包标记 `Apache-2.0`；
-- README、源码包和发行物中的许可清单保持一致。
+- [x] 根许可证及根、前端、后端 package manifest 的项目许可统一切换为 `Apache-2.0`。
+- [x] 项目集合称谓使用 `The Phoenix Contributors` / “Phoenix 贡献者”，不把全部权利统一写给某家公司或个人。
+- [x] 每位个人贡献者继续保留其依法享有的著作权、署名和 Git 历史。
+- [x] 原 AGPL-3.0 正文保存在 `LICENSES/PfdAGPL-3.0-only.txt`，作为许可切换前的历史附件。
+- [x] `PfdAUTHORS.md` 记录贡献身份、提交数和 jzkl 的历史个人贡献范围。
+- [x] `PfdLICENSE-NOTICE.md` 记录当前默认许可、历史状态、第三方许可边界，以及仓库内没有 jzkl 书面转让/再许可记录这一事实。
+- [x] 不设置书面确认等待环节；事实披露不等于著作权转让，也不替代特定使用场景的许可尽调。
+- [x] 第三方源码、依赖和未来 Cool Admin MIT 内容继续保留其原许可证及权利声明，不因 Function 根许可证切换而改变。
 
 ## 历史贡献清单
 
@@ -82,7 +72,7 @@ Git 历史识别到：
 
 | Git 身份 | 提交数 | 处理 |
 |---|---:|---|
-| Phoenix Wing `<3301647@qq.com>` | 90 | 记录为主要历史提交身份 |
+| Phoenix Wing `<3301647@qq.com>` | 95 | 记录为主要历史提交身份 |
 | Phoenix `<3301647@qq.com>` | 6 | 与上一身份邮箱相同，合并核实 |
 | jzkl `<jzkl1@user.noreply.gitee.com>` | 17 | 历史个人贡献者；保留署名和提交范围 |
 
@@ -115,4 +105,4 @@ jzkl 的 14 个非合并贡献提交：
 - 关键页面、计算、导入导出和 PMS 黄金样例一致。
 - PostgreSQL 数据行数、引用、业务 ID 和抽样结果可核对。
 - 切换和回滚完成演练，没有不可解释的数据丢失。
-- AGPL-3.0/Apache-2.0 文件边界、历史贡献记录和第三方许可清单保持一致。
+- Apache-2.0 默认许可、历史 AGPL 附件、贡献记录和第三方许可边界保持一致。

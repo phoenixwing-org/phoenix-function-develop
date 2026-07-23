@@ -39,9 +39,7 @@ export function useFunctionList() {
   const drawerEditMode = ref(false);
   const drawerIsNew = ref(false);
   const currentFunction = ref<FunctionItem | null>(null);
-  const drawerSize = computed(() => {
-  return window.innerWidth * 0.85 + 'px';
-});
+  const drawerSize = '85%';
 
 // 使用通用的表格列表 composable
   const { tableHeight } = useTableList({
@@ -530,18 +528,17 @@ initColumnConfigs();
 };
 
 // 抽屉关闭前确认
-  const handleDrawerBeforeClose = (done: () => void) => {
-  if (drawerEditMode.value) {
-    ElMessageBox.confirm('编辑内容未保存，确定要关闭吗？', '提示', {
+  const handleDrawerCloseGuard = async () => {
+  if (!drawerEditMode.value) return true;
+
+  try {
+    await ElMessageBox.confirm('编辑内容未保存，确定要关闭吗？', '提示', {
       type: 'warning',
-    }).then(() => {
-      drawerEditMode.value = false;
-      done();
-    }).catch(() => {
-      // 用户取消
     });
-  } else {
-    done();
+    drawerEditMode.value = false;
+    return true;
+  } catch {
+    return false;
   }
 };
 
@@ -748,7 +745,7 @@ watch(() => configStore.config?.functionListColumns, () => {
     handleOutsourceFilterChange,
     handleEvaluatedFilterChange,
     handleRequirementFilterChange,
-    handleDrawerBeforeClose,
+    handleDrawerCloseGuard,
     handleDetailSave,
     handleDetailCancel,
     handleDetailClose,

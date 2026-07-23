@@ -76,6 +76,12 @@ phoenix-function-develop/
 
 > 更多功能详情请查看 [需求文档.md](./doc/需求文档.md)
 
+## 许可与贡献者
+
+项目当前默认采用 [Apache License 2.0](./LICENSE)。著作权及其他依法享有的权利由各贡献者分别保留，`The Phoenix Contributors` / “Phoenix 贡献者”是集合性署名，不表示权利统一归属于某家公司或个人。
+
+历史贡献身份、jzkl 的个人贡献范围以及许可切换前的 AGPL-3.0 状态，见 [PfdAUTHORS.md](./PfdAUTHORS.md) 与 [PfdLICENSE-NOTICE.md](./PfdLICENSE-NOTICE.md)。第三方依赖继续适用各自许可证。
+
 ## 📚 文档目录
 
 **👉 [查看完整文档目录](./doc/README.md)**
