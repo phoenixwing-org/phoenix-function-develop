@@ -1,5 +1,5 @@
 <template>
-  <PhoenixPage title="年度计划排布" :attributes-expanded="attributesExpanded" :attributes-width="320" config-key="plan-schedule"
+  <PhoenixPage title="年度计划排布" pfd-primary-id="plan" :attributes-expanded="attributesExpanded" :attributes-width="320" config-key="plan-schedule"
     @update:attributes-expanded="attributesExpanded = $event">
     <template #titleCenter>
       <div class="header-toolbar">

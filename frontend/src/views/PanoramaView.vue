@@ -1,5 +1,5 @@
 <template>
-  <PhoenixPage title="全景图" :attributes-expanded="attributesExpanded" :attributes-width="260" config-key="panorama-view"
+  <PhoenixPage title="全景图" pfd-primary-id="table" :attributes-expanded="attributesExpanded" :attributes-width="260" config-key="panorama-view"
     @update:attributes-expanded="attributesExpanded = $event">
     <template #titleActions>
       <el-select v-model="rowGroupBy" placeholder="行分类方式" size="small" style="width: 150px; margin-right: 10px;"

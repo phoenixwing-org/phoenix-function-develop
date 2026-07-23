@@ -20,8 +20,15 @@
         <slot name="main"></slot>
       </div>
 
-      <!-- 收缩按钮（始终可见） -->
+      <Teleport v-if="pfdPrimaryReady && $slots.attributes" :to="pfdPrimaryTarget">
+        <div class="pfd-page-primary-content">
+          <slot name="attributes" :toggleSection="toggleSection" :isSectionExpanded="isSectionExpanded"></slot>
+        </div>
+      </Teleport>
+
+      <!-- 没有 Pfd Primary Host 时继续使用原右侧属性栏 -->
       <div 
+        v-if="!pfdPrimaryReady"
         class="attributes-toggle" 
         @click="toggleAttributes"
         :style="{ right: attributesExpanded ? `${props.attributesWidth}px` : '0' }"
@@ -34,6 +41,7 @@
 
       <!-- 右侧属性面板 -->
       <el-aside 
+        v-if="!pfdPrimaryReady"
         :width="asideWidth"
         :style="{ '--el-aside-width': asideWidth }"
         class="phoenix-attributes"
@@ -47,7 +55,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, computed } from 'vue';
+import { ref, watch, onMounted, computed, nextTick } from 'vue';
 import { ArrowLeft, ArrowRight } from '@element-plus/icons-vue';
 
 interface Props {
@@ -55,6 +63,7 @@ interface Props {
   attributesExpanded?: boolean;
   attributesWidth?: number;
   configKey?: string; // 用于状态持久化的key
+  pfdPrimaryId?: string;
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -68,6 +77,16 @@ const emit = defineEmits<{
 }>();
 
 const attributesExpanded = ref(props.attributesExpanded);
+const pfdPrimaryReady = ref(false);
+
+const pfdPrimaryTarget = computed(() => `#pfd-primary-${props.pfdPrimaryId || ''}`);
+
+const pfdSyncPrimaryHost = async () => {
+  await nextTick();
+  pfdPrimaryReady.value = Boolean(
+    props.pfdPrimaryId && document.querySelector(pfdPrimaryTarget.value),
+  );
+};
 
 // 区块展开/折叠状态（内部管理）
 const sectionExpanded = ref<Record<string, boolean>>({});
@@ -153,6 +172,7 @@ watch(() => props.attributesWidth, () => {
 
 onMounted(() => {
   restoreState();
+  void pfdSyncPrimaryHost();
 });
 </script>
 
@@ -280,6 +300,15 @@ onMounted(() => {
   color: #303133;
 }
 
+.pfd-page-primary-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 4px 2px;
+}
+
 /* 收缩按钮样式 */
 .attributes-toggle {
   position: absolute;
@@ -320,4 +349,3 @@ onMounted(() => {
   }
 }
 </style>
-

@@ -1,5 +1,5 @@
 <template>
-  <PhoenixPage title="权限点管理">
+  <PhoenixPage title="权限点管理" pfd-primary-id="permissions">
     <template #titleCenter>
       <span class="hint">（仅管理员可见，用于从后端代码注册表同步到数据库）</span>
     </template>

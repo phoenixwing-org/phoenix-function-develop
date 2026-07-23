@@ -1,5 +1,5 @@
 <template>
-  <PhoenixPage title="用户列表" config-key="user-list">
+  <PhoenixPage title="用户列表" pfd-primary-id="users" config-key="user-list">
 
     <template #titleCenter>
       <!-- 搜索栏 -->

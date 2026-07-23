@@ -105,4 +105,30 @@ const pfdRibbonLayout = ref<'stacked' | 'inline'>('stacked');
 .pfd-ribbon-panel.inline .pfd-ribbon-group-label {
   display: none;
 }
+
+.pfd-ribbon-panel :deep(.pnw-ribbon-layout-toggle) {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  margin: auto 6px;
+  padding: 0;
+  font: inherit;
+}
+
+.pfd-ribbon-panel :deep(.pnw-ribbon-layout-toggle svg) {
+  display: block;
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  overflow: visible;
+}
+
+.pfd-ribbon-panel :deep(.pnw-ribbon-layout-toggle:focus) {
+  outline: none;
+}
+
+.pfd-ribbon-panel :deep(.pnw-ribbon-layout-toggle:focus-visible) {
+  outline: 2px solid #2563eb;
+  outline-offset: 1px;
+}
 </style>

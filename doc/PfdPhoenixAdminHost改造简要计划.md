@@ -4,7 +4,7 @@
 # Pfd / Phoenix Admin Host 改造简要计划
 
 日期：2026-07-23
-状态：实施中；当前先完成 Function 的 Wing Ribbon 外壳，不改写业务页面
+状态：实施中；Function 已完成 Wing Ribbon 外壳、Primary Host、全局日志下栏与 Footer 控制
 
 ## 方向
 
@@ -20,9 +20,9 @@
 
 ## Function 当前三阶段
 
-1. Ribbon：用 Wing 的 Toolbar、Ribbon 分类/分组和 Workbench 页签替换原左侧导航及手写头部；保留现有权限判断、页面组件和页签状态。这一步先观察真实使用效果。
-2. Primary：盘点各页面已有的对话框、抽屉和右侧操作区，优先把高频、上下文相关且可常驻的内容迁入 Primary；业务组件通过适配层接入，不整页重写。
-3. 下栏：增加可折叠底部面板，承载日志、任务进度、校验结果等跨页面信息；不把普通表单和页面主操作塞入下栏。
+1. Ribbon（已完成）：用 Wing 的 Toolbar、Ribbon 分类/分组和 Workbench 页签替换原左侧导航及手写头部；保留现有权限判断、页面组件和页签状态。
+2. Primary（Host 已完成）：`PhoenixPage` 的既有属性槽在工作台内自动进入左侧 Primary，独立路由继续回退到原右侧属性栏；宽度、显隐由统一壳管理。事务型对话框和编辑抽屉暂时保留，后续只迁移确实适合常驻的页面上下文。
+3. 下栏与 Footer（日志阶段已完成）：Wing `PnwShellLogPanel` 承载全局 `outputStore` 运行记录，支持清空、收起和高度调节；Footer 提供 Primary/下栏开关、当前页面、日志数量和未保存状态。
 
 `HomeView` 已在第一阶段成为统一外壳，因此所有业务页已共享 Toolbar、Ribbon 和 Workbench。主页内部内容不单独推翻重做；在第二、三阶段随各页面迁移自然收敛到同一架构。
 

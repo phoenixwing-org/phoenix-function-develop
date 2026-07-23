@@ -6,6 +6,8 @@ import { useConfigStore } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
 import { useAuthStore } from '../stores/authStore';
 import { useModificationStore } from '../stores/modificationStore';
+import { useOutputStore } from '../stores/outputStore';
+import { usePfdWorkbenchLayout } from '../composables/PfdWorkbenchLayout';
 import { useRouter } from 'vue-router';
 import { hasPermission, hasAnyPermission } from '../utils/permission';
 import { message } from '../utils/message';
@@ -46,7 +48,16 @@ export function useHomeView() {
   const tabStore = useTabStore() as any;
   const authStore = useAuthStore();
   const modificationStore = useModificationStore();
+  const outputStore = useOutputStore();
   const router = useRouter();
+  const {
+    pfdPrimaryOpen,
+    pfdBottomOpen,
+    pfdPrimaryWidth,
+    pfdBottomHeight,
+    pfdTogglePrimary,
+    pfdToggleBottom,
+  } = usePfdWorkbenchLayout();
 
   const tabConfigs: PfdTabConfig[] = [
     { name: 'list', label: '功能列表', icon: Document, permission: 'function.view', ribbonTab: 'functions', ribbonGroup: '功能视图' },
@@ -94,6 +105,13 @@ export function useHomeView() {
   );
 
   const activeRibbonTab = ref<PfdRibbonTabId>('functions');
+
+  const pfdPrimaryPages = computed(() =>
+    pfdAccessibleTabs.value.map((tab) => ({
+      id: tab.name,
+      label: tab.label,
+    })),
+  );
 
   const systemTitle = computed(() => {
     let companyName = '';
@@ -163,6 +181,15 @@ export function useHomeView() {
 
   const pfdUserLabel = computed(() =>
     authStore.user?.realName || authStore.user?.username || '用户',
+  );
+
+  const pfdActivePageLabel = computed(() =>
+    tabConfigMap.get(activeTab.value)?.label || '',
+  );
+
+  const pfdLogCount = computed(() => outputStore.outputLines.length);
+  const pfdModificationCount = computed(() =>
+    Number((modificationStore as any).modificationCount || 0),
   );
 
   const checkUnsavedChanges = (): boolean =>
@@ -345,6 +372,14 @@ export function useHomeView() {
     pfdRibbonGroups,
     pfdWorkbenchTabs,
     pfdUserLabel,
+    pfdPrimaryPages,
+    pfdActivePageLabel,
+    pfdLogCount,
+    pfdModificationCount,
+    pfdPrimaryOpen,
+    pfdBottomOpen,
+    pfdPrimaryWidth,
+    pfdBottomHeight,
     visibleTabs,
     systemTitle,
     activeTab,
@@ -370,5 +405,7 @@ export function useHomeView() {
     handleHeaderTabClose,
     handleCloseAllTabs,
     handleLogout,
+    pfdTogglePrimary,
+    pfdToggleBottom,
   };
 }

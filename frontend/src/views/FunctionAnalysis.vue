@@ -1,5 +1,5 @@
 <template>
-  <PhoenixPage title="人员需求分析" :attributes-expanded="attributesExpanded" :attributes-width="320"
+  <PhoenixPage title="人员需求分析" pfd-primary-id="analysis" :attributes-expanded="attributesExpanded" :attributes-width="320"
     config-key="function-analysis" @update:attributes-expanded="attributesExpanded = $event">
     <template #titleActions>
       <RefreshButton @click="handleRefresh" permission="function.view" />

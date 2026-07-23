@@ -1,5 +1,5 @@
 <template>
-  <PhoenixPage title="工时分析" :attributes-expanded="controller.attributesExpanded.value" :attributes-width="320"
+  <PhoenixPage title="工时分析" pfd-primary-id="work-hours" :attributes-expanded="controller.attributesExpanded.value" :attributes-width="320"
     config-key="work-hours-analysis" @update:attributes-expanded="controller.attributesExpanded.value = $event">
     <template #titleCenter>
       <div class="sub-tabs-header">

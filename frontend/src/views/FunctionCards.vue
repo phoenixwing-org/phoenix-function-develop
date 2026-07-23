@@ -1,5 +1,5 @@
 <template>
-  <PhoenixPage title="功能卡片" :attributes-expanded="attributesExpanded" :attributes-width="320" config-key="function-list"
+  <PhoenixPage title="功能卡片" pfd-primary-id="cards" :attributes-expanded="attributesExpanded" :attributes-width="320" config-key="function-list"
     @update:attributes-expanded="attributesExpanded = $event">
     <template #titleCenter>
       <div class="header-search-toolbar">

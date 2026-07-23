@@ -1,5 +1,5 @@
 <template>
-  <PhoenixPage title="PMS - 项目排期管理" :attributes-expanded="attributesExpanded" :attributes-width="320"
+  <PhoenixPage title="PMS - 项目排期管理" pfd-primary-id="pms" :attributes-expanded="attributesExpanded" :attributes-width="320"
     config-key="pms-view" @update:attributes-expanded="attributesExpanded = $event">
 
     <template #titleCenter>

@@ -1,10 +1,9 @@
 <template>
-  <PhoenixPage title="数据管理" :attributes-expanded="attributesExpanded" :attributes-width="320"
+  <PhoenixPage title="数据管理" pfd-primary-id="data" :attributes-expanded="attributesExpanded" :attributes-width="320"
     config-key="data-management" @update:attributes-expanded="attributesExpanded = $event">
     <template #main>
       <div class="data-management">
-        <!-- 操作输出信息 -->
-        <OutputPanel class="output-panel" />
+        <el-empty description="数据操作已移至左侧 Primary，运行记录显示在下方面板" />
       </div>
     </template>
 
@@ -134,7 +133,6 @@ import { dataApi } from '../api/data';
 import { authApi } from '../api/auth';
 import { hasPermission } from '../utils/permission';
 import PhoenixPage from '../components/PhoenixPage.vue';
-import OutputPanel from '../components/OutputPanel.vue';
 
 const functionStore = useFunctionStore();
 const configStore = useConfigStore();

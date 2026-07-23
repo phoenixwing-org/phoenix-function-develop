@@ -19,8 +19,18 @@
       @open="handleTabClick"
     />
 
-    <el-container class="pfd-home-content">
-      <el-main>
+    <div class="pfd-workbench-shell">
+      <PfdPrimaryPanel
+        v-model:width="pfdPrimaryWidth"
+        :open="pfdPrimaryOpen"
+        :pages="pfdPrimaryPages"
+        :active-page-id="activeTab"
+        @close="pfdTogglePrimary"
+      />
+
+      <div class="pfd-workbench-main">
+        <el-container class="pfd-home-content">
+          <el-main>
         <!-- 待审批用户提示 -->
         <div v-if="(authStore as any).isPending" class="pending-warning">
           <el-alert title="账号待审批" type="warning" :closable="false" show-icon>
@@ -165,9 +175,27 @@
             </template>
             <PermissionManagementView />
           </el-tab-pane>
-        </el-tabs>
-      </el-main>
-    </el-container>
+            </el-tabs>
+          </el-main>
+        </el-container>
+
+        <PfdBottomPanel
+          v-model:height="pfdBottomHeight"
+          :open="pfdBottomOpen"
+          @close="pfdToggleBottom"
+        />
+      </div>
+    </div>
+
+    <PfdStatusBar
+      :page-label="pfdActivePageLabel"
+      :primary-open="pfdPrimaryOpen"
+      :bottom-open="pfdBottomOpen"
+      :log-count="pfdLogCount"
+      :modification-count="pfdModificationCount"
+      @toggle-primary="pfdTogglePrimary"
+      @toggle-bottom="pfdToggleBottom"
+    />
   </div>
 </template>
 
@@ -175,6 +203,9 @@
 import { Grid, DataAnalysis, User, FolderOpened, Setting, Document, Calendar } from '@element-plus/icons-vue';
 import PfdAppToolbar from '../components/PfdAppToolbar.vue';
 import PfdRibbonPanel from '../components/PfdRibbonPanel.vue';
+import PfdPrimaryPanel from '../components/PfdPrimaryPanel.vue';
+import PfdBottomPanel from '../components/PfdBottomPanel.vue';
+import PfdStatusBar from '../components/PfdStatusBar.vue';
 import FunctionList from './FunctionList.vue';
 import FunctionCards from './FunctionCards.vue';
 import PanoramaView from './PanoramaView.vue';
@@ -194,6 +225,14 @@ const {
   pfdRibbonGroups,
   pfdWorkbenchTabs,
   pfdUserLabel,
+  pfdPrimaryPages,
+  pfdActivePageLabel,
+  pfdLogCount,
+  pfdModificationCount,
+  pfdPrimaryOpen,
+  pfdBottomOpen,
+  pfdPrimaryWidth,
+  pfdBottomHeight,
   visibleTabs,
   systemTitle,
   activeTab,
@@ -213,6 +252,8 @@ const {
   handleHeaderTabClose,
   handleCloseAllTabs,
   handleLogout,
+  pfdTogglePrimary,
+  pfdToggleBottom,
 } = useHomeView();
 
 </script>
