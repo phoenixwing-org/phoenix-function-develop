@@ -1,85 +1,25 @@
 <template>
   <div class="home-view">
-    <!-- 顶部栏 -->
-    <div class="home-header">
-      <div class="sidebar-toggle" @click="toggleSidebar">
-        <el-icon>
-          <ArrowLeft v-if="!sidebarCollapsed" />
-          <ArrowRight v-else />
-        </el-icon>
-      </div>
-      <div class="home-header-title">{{ systemTitle }}</div>
-      <div class="home-header-tabs" ref="tabsContainerRef">
-        <template v-if="(authStore as any).isActive">
-          <!-- 自定义页签头：根据 visibleTabs + 权限渲染，并支持关闭 -->
-          <!-- @vue-ignore template type inference -->
-          <el-button v-for="tab in visibleHeaderTabs" :key="tab.name" :ref="el => setTabButtonRef(el, tab.name)"
-            :type="activeTab === tab.name ? 'primary' : 'default'" size="small" @click="handleTabClick(tab.name)">
-            {{ tab.label }}
-            <el-icon class="home-header-tab-close" @click.stop="handleHeaderTabClose(tab.name)">
-              <Close />
-            </el-icon>
-          </el-button>
-        </template>
-      </div>
-      <div class="home-header-actions" v-if="visibleTabs.length > 0">
-        <el-icon class="home-header-close-all" @click="handleCloseAllTabs">
-          <Close />
-        </el-icon>
-      </div>
-    </div>
-    <el-container>
-      <!-- 左侧栏 -->
-      <el-aside :width="sidebarCollapsed ? '64px' : '300px'" class="left-sidebar">
-        <!-- 上半部分：用户信息 + 功能按钮 -->
-        <div>
-          <!-- 用户信息 -->
-          <div class="user-info">
-            <el-icon>
-              <User />
-            </el-icon>
-            <span v-show="!sidebarCollapsed">{{ authStore.user?.realName || authStore.user?.username || '用户' }}</span>
-          </div>
-          <el-divider />
+    <PfdAppToolbar
+      v-model:active-ribbon-tab="activeRibbonTab"
+      :title="systemTitle"
+      :ribbon-tabs="pfdRibbonTabs"
+      :workbench-tabs="pfdWorkbenchTabs"
+      :active-workbench-tab="activeTab"
+      :user-label="pfdUserLabel"
+      @select-workbench-tab="handleTabClick"
+      @close-workbench-tab="handleHeaderTabClose"
+      @close-all-workbench-tabs="handleCloseAllTabs"
+      @logout="handleLogout"
+    />
 
-          <div class="tab-buttons">
-            <!-- 只有 active 状态的用户才能看到功能 tab -->
-            <template v-if="(authStore as any).isActive">
-              <!-- @vue-ignore template type inference -->
-              <el-tooltip v-for="item in sidebarTabs" :key="item.name" :content="item.label" placement="right">
-                <el-button :type="activeTab === item.name ? 'primary' : 'default'" class="tab-button"
-                  @click="handleTabClick(item.name)">
-                  <el-icon>
-                    <component :is="item.icon" />
-                  </el-icon>
-                  <span v-show="!sidebarCollapsed">{{ item.label }}</span>
-                </el-button>
-              </el-tooltip>
-            </template>
-          </div>
-        </div>
+    <PfdRibbonPanel
+      v-if="(authStore as any).isActive"
+      :groups="pfdRibbonGroups"
+      @open="handleTabClick"
+    />
 
-        <!-- 底部：统计信息 + 退出按钮 -->
-        <div class="sidebar-footer">
-          <div class="statistics" v-show="!sidebarCollapsed">
-            <el-divider />
-            <h3>数据统计</h3>
-            <p>总记录数: {{ functionStore.activeFunctionList.length }}</p>
-          </div>
-
-          <el-divider />
-
-          <!-- 退出登录 -->
-          <el-button type="info" @click="handleLogout" style="width: 100%;">
-            <el-icon>
-              <SwitchButton />
-            </el-icon>
-            <span v-show="!sidebarCollapsed">退出登录</span>
-          </el-button>
-        </div>
-      </el-aside>
-
-      <!-- 中间主内容区 -->
+    <el-container class="pfd-home-content">
       <el-main>
         <!-- 待审批用户提示 -->
         <div v-if="(authStore as any).isPending" class="pending-warning">
@@ -100,7 +40,7 @@
             </template>
             <template #description>
               <p style="font-size: 16px; color: #606266; margin: 20px 0;">
-                请从左侧菜单选择功能模块开始使用
+                请从上方 Ribbon 选择功能模块开始使用
               </p>
             </template>
           </el-empty>
@@ -232,7 +172,9 @@
 </template>
 
 <script setup lang="ts">
-import { Grid, ArrowLeft, ArrowRight, DataAnalysis, User, SwitchButton, FolderOpened, Setting, Document, Calendar, Close } from '@element-plus/icons-vue';
+import { Grid, DataAnalysis, User, FolderOpened, Setting, Document, Calendar } from '@element-plus/icons-vue';
+import PfdAppToolbar from '../components/PfdAppToolbar.vue';
+import PfdRibbonPanel from '../components/PfdRibbonPanel.vue';
 import FunctionList from './FunctionList.vue';
 import FunctionCards from './FunctionCards.vue';
 import PanoramaView from './PanoramaView.vue';
@@ -247,14 +189,15 @@ import PermissionManagementView from './PermissionManagementView.vue';
 import { useHomeView } from './HomeView';
 
 const {
-  functionStore,
   authStore,
-  sidebarTabs,
+  pfdRibbonTabs,
+  pfdRibbonGroups,
+  pfdWorkbenchTabs,
+  pfdUserLabel,
   visibleTabs,
-  visibleHeaderTabs,
   systemTitle,
   activeTab,
-  sidebarCollapsed,
+  activeRibbonTab,
   listRef,
   cardsRef,
   tableRef,
@@ -266,13 +209,10 @@ const {
   pmsRef,
   usersRef,
   isTabVisible,
-  toggleSidebar,
   handleTabClick,
   handleHeaderTabClose,
   handleCloseAllTabs,
   handleLogout,
-  tabsContainerRef,
-  setTabButtonRef,
 } = useHomeView();
 
 </script>

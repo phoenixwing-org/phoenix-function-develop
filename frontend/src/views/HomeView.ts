@@ -1,4 +1,5 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch, nextTick } from 'vue';
+import type { Component } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
@@ -22,12 +23,22 @@ import UserList from './UserList.vue';
 
 type TabPermission = string | string[] | undefined;
 
-export type TabConfig = {
+export type PfdRibbonTabId = 'functions' | 'planning' | 'management';
+
+export type PfdTabConfig = {
   name: string;
   label: string;
-  icon: any;
+  icon: Component;
   permission?: TabPermission;
+  ribbonTab: PfdRibbonTabId;
+  ribbonGroup: string;
 };
+
+const PfdRibbonTabs: Array<{ id: PfdRibbonTabId; label: string }> = [
+  { id: 'functions', label: '功能' },
+  { id: 'planning', label: '计划与分析' },
+  { id: 'management', label: '管理' },
+];
 
 export function useHomeView() {
   const functionStore = useFunctionStore();
@@ -37,24 +48,24 @@ export function useHomeView() {
   const modificationStore = useModificationStore();
   const router = useRouter();
 
-  const tabConfigs: TabConfig[] = [
-    { name: 'list', label: '功能列表', icon: Document, permission: 'function.view' },
-    { name: 'cards', label: '功能卡片', icon: DataAnalysis, permission: 'function.view' },
-    { name: 'table', label: '全景图', icon: Grid, permission: 'function.view' },
-    { name: 'analysis', label: '人员需求分析', icon: DataAnalysis, permission: 'evaluation.view' },
-    { name: 'data', label: '数据管理', icon: FolderOpened, permission: 'function.update' },
-    { name: 'config', label: '配置管理', icon: Setting, permission: 'config.update' },
-    { name: 'plan', label: '年度计划', icon: Calendar, permission: 'plan.view' },
-    { name: 'pms', label: '项目排期管理', icon: Calendar, permission: 'plan.view' },
-    { name: 'users', label: '用户列表', icon: User, permission: 'users.list' },
-    { name: 'permissions', label: '权限管理', icon: Setting, permission: 'users.list' },
-    { name: 'work-hours', label: '工时分析', icon: Calendar, permission: 'work-hours.view' },
+  const tabConfigs: PfdTabConfig[] = [
+    { name: 'list', label: '功能列表', icon: Document, permission: 'function.view', ribbonTab: 'functions', ribbonGroup: '功能视图' },
+    { name: 'cards', label: '功能卡片', icon: DataAnalysis, permission: 'function.view', ribbonTab: 'functions', ribbonGroup: '功能视图' },
+    { name: 'table', label: '全景图', icon: Grid, permission: 'function.view', ribbonTab: 'functions', ribbonGroup: '功能视图' },
+    { name: 'analysis', label: '人员需求分析', icon: DataAnalysis, permission: 'evaluation.view', ribbonTab: 'functions', ribbonGroup: '分析' },
+    { name: 'plan', label: '年度计划', icon: Calendar, permission: 'plan.view', ribbonTab: 'planning', ribbonGroup: '计划' },
+    { name: 'pms', label: '项目排期管理', icon: Calendar, permission: 'plan.view', ribbonTab: 'planning', ribbonGroup: '计划' },
+    { name: 'work-hours', label: '工时分析', icon: Calendar, permission: 'work-hours.view', ribbonTab: 'planning', ribbonGroup: '分析' },
+    { name: 'data', label: '数据管理', icon: FolderOpened, permission: 'function.update', ribbonTab: 'management', ribbonGroup: '数据' },
+    { name: 'config', label: '配置管理', icon: Setting, permission: 'config.update', ribbonTab: 'management', ribbonGroup: '数据' },
+    { name: 'users', label: '用户列表', icon: User, permission: 'users.list', ribbonTab: 'management', ribbonGroup: '系统' },
+    { name: 'permissions', label: '权限管理', icon: Setting, permission: 'users.list', ribbonTab: 'management', ribbonGroup: '系统' },
   ];
 
   // 方便按 name 查配置
-  const tabConfigMap = new Map<string, TabConfig>(tabConfigs.map((t) => [t.name, t]));
+  const tabConfigMap = new Map<string, PfdTabConfig>(tabConfigs.map((t) => [t.name, t]));
 
-  const canAccessTab = (tab?: TabConfig) => {
+  const canAccessTab = (tab?: PfdTabConfig) => {
     if (!tab) return false;
     if (!tab.permission) return true;
     if (Array.isArray(tab.permission)) {
@@ -74,8 +85,15 @@ export function useHomeView() {
     tabConfigs.filter((tab) => isTabVisible(tab.name) && canAccessTab(tab)),
   );
 
-  // 左侧按钮：所有有权限的 tab（不要求已打开）
-  const sidebarTabs = computed(() => tabConfigs.filter((tab) => canAccessTab(tab)));
+  const pfdAccessibleTabs = computed(() => tabConfigs.filter((tab) => canAccessTab(tab)));
+
+  const pfdRibbonTabs = computed(() =>
+    PfdRibbonTabs.filter((ribbonTab) =>
+      pfdAccessibleTabs.value.some((tab) => tab.ribbonTab === ribbonTab.id),
+    ),
+  );
+
+  const activeRibbonTab = ref<PfdRibbonTabId>('functions');
 
   const systemTitle = computed(() => {
     let companyName = '';
@@ -100,67 +118,28 @@ export function useHomeView() {
   const activeTab = ref(tabStore.activeTab);
   const isHandlingTabSwitch = ref(false);
 
-  // Tabs 容器和按钮的 refs
-  const tabsContainerRef = ref<HTMLElement | null>(null);
-  const tabButtonRefs = ref<Map<string, HTMLElement>>(new Map());
-
-  // 设置 tab 按钮的 ref
-  const setTabButtonRef = (el: any, tabName: string) => {
-    if (el) {
-      // el-button 组件：el.$el 是实际的 DOM 元素
-      // 普通 DOM 元素：el 本身就是
-      let buttonEl: HTMLElement | null = null;
-      if (el instanceof HTMLElement) {
-        buttonEl = el;
-      } else if (el.$el instanceof HTMLElement) {
-        buttonEl = el.$el;
-      } else if (el.$el?.$el instanceof HTMLElement) {
-        buttonEl = el.$el.$el;
-      }
-
-      if (buttonEl) {
-        tabButtonRefs.value.set(tabName, buttonEl);
-      }
-    } else {
-      // 元素被卸载时，清除 ref
-      tabButtonRefs.value.delete(tabName);
+  const pfdRibbonGroups = computed(() => {
+    const grouped = new Map<string, PfdTabConfig[]>();
+    for (const tab of pfdAccessibleTabs.value) {
+      if (tab.ribbonTab !== activeRibbonTab.value) continue;
+      const items = grouped.get(tab.ribbonGroup) ?? [];
+      items.push(tab);
+      grouped.set(tab.ribbonGroup, items);
     }
-  };
 
-  // 滚动到 active tab，确保它在可见范围内
-  const scrollToActiveTab = () => {
-    nextTick(() => {
-      if (!tabsContainerRef.value) return;
-
-      const activeButton = tabButtonRefs.value.get(activeTab.value);
-      if (!activeButton) return;
-
-      const container = tabsContainerRef.value;
-      const containerRect = container.getBoundingClientRect();
-      const buttonRect = activeButton.getBoundingClientRect();
-
-      // 计算按钮相对于容器的位置
-      const buttonLeft = buttonRect.left - containerRect.left + container.scrollLeft;
-      const buttonRight = buttonLeft + buttonRect.width;
-      const containerWidth = containerRect.width;
-      const scrollLeft = container.scrollLeft;
-
-      // 如果按钮在可视区域左侧，滚动到按钮左边缘
-      if (buttonLeft < scrollLeft) {
-        container.scrollTo({
-          left: buttonLeft - 8, // 留 8px 边距
-          behavior: 'smooth',
-        });
-      }
-      // 如果按钮在可视区域右侧，滚动到按钮右边缘
-      else if (buttonRight > scrollLeft + containerWidth) {
-        container.scrollTo({
-          left: buttonRight - containerWidth + 8, // 留 8px 边距
-          behavior: 'smooth',
-        });
-      }
-    });
-  };
+    return [...grouped.entries()].map(([label, items], index) => ({
+      id: `${activeRibbonTab.value}-${index + 1}`,
+      label,
+      items: items.map((tab) => ({
+        pageId: tab.name,
+        label: tab.label,
+        icon: tab.icon,
+        active: activeTab.value === tab.name,
+        disabled: false,
+        title: tab.label,
+      })),
+    }));
+  });
 
   const listRef = ref<InstanceType<typeof FunctionList>>();
   const cardsRef = ref<InstanceType<typeof FunctionCards>>();
@@ -173,15 +152,27 @@ export function useHomeView() {
   const pmsRef = ref<InstanceType<typeof PMSView>>();
   const usersRef = ref<InstanceType<typeof UserList>>();
 
-  const sidebarCollapsed = ref(false);
-  const toggleSidebar = () => {
-    sidebarCollapsed.value = !sidebarCollapsed.value;
-  };
+  const pfdWorkbenchTabs = computed(() =>
+    visibleHeaderTabs.value.map((tab) => ({
+      id: tab.name,
+      pageId: tab.name,
+      title: tab.label,
+      dirty: tab.name === 'table' && Boolean((modificationStore as any).hasUnsavedChanges),
+    })),
+  );
+
+  const pfdUserLabel = computed(() =>
+    authStore.user?.realName || authStore.user?.username || '用户',
+  );
 
   const checkUnsavedChanges = (): boolean =>
     (modificationStore as any).hasUnsavedChanges && activeTab.value === 'table';
 
   const handleTabClick = async (tabName: string) => {
+    const tabConfig = tabConfigMap.get(tabName);
+    if (tabConfig) {
+      activeRibbonTab.value = tabConfig.ribbonTab;
+    }
     if (!isTabVisible(tabName)) {
       tabStore.showTab(tabName);
     }
@@ -224,10 +215,6 @@ export function useHomeView() {
     if (newTab && !isTabVisible(newTab)) {
       tabStore.showTab(newTab);
     }
-
-    // 等待 DOM 更新后滚动到 active tab
-    await nextTick();
-    scrollToActiveTab();
 
     if (oldTab === 'table' && newTab !== 'table') {
       if ((modificationStore as any).hasUnsavedChanges) {
@@ -307,14 +294,13 @@ export function useHomeView() {
     }
   };
 
-  // 监听 visibleHeaderTabs 变化，确保新增 tab 时也能滚动
-  watch(visibleHeaderTabs, () => {
-    nextTick(() => {
-      if (activeTab.value) {
-        scrollToActiveTab();
-      }
-    });
-  }, { deep: true });
+  watch(pfdRibbonTabs, (tabs) => {
+    const firstTab = tabs[0];
+    if (!firstTab) return;
+    if (!tabs.some((tab) => tab.id === activeRibbonTab.value)) {
+      activeRibbonTab.value = firstTab.id;
+    }
+  }, { immediate: true });
 
   onMounted(async () => {
     (configStore as any).forceReloadConfig();
@@ -332,9 +318,6 @@ export function useHomeView() {
 
     window.addEventListener('beforeunload', handleBeforeUnload);
 
-    // 初始化时也滚动到 active tab
-    await nextTick();
-    scrollToActiveTab();
   });
 
   onBeforeUnmount(() => {
@@ -356,15 +339,16 @@ export function useHomeView() {
 
   return {
     // 状态
-    functionStore,
     authStore,
     tabConfigs,
-    sidebarTabs,
+    pfdRibbonTabs,
+    pfdRibbonGroups,
+    pfdWorkbenchTabs,
+    pfdUserLabel,
     visibleTabs,
-    visibleHeaderTabs,
     systemTitle,
     activeTab,
-    sidebarCollapsed,
+    activeRibbonTab,
 
     // refs
     listRef,
@@ -377,19 +361,14 @@ export function useHomeView() {
     planRef,
     pmsRef,
     usersRef,
-    tabsContainerRef,
 
     // 方法
     isTabVisible,
     canAccessTab,
-    toggleSidebar,
     handleTabClick,
     handleTabRemove,
     handleHeaderTabClose,
     handleCloseAllTabs,
     handleLogout,
-    setTabButtonRef,
   };
 }
-
-
