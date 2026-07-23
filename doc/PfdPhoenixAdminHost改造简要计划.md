@@ -21,10 +21,18 @@
 ## Function 当前三阶段
 
 1. Ribbon（已完成）：用 Wing 的 Toolbar、Ribbon 分类/分组和 Workbench 页签替换原左侧导航及手写头部；保留现有权限判断、页面组件和页签状态。
-2. Primary（Host 已完成）：`PhoenixPage` 的既有属性槽在工作台内自动进入左侧 Primary，独立路由继续回退到原右侧属性栏；宽度、显隐由统一壳管理。事务型对话框和编辑抽屉暂时保留，后续只迁移确实适合常驻的页面上下文。
+2. Primary（Host 已完成）：`PhoenixPage` 的既有属性槽在工作台内自动进入左侧 Primary，独立路由继续回退到原右侧属性栏；宽度、显隐由统一壳管理。事务型对话框暂时保留；编辑抽屉不迁入 Primary，暂纳入 Wing 共享整合。
 3. 下栏与 Footer（日志阶段已完成）：Wing `PnwShellLogPanel` 承载全局 `outputStore` 运行记录，支持清空、收起和高度调节；Footer 提供 Primary/下栏开关、当前页面、日志数量和未保存状态。
 
 `HomeView` 已在第一阶段成为统一外壳，因此所有业务页已共享 Toolbar、Ribbon 和 Workbench。主页内部内容不单独推翻重做；在第二、三阶段随各页面迁移自然收敛到同一架构。
+
+## 编辑抽屉 TODO（Wing 共享整合）
+
+- [ ] Function 当前 `FunctionList` / `FunctionCards` 的编辑抽屉保持原实现，本阶段不做界面重写。
+- [ ] 由 Wing 提炼共享编辑抽屉 / Editor Host 契约，Function 作为首个验证场景，Open Issue 作为第二个真实消费者。
+- [ ] Wing 只共享容器、生命周期、dirty 关闭保护、多 Tab 隔离、路由回退和键盘/焦点行为；`FunctionDetailView`、业务 DTO、API、权限与校验继续留在 Function。
+- [ ] 两个消费者的 fixture 与行为验收通过后，再用 Wing 公共组件替换现有 `el-drawer`；在此之前不复制临时 Host。
+- [ ] 该事项不属于 Cool Admin / Phoenix Admin Host 改造，不能阻塞当前 Function 的 Wing 低风险整合。
 
 ## 顺序
 
