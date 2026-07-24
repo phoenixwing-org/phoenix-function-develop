@@ -33,7 +33,7 @@ export interface GetActionsParams {
 
 export const actionApi = {
   // 创建 Action 记录
-  createAction: (params: CreateActionParams) =>
+  createAction: ({ author: _legacyAuthor, ...params }: CreateActionParams) =>
     api.post<{ code: number; data: Action; message: string }>('/api/actions', params),
 
   // 查询 Action 记录
@@ -44,4 +44,3 @@ export const actionApi = {
   getActionById: (id: number) =>
     api.get<{ code: number; data: Action | null; message: string }>(`/api/actions/${id}`),
 };
-

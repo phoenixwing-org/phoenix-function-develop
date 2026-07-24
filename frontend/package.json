@@ -9,7 +9,9 @@
     "dev:local-wing": "node scripts/PfdRunWithLocalWing.mjs dev",
     "build": "vue-tsc -b && vite build",
     "build:local-wing": "node scripts/PfdRunWithLocalWing.mjs build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:typecheck": "vue-tsc --noEmit --pretty false -p PfdTsconfig.test.json --incremental false",
+    "test": "pnpm run test:typecheck && node --test test/PfdWorkbenchState.test.ts test/PfdFunctionQuery.test.ts test/PfdFunctionEditor.test.ts test/PfdEvaluationAdoption.test.ts test/PfdWorkHoursAnalysis.test.ts test/PfdFunctionAnalysisStatistics.test.ts test/PfdFunctionLoad.test.ts test/PfdPanoramaBatchEvaluation.test.ts"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",

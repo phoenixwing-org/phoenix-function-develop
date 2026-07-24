@@ -41,7 +41,7 @@
           </el-alert>
         </div>
         <!-- 如果没有显示的tab，显示欢迎信息 -->
-        <div v-if="visibleTabs.length === 0 && (authStore as any).isActive" class="welcome-message">
+        <div v-if="pfdVisiblePages.length === 0 && (authStore as any).isActive" class="welcome-message">
           <el-empty description="欢迎使用系统">
             <template #image>
               <el-icon style="font-size: 80px; color: #409eff;">
@@ -55,127 +55,21 @@
             </template>
           </el-empty>
         </div>
-
-
-
-        <!-- Tab标签页（仅负责内容渲染，切换逻辑由顶部 header 控制） -->
-        <el-tabs v-if="visibleTabs.length > 0" v-model="activeTab">
-          <el-tab-pane v-if="isTabVisible('list')" name="list" closable>
-            <FunctionList ref="listRef" />
+        <!-- Tab 容器只负责渲染，页面元数据由单一注册表提供 -->
+        <el-tabs v-if="pfdVisiblePages.length > 0" :model-value="activeTab">
+          <el-tab-pane
+            v-for="page in pfdVisiblePages"
+            :key="page.id"
+            :name="page.id"
+            :label="page.label"
+            closable
+          >
+            <component
+              :is="pfdResolveWorkbenchComponent(page.id)"
+              v-bind="pfdGetPageProps(page)"
+            />
           </el-tab-pane>
-          <el-tab-pane v-if="isTabVisible('cards')" name="cards" closable>
-            <template #label>
-              <span class="tab-label">
-                <el-icon>
-                  <DataAnalysis />
-                </el-icon>
-                <span>功能卡片</span>
-              </span>
-            </template>
-            <FunctionCards ref="cardsRef" />
-          </el-tab-pane>
-          <el-tab-pane v-if="isTabVisible('table')" name="table" closable>
-            <template #label>
-              <span class="tab-label">
-                <el-icon>
-                  <Grid />
-                </el-icon>
-                <span>全景图</span>
-              </span>
-            </template>
-            <PanoramaView ref="tableRef" />
-          </el-tab-pane>
-          <el-tab-pane v-if="isTabVisible('analysis')" name="analysis" closable>
-            <template #label>
-              <span class="tab-label">
-                <el-icon>
-                  <DataAnalysis />
-                </el-icon>
-                <span>人员需求分析</span>
-              </span>
-            </template>
-            <FunctionAnalysis ref="analysisRef" :active="activeTab === 'analysis'" />
-          </el-tab-pane>
-          <el-tab-pane v-if="isTabVisible('work-hours')" name="work-hours" closable>
-            <template #label>
-              <span class="tab-label">
-                <el-icon>
-                  <Calendar />
-                </el-icon>
-                <span>工时分析</span>
-              </span>
-            </template>
-            <WorkHoursAnalysis ref="workHoursRef" />
-          </el-tab-pane>
-          <!-- 需要数据管理相关权限才能看到数据管理 -->
-          <el-tab-pane v-if="isTabVisible('data')" name="data" closable>
-            <template #label>
-              <span class="tab-label">
-                <el-icon>
-                  <FolderOpened />
-                </el-icon>
-                <span>数据管理</span>
-              </span>
-            </template>
-            <DataManagement ref="dataRef" />
-          </el-tab-pane>
-          <el-tab-pane v-if="isTabVisible('config')" name="config" closable>
-            <template #label>
-              <span class="tab-label">
-                <el-icon>
-                  <Setting />
-                </el-icon>
-                <span>配置管理</span>
-              </span>
-            </template>
-            <ConfigManagement ref="configRef" />
-          </el-tab-pane>
-          <el-tab-pane v-if="isTabVisible('plan')" name="plan" closable>
-            <template #label>
-              <span class="tab-label">
-                <el-icon>
-                  <Calendar />
-                </el-icon>
-                <span>年度计划</span>
-              </span>
-            </template>
-            <PlanSchedule ref="planRef" />
-          </el-tab-pane>
-          <el-tab-pane v-if="isTabVisible('pms')" name="pms" closable>
-            <template #label>
-              <span class="tab-label">
-                <el-icon>
-                  <Calendar />
-                </el-icon>
-                <span>项目排期管理</span>
-              </span>
-            </template>
-            <PMSView ref="pmsRef" />
-          </el-tab-pane>
-          <!-- 需要用户管理相关权限才能看到用户和权限管理 -->
-          <el-tab-pane v-if="isTabVisible('users')" name="users" closable>
-            <template #label>
-              <span class="tab-label">
-                <el-icon>
-                  <User />
-                </el-icon>
-                <span>用户列表</span>
-              </span>
-            </template>
-            <UserList ref="usersRef" />
-          </el-tab-pane>
-          <el-tab-pane v-if="isTabVisible('permissions')" name="permissions" closable>
-            <template #label>
-              <span class="tab-label">
-                <el-icon>
-                  <Setting />
-                </el-icon>
-                <span>权限管理</span>
-              </span>
-            </template>
-            <PermissionManagementView />
-          </el-tab-pane>
-            </el-tabs>
+        </el-tabs>
           </el-main>
         </el-container>
 
@@ -200,23 +94,13 @@
 </template>
 
 <script setup lang="ts">
-import { Grid, DataAnalysis, User, FolderOpened, Setting, Document, Calendar } from '@element-plus/icons-vue';
+import { Document } from '@element-plus/icons-vue';
 import PfdAppToolbar from '../components/PfdAppToolbar.vue';
 import PfdRibbonPanel from '../components/PfdRibbonPanel.vue';
 import PfdPrimaryPanel from '../components/PfdPrimaryPanel.vue';
 import PfdBottomPanel from '../components/PfdBottomPanel.vue';
 import PfdStatusBar from '../components/PfdStatusBar.vue';
-import FunctionList from './FunctionList.vue';
-import FunctionCards from './FunctionCards.vue';
-import PanoramaView from './PanoramaView.vue';
-import FunctionAnalysis from './FunctionAnalysis.vue';
-import WorkHoursAnalysis from './WorkHoursAnalysis.vue';
-import ConfigManagement from './ConfigManagement.vue';
-import DataManagement from './DataManagement.vue';
-import PlanSchedule from './PlanSchedule.vue';
-import PMSView from './PMSView.vue';
-import UserList from './UserList.vue';
-import PermissionManagementView from './PermissionManagementView.vue';
+import { pfdResolveWorkbenchComponent } from '../config/PfdWorkbenchBindings';
 import { useHomeView } from './HomeView';
 
 const {
@@ -224,6 +108,7 @@ const {
   pfdRibbonTabs,
   pfdRibbonGroups,
   pfdWorkbenchTabs,
+  pfdVisiblePages,
   pfdUserLabel,
   pfdPrimaryPages,
   pfdActivePageLabel,
@@ -233,21 +118,10 @@ const {
   pfdBottomOpen,
   pfdPrimaryWidth,
   pfdBottomHeight,
-  visibleTabs,
   systemTitle,
   activeTab,
   activeRibbonTab,
-  listRef,
-  cardsRef,
-  tableRef,
-  analysisRef,
-  workHoursRef,
-  configRef,
-  dataRef,
-  planRef,
-  pmsRef,
-  usersRef,
-  isTabVisible,
+  pfdGetPageProps,
   handleTabClick,
   handleHeaderTabClose,
   handleCloseAllTabs,

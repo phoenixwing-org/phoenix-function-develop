@@ -17,19 +17,14 @@
 
 ### 环境要求
 
-- Node.js >= 18.0.0
-- pnpm >= 8.0.0
+- Node.js `22.23.1`（支持范围 `>=22.12.0 <23`）
+- pnpm `10.15.1`（由根目录 `packageManager` 固定）
 
 ### 安装依赖
 
 ```bash
-# 安装所有依赖（包括根目录、后端、前端）
-pnpm install:all
-
-# 或者分别安装
-pnpm install              # 根目录依赖
-cd backend && pnpm install # 后端依赖
-cd frontend && pnpm install # 前端依赖
+# 在工作区根目录安装全部依赖
+pnpm install --frozen-lockfile
 ```
 
 ### config
@@ -46,6 +41,17 @@ pnpm dev
 pnpm dev:backend  # 后端（端口：9201）
 pnpm dev:frontend # 前端（端口：9202）
 ```
+
+### 提交前质量门禁
+
+```bash
+# 依次执行前后端类型检查、回归测试和生产构建
+pnpm check
+```
+
+工作区只以根目录 `pnpm-lock.yaml` 为依赖锁定依据；本地与 CI 使用相同命令，禁止在 `backend`、`frontend` 单独维护锁文件。
+
+同步到 GitHub 并启用 Actions 时，[Pfd Quality Gate](./.github/workflows/PfdQualityGate.yml) 会在推送和合并请求上执行冻结依赖安装与同一套门禁。当前仓库 remote 为 Gitee，远程必需检查需在实际托管平台另行启用。
 
 ## 项目结构
 

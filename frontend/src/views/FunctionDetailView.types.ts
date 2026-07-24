@@ -15,12 +15,11 @@ export interface FunctionDetailViewProps {
 
 export interface FunctionDetailViewEmits {
   save: [data: FunctionItem | Partial<FunctionItem>];
-  cancel: [];
   close: [];
   'update:edit-mode': [value: boolean];
 }
 
-export interface FormData extends Partial<FunctionItem> {
+export interface FormData extends Omit<Partial<FunctionItem>, 'attributes'> {
   function: string;
   competitor?: string;
   competitorMore?: string;
@@ -45,4 +44,3 @@ export interface EvaluationFormData {
 }
 
 export type { FunctionItem, Evaluation, CreateEvaluationParams, Action };
-

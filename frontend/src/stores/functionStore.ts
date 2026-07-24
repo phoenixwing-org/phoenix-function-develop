@@ -3,6 +3,12 @@ import type { FunctionItem } from '../api/data';
 import { dataApi } from '../api/data';
 import { evaluationApi } from '../api/evaluation';
 import { useOutputStore } from './outputStore';
+import {
+  PfdFunctionLoadResponseError,
+  pfdLoadFunctionsWithCache,
+  type PfdFunctionLoadMode,
+  type PfdFunctionLoadResult,
+} from '../domain/PfdFunctionLoad';
 
 export const useFunctionStore = defineStore('function', {
   state: () => ({
@@ -25,36 +31,52 @@ export const useFunctionStore = defineStore('function', {
     /**
      * 从后端加载数据并缓存到 store
      */
-    async loadFromBackend(): Promise<void> {
+    async loadFromBackend(
+      mode: PfdFunctionLoadMode = 'prefer-backend',
+    ): Promise<PfdFunctionLoadResult<FunctionItem>> {
       try {
-        const res = await dataApi.getJsonData();
-        if (res.data.code === 200 && res.data.data) {
-          this.functionList = res.data.data;
-          this.lastLoadTime = Date.now();
-          
-          // 批量加载评估人信息（前端缓存）
-          await this.loadEvaluatorsForFunctions();
-          
-          const outputStore = useOutputStore();
-          outputStore.addOutput(`从后端加载 ${this.functionList.length} 条数据`, 'success');
-        } else {
-          const outputStore = useOutputStore();
-          outputStore.addOutput(`从后端加载数据返回异常: ${res.data.message || '未知错误'}`, 'warning');
-          throw new Error(res.data.message || '加载数据失败');
-        }
-      } catch (error: any) {
-        // 如果有缓存数据，静默处理网络错误，不记录错误日志
-        if (this.functionList.length > 0) {
-          // 只在开发环境记录警告
+        const result = await pfdLoadFunctionsWithCache(
+          async () => (await dataApi.getJsonData()).data,
+          this.functionList,
+          mode,
+        );
+
+        if (result.source === 'cache') {
+          if (result.error instanceof PfdFunctionLoadResponseError) {
+            const outputStore = useOutputStore();
+            outputStore.addOutput(
+              `从后端加载数据返回异常: ${result.error.message}`,
+              'warning',
+            );
+          }
           if (import.meta.env.DEV) {
             console.warn('使用缓存的数据，后端服务可能不可用');
           }
-          return; // 使用缓存数据，不抛出错误
+          return result;
         }
-        
-        // 如果没有缓存数据，记录错误信息
+
+        this.functionList = result.items;
+        this.lastLoadTime = Date.now();
+
+        // 批量加载评估人信息（前端缓存）
+        await this.loadEvaluatorsForFunctions();
+
+        const outputStore = useOutputStore();
+        outputStore.addOutput(`从后端加载 ${this.functionList.length} 条数据`, 'success');
+        return result;
+      } catch (error: any) {
+        if (error instanceof PfdFunctionLoadResponseError) {
+          const outputStore = useOutputStore();
+          outputStore.addOutput(
+            `从后端加载数据返回异常: ${error.message}`,
+            'warning',
+          );
+        }
+
         let errorMessage = '加载数据失败';
-        if (error.response) {
+        if (error instanceof PfdFunctionLoadResponseError) {
+          errorMessage = error.message;
+        } else if (error.response) {
           errorMessage = `请求失败 (${error.response.status}): ${error.response.data?.message || error.message}`;
         } else if (error.request) {
           errorMessage = '无法连接到后端服务，请检查后端是否运行在 http://localhost:9201';
@@ -108,7 +130,7 @@ export const useFunctionStore = defineStore('function', {
     async reloadFunctionById(id: number): Promise<void> {
       try {
         // 重新加载所有数据（简单方式）
-        await this.loadFromBackend();
+        await this.loadFromBackend('require-backend');
       } catch (error) {
         console.error(`重新加载功能 ${id} 失败:`, error);
         throw error;
@@ -144,9 +166,13 @@ export const useFunctionStore = defineStore('function', {
         evaluationResults.forEach((res, index) => {
           if (res && res.data.code === 200 && res.data.data) {
             const evaluation = res.data.data;
+            const evaluationId = uniqueEvaluationIds[index];
+            if (evaluationId === undefined) {
+              return;
+            }
             // 优先使用 evaluatorRealName，如果没有则使用 evaluator
             const evaluatorName = evaluation.evaluatorRealName || evaluation.evaluator || '未知';
-            evaluatorMap.set(uniqueEvaluationIds[index], evaluatorName);
+            evaluatorMap.set(evaluationId, evaluatorName);
           }
         });
         
@@ -169,13 +195,7 @@ export const useFunctionStore = defineStore('function', {
   },
   
   persist: {
-    enabled: true,
-    strategies: [
-      {
-        key: 'function-store',
-        storage: localStorage,
-      },
-    ],
-  } as any,
+    key: 'function-store',
+    storage: localStorage,
+  },
 });
-

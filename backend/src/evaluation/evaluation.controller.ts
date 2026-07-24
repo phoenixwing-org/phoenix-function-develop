@@ -6,6 +6,8 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { PermissionGuard } from '../auth/guards/permission.guard';
 import { Permissions } from '../auth/decorators/permissions.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { UserEntity } from '../database/entities/user.entity';
 
 type EvaluationWithRealName = EvaluationEntity & { evaluatorRealName?: string };
 
@@ -21,17 +23,20 @@ export class EvaluationController {
   @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以创建评估
   @Permissions('evaluation.create')
-  async createEvaluation(@Body() body: {
-    functionId: number;
-    evaluator: string;
-    evaluatedAt?: string;
-    personMonths?: number;
-    outsourceCost?: number;
-    reason: string;
-  }): Promise<{ code: number; data: EvaluationEntity; message: string }> {
+  async createEvaluation(
+    @Body() body: {
+      functionId: number;
+      evaluator: string;
+      evaluatedAt?: string;
+      personMonths?: number;
+      outsourceCost?: number;
+      reason: string;
+    },
+    @CurrentUser() user: UserEntity,
+  ): Promise<{ code: number; data: EvaluationEntity; message: string }> {
     const evaluation = await this.evaluationService.createEvaluation({
       functionId: body.functionId,
-      evaluator: body.evaluator,
+      evaluator: user.username,
       evaluatedAt: body.evaluatedAt ? new Date(body.evaluatedAt) : undefined,
       personMonths: body.personMonths !== null && body.personMonths !== undefined ? body.personMonths : 0,
       outsourceCost: body.outsourceCost !== null && body.outsourceCost !== undefined ? body.outsourceCost : 0,
@@ -104,9 +109,7 @@ export class EvaluationController {
   ): Promise<{ code: number; data: EvaluationEntity; message: string }> {
     const updateData: Partial<EvaluationEntity> = {};
     
-    if (body.evaluator !== undefined) {
-      updateData.evaluator = body.evaluator;
-    }
+    // 评估人是创建时由服务端认证上下文确定的审计身份，不允许通过更新请求改写。
     if (body.evaluatedAt !== undefined) {
       updateData.evaluatedAt = new Date(body.evaluatedAt);
     }
@@ -162,4 +165,3 @@ export class EvaluationController {
     };
   }
 }
-

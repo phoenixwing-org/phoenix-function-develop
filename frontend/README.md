@@ -16,7 +16,6 @@ Learn more about the recommended Project Setup and IDE Support in the [Vue Docs 
 
 - `VITE_FEISHU_APP_ID`: 飞书应用ID（如果使用飞书登录）
 - `VITE_FEISHU_REDIRECT_URI`: 飞书登录回调地址（如果使用飞书登录）
-- `VITE_TOKEN_EXPIRE_HOURS`: Token 过期时间（小时），默认 `24` 小时
 - `VITE_TOKEN_CHECK_INTERVAL_MINUTES`: Token 检查间隔（分钟），默认 `5` 分钟
 
 ### 示例配置
@@ -29,9 +28,6 @@ VITE_API_BASE_URL=http://localhost:9201
 VITE_FEISHU_APP_ID=your_feishu_app_id
 VITE_FEISHU_REDIRECT_URI=http://localhost:9202/login
 
-# Token 过期时间配置（小时）
-VITE_TOKEN_EXPIRE_HOURS=24
-
 # Token 检查间隔配置（分钟）
 VITE_TOKEN_CHECK_INTERVAL_MINUTES=5
 ```
@@ -39,5 +35,6 @@ VITE_TOKEN_CHECK_INTERVAL_MINUTES=5
 ### 说明
 
 - 所有环境变量必须以 `VITE_` 开头才能在客户端代码中使用
+- Token 有效期由后端 `AUTH_TOKEN_EXPIRES_IN_HOURS` 决定，前端只读取签名令牌中的 `exp`
 - 修改环境变量后需要重启开发服务器才能生效
 - 如果不配置这些环境变量，系统会使用默认值

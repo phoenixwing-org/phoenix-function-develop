@@ -1,10 +1,16 @@
 import { defineStore } from 'pinia';
+import {
+  pfdCloseAllWorkbenchTabs,
+  pfdCloseWorkbenchTab,
+  pfdOpenWorkbenchTab,
+  pfdRestrictWorkbenchTabs,
+} from './PfdWorkbenchState';
 
 type GroupByType = 'clientGroup' | 'targetYear' | 'competitor' | 'tag' | 'developGroup' | 'personMonths';
 
 export const useTabStore = defineStore('tab', {
   state: () => ({
-    activeTab: 'list', // 默认显示功能列表
+    activeTab: '', // 当前工作台页面；无已打开页面时保持为空
     rowGroupBy: 'clientGroup' as GroupByType, // 行分类方式（默认：自定义分组）
     colGroupBy: 'competitor' as GroupByType, // 列分类方式
     // 年份可见性控制
@@ -27,9 +33,6 @@ export const useTabStore = defineStore('tab', {
   }),
   
   actions: {
-    setActiveTab(tab: string) {
-      this.activeTab = tab;
-    },
     setRowGroupBy(groupBy: GroupByType) {
       this.rowGroupBy = groupBy;
     },
@@ -57,36 +60,30 @@ export const useTabStore = defineStore('tab', {
     },
     // 显示tab（如果不存在则添加）
     showTab(tabName: string) {
-      if (!this.visibleTabs.includes(tabName)) {
-        this.visibleTabs.push(tabName);
-      }
-      this.activeTab = tabName;
+      const nextState = pfdOpenWorkbenchTab(this, tabName);
+      this.visibleTabs = nextState.visibleTabs;
+      this.activeTab = nextState.activeTab;
     },
     // 隐藏tab
     hideTab(tabName: string) {
-      const index = this.visibleTabs.indexOf(tabName);
-      if (index > -1) {
-        this.visibleTabs.splice(index, 1);
-        // 如果关闭的是当前激活的tab，切换到其他可见的tab
-        if (this.activeTab === tabName && this.visibleTabs.length > 0) {
-          this.activeTab = this.visibleTabs[this.visibleTabs.length - 1];
-        }
-      }
+      const nextState = pfdCloseWorkbenchTab(this, tabName);
+      this.visibleTabs = nextState.visibleTabs;
+      this.activeTab = nextState.activeTab;
     },
-    // 检查tab是否可见
-    isTabVisible(tabName: string): boolean {
-      return this.visibleTabs.includes(tabName);
+    pfdRestrictVisibleTabs(tabNames: string[]) {
+      const nextState = pfdRestrictWorkbenchTabs(this, tabNames);
+      this.visibleTabs = nextState.visibleTabs;
+      this.activeTab = nextState.activeTab;
+    },
+    pfdCloseAllTabs() {
+      const nextState = pfdCloseAllWorkbenchTabs();
+      this.visibleTabs = nextState.visibleTabs;
+      this.activeTab = nextState.activeTab;
     },
   },
   
   persist: {
-    enabled: true,
-    strategies: [
-      {
-        key: 'tab-store',
-        storage: localStorage,
-      },
-    ],
+    key: 'tab-store',
+    storage: localStorage,
   },
 });
-

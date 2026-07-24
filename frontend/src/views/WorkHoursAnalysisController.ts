@@ -9,6 +9,15 @@ import { useWorkHoursStore, type WorkHoursRecord } from '../stores/workHoursStor
 import { useFunctionStore } from '../stores/functionStore';
 import * as echarts from 'echarts';
 import ExcelJS from 'exceljs';
+import {
+  pfdAggregateWorkHoursByMonth,
+  pfdCalculateWorkHoursRadarMaximum,
+  pfdCompareWorkHoursRecordsByDate,
+  pfdFormatWorkHoursTimeRange,
+  pfdGetUserMonthlyHours,
+  pfdResolveWorkHoursSliderMonth,
+  pfdSelectWorkHoursMonthsByRange,
+} from '../domain/PfdWorkHoursAnalysis';
 
 export class WorkHoursAnalysisController {
   // 状态属性（使用 ref）
@@ -41,41 +50,14 @@ export class WorkHoursAnalysisController {
   public currentHoveredUser = ref<string | null>(null);
   
   // 格式化时间范围（根据月份数组和dataZoom状态）
-  public formatTimeRange = (months: string[], start: number, end: number): string => {
-    if (months.length === 0) return '';
-    if (start === 0 && end === 100) {
-      // 显示全部时间范围
-      return `${months[0]} ~ ${months[months.length - 1]}`;
-    }
-    // 计算实际显示的月份索引
-    const startIndex = Math.floor((start / 100) * months.length);
-    const endIndex = Math.ceil((end / 100) * months.length) - 1;
-    const startMonth = months[Math.max(0, startIndex)] || months[0];
-    const endMonth = months[Math.min(months.length - 1, endIndex)] || months[months.length - 1];
-    return `${startMonth} ~ ${endMonth}`;
-  };
+  public formatTimeRange = pfdFormatWorkHoursTimeRange;
   
   // 根据时间范围过滤月份
-  private getFilteredMonths = (months: string[], start: number, end: number): string[] => {
-    if (months.length === 0) return [];
-    if (start === 0 && end === 100) {
-      // 显示全部月份
-      return months;
-    }
-    // 计算实际显示的月份索引
-    const startIndex = Math.floor((start / 100) * months.length);
-    const endIndex = Math.ceil((end / 100) * months.length) - 1;
-    return months.slice(Math.max(0, startIndex), Math.min(months.length, endIndex + 1));
-  };
+  private getFilteredMonths = pfdSelectWorkHoursMonthsByRange;
   
   // 格式化滑块提示（将百分比转换为月份）
   public formatSliderTooltip = (value: number): string => {
-    const stats = this.monthlyStatistics.value;
-    if (stats.months.length === 0) return '';
-    
-    const index = Math.floor((value / 100) * stats.months.length);
-    const monthIndex = Math.max(0, Math.min(stats.months.length - 1, index));
-    return stats.months[monthIndex] || '';
+    return pfdResolveWorkHoursSliderMonth(this.monthlyStatistics.value.months, value);
   };
   
   // 计算属性（使用 computed）
@@ -101,45 +83,11 @@ export class WorkHoursAnalysisController {
   });
   
   monthlyStatistics = computed(() => {
-    const stats = new Map<string, Map<string, number>>(); // month -> userName -> hours
-    
-    this.filteredRecords.value.forEach(record => {
-      // 提取月份
-      const monthMatch = record.workDate.match(/(\d{4}年\d{1,2}月)/);
-      if (!monthMatch || !monthMatch[1]) return;
-      
-      const month = monthMatch[1];
-      const userName = record.userName;
-      const hours = record.hours || 0;
-      
-      if (!stats.has(month)) {
-        stats.set(month, new Map());
-      }
-      
-      const userMap = stats.get(month)!;
-      userMap.set(userName, (userMap.get(userName) || 0) + hours);
-    });
-    
-    // 转换为数组格式，按时间排序（先按年份，再按月份）
-    const monthList = Array.from(stats.keys()).sort((a, b) => {
-      const matchA = a.match(/(\d{4})年(\d{1,2})月/);
-      const matchB = b.match(/(\d{4})年(\d{1,2})月/);
-      
-      if (!matchA || !matchB || !matchA[1] || !matchA[2] || !matchB[1] || !matchB[2]) return 0;
-      
-      const yearA = parseInt(matchA[1], 10);
-      const monthA = parseInt(matchA[2], 10);
-      const yearB = parseInt(matchB[1], 10);
-      const monthB = parseInt(matchB[2], 10);
-      
-      if (yearA !== yearB) {
-        return yearA - yearB;
-      }
-      return monthA - monthB;
-    });
-    const userList = Array.from(new Set(
-      this.filteredRecords.value.map(r => r.userName)
-    )).sort();
+    const {
+      stats,
+      months: monthList,
+      users: userList,
+    } = pfdAggregateWorkHoursByMonth(this.filteredRecords.value);
     
     // 根据图表类型和月份数量决定使用哪种图表类型
     const effectiveChartType = monthList.length === 1 && this.chartType.value === 'line' ? 'bar' : this.chartType.value;
@@ -190,32 +138,9 @@ export class WorkHoursAnalysisController {
     
     // 雷达图需要特殊处理
     if (effectiveChartType === 'radar') {
-      // 计算最大工时值用于雷达图指标
-      let maxHours = 0;
-      userList.forEach(userName => {
-        monthList.forEach(month => {
-          const userMap = stats.get(month);
-          const hours = userMap?.get(userName) || 0;
-          if (hours > maxHours) maxHours = hours;
-        });
-      });
-      // 计算合理的最大值：至少是 10 的倍数，且留 20% 余量
-      let maxValue = Math.ceil(maxHours * 1.2);
-      // 如果 maxValue 太小，至少设为 10
-      if (maxValue < 10) maxValue = 10;
-      // 向上取整到最近的 10 的倍数，使刻度更易读
-      maxValue = Math.ceil(maxValue / 10) * 10;
-      // 确保 max 值能被 splitNumber (4) 整除，避免 alignTicks 警告
-      // 使用 4 段分割，刻度间隔更合理
-      const splitNumber = 4;
-      // 计算理想的间隔值（向上取整）
-      const idealInterval = Math.ceil(maxValue / splitNumber);
-      // 确保 max 值能被 splitNumber 整除
-      maxValue = idealInterval * splitNumber;
-      // 如果 maxValue 小于原始计算值，再增加一个间隔
-      if (maxValue < Math.ceil(maxHours * 1.2)) {
-        maxValue = (idealInterval + 1) * splitNumber;
-      }
+      const maxValue = pfdCalculateWorkHoursRadarMaximum(
+        userList.flatMap(userName => pfdGetUserMonthlyHours(stats, monthList, userName)),
+      );
       
       const indicator = monthList.map(month => ({ 
         name: month, 
@@ -230,10 +155,7 @@ export class WorkHoursAnalysisController {
           name: userName,
           type: 'radar' as const,
           data: [{
-            value: monthList.map(month => {
-              const userMap = stats.get(month);
-              return userMap?.get(userName) || 0;
-            }),
+            value: pfdGetUserMonthlyHours(stats, monthList, userName),
             name: userName,
           }],
         })),
@@ -277,10 +199,7 @@ export class WorkHoursAnalysisController {
     const series = userList.map((userName, index) => ({
       name: userName,
       type: effectiveChartType,
-      data: monthList.map(month => {
-        const userMap = stats.get(month);
-        return userMap?.get(userName) || 0;
-      }),
+      data: pfdGetUserMonthlyHours(stats, monthList, userName),
       smooth: effectiveChartType === 'line',
       // 为不同用户分配不同的点形状
       symbol: effectiveChartType === 'scatter' || effectiveChartType === 'line' 
@@ -824,7 +743,7 @@ export class WorkHoursAnalysisController {
   
   // 处理雷达图时间范围滑块变化（主图表）
   handleRadarTimeRangeChange = (value: number | [number, number]) => {
-    const range = Array.isArray(value) ? value : [0, 100];
+    const range: [number, number] = Array.isArray(value) ? value : [0, 100];
     this.workHoursStore.updateMainChartTimeRange({
       start: range[0],
       end: range[1],
@@ -837,7 +756,7 @@ export class WorkHoursAnalysisController {
   
   // 处理雷达图时间范围滑块变化（单人图表）
   handleDetailRadarTimeRangeChange = (value: number | [number, number]) => {
-    const range = Array.isArray(value) ? value : [0, 100];
+    const range: [number, number] = Array.isArray(value) ? value : [0, 100];
     this.workHoursStore.updateDetailChartTimeRange({
       start: range[0],
       end: range[1],
@@ -848,32 +767,8 @@ export class WorkHoursAnalysisController {
     });
   };
 
-  // 将日期字符串转换为 Date 对象用于排序
-  private parseDateString(dateStr: string): Date | null {
-    if (!dateStr) return null;
-    
-    // 匹配格式：YYYY年M月D日 或 YYYY年M月
-    const match = dateStr.match(/(\d{4})年(\d{1,2})月(\d{1,2})?日?/);
-    if (!match || !match[1] || !match[2]) return null;
-    
-    const year = parseInt(match[1], 10);
-    const month = parseInt(match[2], 10) - 1; // 月份从 0 开始
-    const day = match[3] ? parseInt(match[3], 10) : 1; // 如果没有日期，默认为 1
-    
-    return new Date(year, month, day);
-  }
-
   // 日期排序方法
-  sortByDate = (a: WorkHoursRecord, b: WorkHoursRecord): number => {
-    const dateA = this.parseDateString(a.workDate);
-    const dateB = this.parseDateString(b.workDate);
-    
-    if (!dateA && !dateB) return 0;
-    if (!dateA) return 1;
-    if (!dateB) return -1;
-    
-    return dateA.getTime() - dateB.getTime();
-  };
+  sortByDate = pfdCompareWorkHoursRecordsByDate;
   
   // 私有方法
   private observeChartContainers = () => {
@@ -1122,30 +1017,7 @@ export class WorkHoursAnalysisController {
         });
       });
       
-      // 根据过滤后的数据重新计算最大工时值
-      let maxHours = 0;
-      filteredSeriesData.forEach(values => {
-        const max = Math.max(...values, 0);
-        if (max > maxHours) maxHours = max;
-      });
-      
-      // 计算合理的最大值：至少是 10 的倍数，且留 20% 余量
-      let maxValue = Math.ceil(maxHours * 1.2);
-      // 如果 maxValue 太小，至少设为 10
-      if (maxValue < 10) maxValue = 10;
-      // 向上取整到最近的 10 的倍数，使刻度更易读
-      maxValue = Math.ceil(maxValue / 10) * 10;
-      // 确保 max 值能被 splitNumber (4) 整除，避免 alignTicks 警告
-      // 使用 4 段分割，刻度间隔更合理
-      const splitNumber = 4;
-      // 计算理想的间隔值（向上取整）
-      const idealInterval = Math.ceil(maxValue / splitNumber);
-      // 确保 max 值能被 splitNumber 整除
-      maxValue = idealInterval * splitNumber;
-      // 如果 maxValue 小于原始计算值，再增加一个间隔
-      if (maxValue < Math.ceil(maxHours * 1.2)) {
-        maxValue = (idealInterval + 1) * splitNumber;
-      }
+      const maxValue = pfdCalculateWorkHoursRadarMaximum(filteredSeriesData.flat());
       
       const filteredIndicator = filteredMonths.map(month => ({
         name: month,
@@ -1415,31 +1287,7 @@ export class WorkHoursAnalysisController {
     }
     
     const userName = this.selectedUserForDetail.value;
-    // 直接从 monthlyStatistics 计算单人数据
-    const monthStats = new Map<string, number>(); // month -> hours for selected user
-    
-    this.filteredRecords.value.forEach(record => {
-      if (record.userName === userName) {
-        const monthMatch = record.workDate.match(/(\d{4}年\d{1,2}月)/);
-        if (monthMatch && monthMatch[1]) {
-          const month = monthMatch[1];
-          monthStats.set(month, (monthStats.get(month) || 0) + (record.hours || 0));
-        }
-      }
-    });
-    
-    // 重新计算用户数据
-    const userHoursData: number[] = [];
-    stats.months.forEach(month => {
-      const monthStats = new Map<string, number>();
-      this.filteredRecords.value.forEach(record => {
-        const monthMatch = record.workDate.match(/(\d{4}年\d{1,2}月)/);
-        if (monthMatch && monthMatch[1] === month && record.userName === userName) {
-          monthStats.set(userName, (monthStats.get(userName) || 0) + record.hours);
-        }
-      });
-      userHoursData.push(monthStats.get(userName) || 0);
-    });
+    const userHoursData = pfdGetUserMonthlyHours(stats.stats, stats.months, userName);
     
     let option: echarts.EChartsOption;
     
@@ -1466,34 +1314,16 @@ export class WorkHoursAnalysisController {
       // 根据过滤后的月份提取对应的工时数据
       const filteredUserHoursData = filteredMonths.map(month => {
         const monthIndex = stats.months.indexOf(month);
-        return monthIndex >= 0 ? userHoursData[monthIndex] : 0;
+        return monthIndex >= 0 ? (userHoursData[monthIndex] ?? 0) : 0;
       });
       
       // 计算最大工时值：使用所有月份的数据，而不是过滤后的数据，确保 max 值稳定
       // 这样即使拖动滑块过滤月份，max 值也不会变化，避免刻度警告
       const allUserHoursData = stats.months.map(month => {
         const monthIndex = stats.months.indexOf(month);
-        return monthIndex >= 0 ? userHoursData[monthIndex] : 0;
+        return monthIndex >= 0 ? (userHoursData[monthIndex] ?? 0) : 0;
       });
-      const maxHours = Math.max(...allUserHoursData, 0);
-      
-      // 计算合理的最大值：至少是 10 的倍数，且留 20% 余量
-      let maxValue = Math.ceil(maxHours * 1.2);
-      // 如果 maxValue 太小，至少设为 10
-      if (maxValue < 10) maxValue = 10;
-      // 向上取整到最近的 10 的倍数，使刻度更易读
-      maxValue = Math.ceil(maxValue / 10) * 10;
-      // 确保 max 值能被 splitNumber (4) 整除，避免 alignTicks 警告
-      // 使用 4 段分割，刻度间隔更合理
-      const splitNumber = 4;
-      // 计算理想的间隔值（向上取整）
-      const idealInterval = Math.ceil(maxValue / splitNumber);
-      // 确保 max 值能被 splitNumber 整除
-      maxValue = idealInterval * splitNumber;
-      // 如果 maxValue 小于原始计算值，再增加一个间隔
-      if (maxValue < Math.ceil(maxHours * 1.2)) {
-        maxValue = (idealInterval + 1) * splitNumber;
-      }
+      const maxValue = pfdCalculateWorkHoursRadarMaximum(allUserHoursData);
       
       const indicator = filteredMonths.map(month => ({
         name: month,

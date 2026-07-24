@@ -302,11 +302,12 @@
   </PhoenixPage>
 
   <!-- 功能详情抽屉 -->
-  <PfdEditorDrawerHost v-model="drawerVisible" :size="drawerSize" :dirty="drawerEditMode"
+  <PfdEditorDrawerHost v-model="drawerVisible" :size="drawerSize" :dirty="drawerDirty" :busy="drawerBusy"
     :mode="drawerIsNew ? 'create' : drawerEditMode ? 'edit' : 'view'" editor-id="function-detail"
     page-id="function-list" :resource-key="currentFunction?.id" :guard-close="handleDrawerCloseGuard">
     <FunctionDetailView :function="currentFunction" :edit-mode="drawerEditMode" :is-new="drawerIsNew"
-      @save="handleDetailSave" @cancel="handleDetailCancel" @close="handleDetailClose"
+      @save="handleDetailSave" @close="handleDetailClose"
+      @update:dirty="handleDetailDirtyChange"
       @update:edit-mode="drawerEditMode = $event" />
   </PfdEditorDrawerHost>
 
@@ -330,6 +331,8 @@ const {
   drawerVisible,
   drawerEditMode,
   drawerIsNew,
+  drawerDirty,
+  drawerBusy,
   currentFunction,
   drawerSize,
   filters,
@@ -368,8 +371,8 @@ const {
   handleRequirementFilterChange,
   handleDrawerCloseGuard,
   handleDetailSave,
-  handleDetailCancel,
   handleDetailClose,
+  handleDetailDirtyChange,
   formatOutsourceCost,
   formatDateTime,
   hasPermission,

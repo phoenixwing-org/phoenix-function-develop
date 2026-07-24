@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, OnModuleInit } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ConfigService } from '@nestjs/config';
@@ -7,15 +7,46 @@ import { UserEntity } from '../database/entities/user.entity';
 import { UserService } from '../user/user.service';
 import { ALL_PERMISSIONS, PERMISSIONS } from './permissions.registry';
 import axios from 'axios';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+
+export interface PfdTokenIdentity {
+  userId: number;
+  issuedAt: number;
+  expiresAt: number;
+}
+
+interface PfdTokenPayload {
+  v: 1;
+  sub: number;
+  iat: number;
+  exp: number;
+}
+
+const PFD_TOKEN_HEADER = Object.freeze({
+  alg: 'HS256',
+  typ: 'JWT',
+});
+const PFD_MIN_TOKEN_SECRET_BYTES = 32;
+const PFD_MAX_TOKEN_LENGTH = 4096;
+const PFD_MAX_TOKEN_TTL_HOURS = 720;
 
 @Injectable()
-export class AuthService {
+export class AuthService implements OnModuleInit {
+  private readonly pfdEphemeralTokenSecret = randomBytes(48).toString('base64url');
+  private pfdHasWarnedAboutEphemeralSecret = false;
+
   constructor(
     private configService: ConfigService,
     @InjectRepository(FunctionEntity)
     private readonly functionRepository: Repository<FunctionEntity>,
     private readonly userService: UserService,
   ) {}
+
+  onModuleInit(): void {
+    // 生产环境在启动阶段即校验签名配置，避免到首次登录才暴露错误。
+    this.getPfdTokenSecret();
+    this.getPfdTokenTtlSeconds();
+  }
 
   /**
    * 获取允许的登录方式
@@ -84,39 +115,174 @@ export class AuthService {
   }
 
   /**
-   * 生成简单的token（实际项目中应该使用JWT）
-   * 包含用户信息
+   * 签发服务端可验证的短期登录令牌。
+   *
+   * 令牌只携带用户 ID 和时间信息；用户名、角色与状态始终由 AuthGuard
+   * 从数据库重新读取，避免把客户端可修改的声明当作授权依据。
    */
-  generateToken(user?: UserEntity): string {
-    // 简单的token生成，实际应该使用JWT
-    const timestamp = Date.now();
-    const random = Math.random().toString(36).substring(2);
-    const userInfo = user ? `${user.id}:${user.username}:${user.role}:${user.status}` : '';
-    return Buffer.from(`${timestamp}-${random}-${userInfo}`).toString('base64');
+  generateToken(user: UserEntity): string {
+    if (!Number.isSafeInteger(user?.id) || user.id <= 0) {
+      throw new Error('无法为无效用户签发认证令牌');
+    }
+
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const payload: PfdTokenPayload = {
+      v: 1,
+      sub: user.id,
+      iat: issuedAt,
+      exp: issuedAt + this.getPfdTokenTtlSeconds(),
+    };
+    const headerSegment = this.encodePfdTokenSegment(PFD_TOKEN_HEADER);
+    const payloadSegment = this.encodePfdTokenSegment(payload);
+    const unsignedToken = `${headerSegment}.${payloadSegment}`;
+    const signature = this.signPfdToken(unsignedToken);
+
+    return `${unsignedToken}.${signature}`;
   }
 
   /**
-   * 解析token获取用户信息
+   * 校验令牌签名和服务端过期时间，只返回可信的用户标识。
    */
-  parseToken(token: string): { userId?: number; username?: string; role?: string; status?: string } | null {
-    try {
-      const decoded = Buffer.from(token, 'base64').toString();
-      const parts = decoded.split('-');
-      if (parts.length >= 3 && parts[2]) {
-        const userInfo = parts[2].split(':');
-        if (userInfo.length >= 4) {
-          return {
-            userId: parseInt(userInfo[0]),
-            username: userInfo[1],
-            role: userInfo[2],
-            status: userInfo[3],
-          };
-        }
-      }
+  parseToken(token: string): PfdTokenIdentity | null {
+    if (
+      typeof token !== 'string'
+      || token.length === 0
+      || token.length > PFD_MAX_TOKEN_LENGTH
+    ) {
       return null;
+    }
+
+    try {
+      const parts = token.split('.');
+      if (parts.length !== 3) {
+        return null;
+      }
+
+      const [headerSegment, payloadSegment, providedSignature] = parts;
+      if (!headerSegment || !payloadSegment || !providedSignature) {
+        return null;
+      }
+
+      const unsignedToken = `${headerSegment}.${payloadSegment}`;
+      const expectedSignature = this.signPfdToken(unsignedToken);
+      const expectedBuffer = Buffer.from(expectedSignature, 'ascii');
+      const providedBuffer = Buffer.from(providedSignature, 'ascii');
+      if (
+        expectedBuffer.length !== providedBuffer.length
+        || !timingSafeEqual(expectedBuffer, providedBuffer)
+      ) {
+        return null;
+      }
+
+      const header = this.decodePfdTokenSegment(headerSegment);
+      if (
+        header?.alg !== PFD_TOKEN_HEADER.alg
+        || header?.typ !== PFD_TOKEN_HEADER.typ
+      ) {
+        return null;
+      }
+
+      const payload = this.decodePfdTokenSegment(payloadSegment) as
+        | Partial<PfdTokenPayload>
+        | null;
+      if (
+        payload?.v !== 1
+        || !Number.isSafeInteger(payload.sub)
+        || (payload.sub ?? 0) <= 0
+        || !Number.isSafeInteger(payload.iat)
+        || !Number.isSafeInteger(payload.exp)
+      ) {
+        return null;
+      }
+
+      const now = Math.floor(Date.now() / 1000);
+      const issuedAt = payload.iat as number;
+      const expiresAt = payload.exp as number;
+      if (
+        issuedAt > now + 60
+        || expiresAt <= now
+        || expiresAt <= issuedAt
+      ) {
+        return null;
+      }
+
+      return {
+        userId: payload.sub as number,
+        issuedAt: issuedAt * 1000,
+        expiresAt: expiresAt * 1000,
+      };
     } catch {
       return null;
     }
+  }
+
+  private encodePfdTokenSegment(value: object): string {
+    return Buffer.from(JSON.stringify(value), 'utf8').toString('base64url');
+  }
+
+  private decodePfdTokenSegment(segment: string): Record<string, unknown> | null {
+    const parsed = JSON.parse(
+      Buffer.from(segment, 'base64url').toString('utf8'),
+    );
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+      ? parsed
+      : null;
+  }
+
+  private signPfdToken(unsignedToken: string): string {
+    return createHmac('sha256', this.getPfdTokenSecret())
+      .update(unsignedToken)
+      .digest('base64url');
+  }
+
+  private getPfdTokenSecret(): string {
+    const configuredSecret = this.configService
+      .get<string>('AUTH_TOKEN_SECRET')
+      ?.trim();
+
+    if (configuredSecret) {
+      if (
+        Buffer.byteLength(configuredSecret, 'utf8')
+        < PFD_MIN_TOKEN_SECRET_BYTES
+      ) {
+        throw new Error('AUTH_TOKEN_SECRET 至少需要 32 字节');
+      }
+      return configuredSecret;
+    }
+
+    const environment = this.configService.get<string>(
+      'NODE_ENV',
+      process.env.NODE_ENV || 'development',
+    );
+    if (environment === 'production') {
+      throw new Error('生产环境必须配置 AUTH_TOKEN_SECRET');
+    }
+
+    if (!this.pfdHasWarnedAboutEphemeralSecret) {
+      console.warn(
+        '[认证安全] 未配置 AUTH_TOKEN_SECRET，当前使用进程级临时密钥；服务重启后需重新登录',
+      );
+      this.pfdHasWarnedAboutEphemeralSecret = true;
+    }
+    return this.pfdEphemeralTokenSecret;
+  }
+
+  private getPfdTokenTtlSeconds(): number {
+    const configuredHours = this.configService.get<string | number>(
+      'AUTH_TOKEN_EXPIRES_IN_HOURS',
+      24,
+    );
+    const hours = Number(configuredHours);
+    if (
+      !Number.isFinite(hours)
+      || hours <= 0
+      || hours > PFD_MAX_TOKEN_TTL_HOURS
+    ) {
+      throw new Error(
+        `AUTH_TOKEN_EXPIRES_IN_HOURS 必须大于 0 且不超过 ${PFD_MAX_TOKEN_TTL_HOURS}`,
+      );
+    }
+    return Math.max(1, Math.floor(hours * 60 * 60));
   }
 
   /**
@@ -487,8 +653,9 @@ export class AuthService {
         // 用户：只能查看自己
         PERMISSIONS.USERS_ME.code,
 
-        // 变更记录只读
+        // 变更记录：允许业务编辑流程写入和查看
         PERMISSIONS.ACTIONS_VIEW.code,
+        PERMISSIONS.ACTIONS_CREATE.code,
 
         // 数据库状态可见，但不可初始化
         PERMISSIONS.DATA_DB_STATUS.code,
@@ -519,4 +686,3 @@ export class AuthService {
     return [PERMISSIONS.USERS_ME.code];
   }
 }
-

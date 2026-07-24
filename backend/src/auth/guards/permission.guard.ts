@@ -109,8 +109,9 @@ export class PermissionGuard implements CanActivate {
         // 用户：只能查看自己
         PERMISSIONS.USERS_ME.code,
 
-        // 变更记录只读
+        // 变更记录：允许业务编辑流程写入和查看
         PERMISSIONS.ACTIONS_VIEW.code,
+        PERMISSIONS.ACTIONS_CREATE.code,
 
         // 数据库状态可见，但不可初始化
         PERMISSIONS.DATA_DB_STATUS.code,
@@ -141,5 +142,4 @@ export class PermissionGuard implements CanActivate {
     return [PERMISSIONS.USERS_ME.code];
   }
 }
-
 

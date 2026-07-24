@@ -1,7 +1,16 @@
 import axios, { AxiosError } from 'axios';
+import type { Router } from 'vue-router';
 import { useAuthStore } from '../stores/authStore';
 import { message } from '../utils/message';
-import router from '../router';
+
+type PfdWindowWithRouter = Window & {
+  __ROUTER__?: Router;
+};
+
+const pfdGetRouter = (): Router | undefined =>
+  typeof window === 'undefined'
+    ? undefined
+    : (window as PfdWindowWithRouter).__ROUTER__;
 
 // 创建 axios 实例
 const api = axios.create({
@@ -64,8 +73,9 @@ api.interceptors.response.use(
         }
         
         // 如果不在登录页，跳转到登录页
-        if (router.currentRoute.value.path !== '/login') {
-          router.push('/login');
+        const pfdRouter = pfdGetRouter();
+        if (pfdRouter && pfdRouter.currentRoute.value.path !== '/login') {
+          void pfdRouter.push('/login');
         }
       } else if (status === 403) {
         // 403 权限不足，尝试刷新权限（可能是权限被修改）
@@ -92,4 +102,3 @@ api.interceptors.response.use(
 );
 
 export default api;
-

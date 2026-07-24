@@ -6,7 +6,8 @@
     "build": "tsc",
     "start": "node dist/main",
     "start:dev": "ts-node src/main.ts",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test -r ts-node/register test/PfdSecurityBaseline.test.ts",
+    "test:security": "node --test -r ts-node/register test/PfdSecurityBaseline.test.ts",
     "test:api": "ts-node ../test/api.test.ts"
   },
   "keywords": [],

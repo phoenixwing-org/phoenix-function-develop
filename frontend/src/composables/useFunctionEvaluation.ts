@@ -9,6 +9,11 @@ import { message } from '../utils/message';
 import { evaluationApi, type Evaluation, type CreateEvaluationParams } from '../api/evaluation';
 import { useAuthStore } from '../stores/authStore';
 import type { FunctionItem } from '../api/data';
+import {
+  pfdCreateCancelledEvaluationAdoption,
+  pfdExecuteEvaluationAdoption,
+  type PfdEvaluationAdoptionOutcome,
+} from '../domain/PfdEvaluationAdoption';
 
 export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | undefined>) {
   const authStore = useAuthStore();
@@ -17,6 +22,7 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
   const evaluationDialogVisible = ref(false);
   const editingEvaluationId = ref<number | null>(null);
   const adoptAverageDialogVisible = ref(false);
+  const pfdAdoptionBusy = ref(false);
   
   // 响应式的 functionId
   const currentFunctionId = computed(() => toValue(functionId));
@@ -28,6 +34,21 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
     personMonths: 6,
     outsourceCost: 0,
     reason: '',
+  });
+  const evaluationFormEvaluatorLabel = computed(() => {
+    if (editingEvaluationId.value) {
+      const evaluation = evaluations.value.find(
+        item => item.id === editingEvaluationId.value,
+      );
+      return evaluation?.evaluatorRealName
+        || evaluation?.evaluator
+        || evaluationForm.value.evaluator
+        || '未知';
+    }
+    return authStore.user?.realName
+      || authStore.user?.username
+      || evaluationForm.value.evaluator
+      || '未知';
   });
 
   // 外包费用万元输入的计算属性
@@ -111,7 +132,7 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
 
     evaluationForm.value = {
       functionId: evaluation.functionId,
-      evaluator: authStore.user?.username || evaluation.evaluator || '用户',
+      evaluator: evaluation.evaluator || '用户',
       evaluatedAt: evaluation.evaluatedAt,
       personMonths: personMonths,
       outsourceCost: outsourceCost,
@@ -172,7 +193,6 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
 
         // 更新
         const res = await evaluationApi.updateEvaluation(editingEvaluationId.value, {
-          evaluator: evaluationForm.value.evaluator,
           evaluatedAt: evaluationForm.value.evaluatedAt,
           personMonths: evaluationForm.value.personMonths,
           outsourceCost: evaluationForm.value.outsourceCost,
@@ -233,29 +253,28 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
   };
 
   // 采纳评估
-  const handleAdoptEvaluation = async (evaluation: Evaluation, functionItem: FunctionItem, onSave?: (data: any) => void) => {
+  const pfdPerformAdoptEvaluation = async (
+    evaluation: Evaluation,
+    functionItem: FunctionItem,
+    onSave?: (data: FunctionItem) => void,
+  ): Promise<PfdEvaluationAdoptionOutcome<FunctionItem>> => {
+    const id = currentFunctionId.value;
+    if (typeof id !== 'number' || functionItem.id !== id) {
+      message.warning('功能ID不存在或与当前详情不一致');
+      return {
+        kind: 'failed',
+        failedStep: 'update-function',
+        error: new Error('功能ID不存在或与当前详情不一致'),
+      };
+    }
+
+    const evaluatorName = evaluation.evaluatorRealName || evaluation.evaluator || '未知';
+    const confirmMessage = `确定要采纳 ${evaluatorName} 的评估吗？\n\n` +
+      (evaluation.personMonths ? `人月数：${evaluation.personMonths}\n` : '') +
+      (evaluation.outsourceCost ? `外包费用：${(evaluation.outsourceCost / 10000).toFixed(2)}万元\n` : '') +
+      (evaluation.reason ? `\n评估理由：${evaluation.reason}` : '');
+
     try {
-      const id = currentFunctionId.value;
-      if (!id) {
-        message.warning('功能ID不存在');
-        return;
-      }
-
-      const updateData: Partial<FunctionItem> = {};
-      const changes: Record<string, [any | null, any | null]> = {};
-
-      // 更新人月数和外包费用（0表示没有，也需要更新）
-      updateData.personMonths = evaluation.personMonths ?? 0;
-      updateData.outsourceCost = evaluation.outsourceCost ?? 0;
-      changes.personMonths = [functionItem.personMonths ?? 0, evaluation.personMonths ?? 0];
-      changes.outsourceCost = [functionItem.outsourceCost ?? 0, evaluation.outsourceCost ?? 0];
-
-      const evaluatorName = evaluation.evaluatorRealName || evaluation.evaluator || '未知';
-      const confirmMessage = `确定要采纳 ${evaluatorName} 的评估吗？\n\n` +
-        (evaluation.personMonths ? `人月数：${evaluation.personMonths}\n` : '') +
-        (evaluation.outsourceCost ? `外包费用：${(evaluation.outsourceCost / 10000).toFixed(2)}万元\n` : '') +
-        (evaluation.reason ? `\n评估理由：${evaluation.reason}` : '');
-
       const { ElMessageBox } = await import('element-plus');
       await ElMessageBox.confirm(
         confirmMessage.trim(),
@@ -263,57 +282,68 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
         {
           type: 'warning',
           confirmButtonText: '确定采纳',
-          cancelButtonText: '取消'
-        }
+          cancelButtonText: '取消',
+        },
       );
-
-      // 更新功能数据，包括adoptedEvaluationId和adoptedEvaluator（前端缓存字段）
-      updateData.adoptedEvaluationId = evaluation.id;
-      // 使用 evaluatorRealName 而不是 evaluator（username）
-      updateData.adoptedEvaluator = evaluation.evaluatorRealName || evaluation.evaluator || '未知'; // 缓存评估人真实姓名
-      changes.adoptedEvaluationId = [functionItem.adoptedEvaluationId ?? 0, evaluation.id];
-
-      const { dataApi } = await import('../api/data');
-      const res = await dataApi.updateFunction(id, updateData, authStore.user?.username || undefined);
-      
-      if (res.data.code === 200) {
-        const updatedFunction = res.data.data;
-        // 确保前端缓存字段也被更新（使用真实姓名）
-        if (updatedFunction) {
-          (updatedFunction as any).adoptedEvaluator = evaluation.evaluatorRealName || evaluation.evaluator || '未知';
-        }
-
-        // 标记评估记录为已归档（采纳必须同时归档）
-        try {
-          await evaluationApi.updateEvaluation(evaluation.id, {
-            status: 'archived', // 采纳时必须同时归档
-          });
-        } catch (error) {
-          console.error('更新评估记录失败:', error);
-          message.error('更新评估记录状态失败');
-          return;
-        }
-
-        message.success('采纳成功');
-
-        // 触发父组件更新
-        if (onSave) {
-          onSave(updatedFunction);
-        }
-
-        // 重新加载评估记录（确保状态更新）
-        await loadEvaluations();
-        
-        return updatedFunction;
-      } else {
-        message.error(res.data.message || '采纳失败');
-        return null;
+    } catch (error) {
+      if (error === 'cancel' || error === 'close') {
+        return pfdCreateCancelledEvaluationAdoption();
       }
-    } catch (error: any) {
-      if (error !== 'cancel') {
-        message.error(error.response?.data?.message || '采纳失败');
-      }
-      return null;
+      message.error('无法确认采纳操作');
+      return {
+        kind: 'failed',
+        failedStep: 'update-function',
+        error,
+      };
+    }
+
+    const { dataApi } = await import('../api/data');
+    const outcome = await pfdExecuteEvaluationAdoption(
+      functionItem,
+      evaluation,
+      {
+        updateFunction: async (functionId, patch) =>
+          (await dataApi.updateFunction(functionId, patch)).data,
+        archiveEvaluation: async evaluationId =>
+          (await evaluationApi.updateEvaluation(evaluationId, { status: 'archived' })).data,
+      },
+    );
+
+    if (outcome.kind === 'complete' || outcome.kind === 'partial') {
+      onSave?.(outcome.item);
+      await loadEvaluations();
+    }
+
+    if (outcome.kind === 'complete') {
+      message.success('采纳成功');
+    } else if (outcome.kind === 'partial') {
+      console.error('功能已更新，但评估归档失败:', outcome.error);
+      message.error('功能已更新，但评估归档失败');
+    } else if (outcome.kind === 'failed') {
+      const errorText = outcome.error instanceof Error
+        ? outcome.error.message
+        : '采纳失败';
+      message.error(errorText || '采纳失败');
+    }
+
+    return outcome;
+  };
+
+  const handleAdoptEvaluation = async (
+    evaluation: Evaluation,
+    functionItem: FunctionItem,
+    onSave?: (data: FunctionItem) => void,
+  ): Promise<PfdEvaluationAdoptionOutcome<FunctionItem>> => {
+    if (pfdAdoptionBusy.value) {
+      message.info('采纳操作正在进行');
+      return { kind: 'blocked', reason: 'busy' };
+    }
+
+    pfdAdoptionBusy.value = true;
+    try {
+      return await pfdPerformAdoptEvaluation(evaluation, functionItem, onSave);
+    } finally {
+      pfdAdoptionBusy.value = false;
     }
   };
 
@@ -357,7 +387,6 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
             targetId: id,
             actionType: 'edit',
             changes: {},
-            author: authStore.user?.username || undefined,
             description: `归档评估：${evaluation.evaluator}的评估`,
           });
         } catch (error) {
@@ -487,7 +516,9 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
     evaluationDialogVisible,
     editingEvaluationId,
     adoptAverageDialogVisible,
+    pfdAdoptionBusy,
     evaluationForm,
+    evaluationFormEvaluatorLabel,
     evaluationFormOutsourceCostWan,
     avgPersonMonths,
     avgOutsourceCost,
@@ -506,4 +537,3 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
     calculateOutsourceCostAverage,
   };
 }
-

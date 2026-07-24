@@ -7,6 +7,15 @@ import { ref, computed, watch, onMounted, onUnmounted, nextTick } from 'vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useAnalysisStore } from '../stores/analysisStore';
 import * as echarts from 'echarts';
+import { message } from '../utils/message';
+import {
+  pfdBuildFunctionYearDevelopGroupMatrix,
+  pfdCalculateFunctionAnalysisSummary,
+  pfdCalculateFunctionDevelopGroupStatistics,
+  pfdCalculateFunctionYearStatistics,
+  pfdCollectFunctionAnalysisYears,
+} from '../domain/PfdFunctionAnalysisStatistics';
+import { pfdDescribeFunctionLoadError } from '../domain/PfdFunctionLoad';
 
 export function useFunctionAnalysis() {
   const functionStore = useFunctionStore();
@@ -30,120 +39,43 @@ export function useFunctionAnalysis() {
   const barChartShowLabel = ref(analysisStore.yearBarChart.showLabel);
 
   // 按年份统计人月数和费用
-  const yearStatistics = computed(() => {
-    const yearMap = new Map<number, { personMonths: number; functionCount: number; outsourceCost: number }>();
+  const yearStatistics = computed(() =>
+    pfdCalculateFunctionYearStatistics(functionStore.functionList)
+  );
 
-    functionStore.functionList.forEach(item => {
-      if (item.targetYear) {
-        const year = item.targetYear;
-        const current = yearMap.get(year) || { personMonths: 0, functionCount: 0, outsourceCost: 0 };
-        
-        // 统计人月数（只统计有值的）
-        if (item.personMonths != null && item.personMonths > 0) {
-          current.personMonths += item.personMonths;
-        }
-        
-        // 统计费用（只统计有值的）
-        if (item.outsourceCost != null && item.outsourceCost > 0) {
-          current.outsourceCost += item.outsourceCost;
-        }
-        
-        // 功能数：只要有人月数或费用，就计入功能数（每个功能只计一次）
-        if ((item.personMonths != null && item.personMonths > 0) || 
-            (item.outsourceCost != null && item.outsourceCost > 0)) {
-          current.functionCount += 1;
-        }
-        
-        yearMap.set(year, current);
-      }
-    });
-
-    const totalPersonMonths = Array.from(yearMap.values()).reduce((sum, item) => sum + item.personMonths, 0);
-    const totalCost = Array.from(yearMap.values()).reduce((sum, item) => sum + item.outsourceCost, 0);
-
-    return Array.from(yearMap.entries())
-      .map(([year, data]) => ({
-        year,
-        personMonths: data.personMonths,
-        personYears: data.personMonths / 12, // 人年 = 人月/12
-        functionCount: data.functionCount,
-        outsourceCost: data.outsourceCost, // 费用（元）
-        outsourceCostWan: data.outsourceCost / 10000, // 费用（万元）
-        percentage: totalPersonMonths > 0 ? (data.personMonths / totalPersonMonths) * 100 : 0,
-        costPercentage: totalCost > 0 ? (data.outsourceCost / totalCost) * 100 : 0,
-      }))
-      .sort((a, b) => a.year - b.year);
-  });
+  const analysisSummary = computed(() =>
+    pfdCalculateFunctionAnalysisSummary(
+      functionStore.functionList,
+      yearStatistics.value,
+    )
+  );
 
   // 总人月数
-  const totalPersonMonths = computed(() => {
-    return yearStatistics.value.reduce((sum, item) => sum + item.personMonths, 0);
-  });
+  const totalPersonMonths = computed(() => analysisSummary.value.totalPersonMonths);
 
   // 有数据的功能数
-  const functionCountWithData = computed(() => {
-    return functionStore.functionList.filter(item =>
-      item.personMonths != null && item.personMonths > 0
-    ).length;
-  });
+  const functionCountWithData = computed(() =>
+    analysisSummary.value.functionCountWithData
+  );
 
   // 覆盖年份数
-  const yearCount = computed(() => {
-    return yearStatistics.value.length;
-  });
+  const yearCount = computed(() => analysisSummary.value.yearCount);
 
   // 平均人月/年
-  const averagePerYear = computed(() => {
-    return yearCount.value > 0 ? totalPersonMonths.value / yearCount.value : 0;
-  });
+  const averagePerYear = computed(() => analysisSummary.value.averagePerYear);
 
   // 可用的年份列表
-  const availableYears = computed(() => {
-    const years = new Set<number>();
-    functionStore.functionList.forEach(item => {
-      if (item.targetYear) {
-        years.add(item.targetYear);
-      }
-    });
-    return Array.from(years).sort((a, b) => a - b);
-  });
+  const availableYears = computed(() =>
+    pfdCollectFunctionAnalysisYears(functionStore.functionList)
+  );
 
   // 按开发类型统计人年数（根据选中的年份筛选）
-  const developGroupStatistics = computed(() => {
-    const developGroupMap = new Map<string, { personMonths: number; functionCount: number }>();
-
-    functionStore.functionList.forEach(item => {
-      // 筛选条件：有开发类型、有人月数、符合选中年份
-      if (item.developGroup && item.personMonths != null && item.personMonths > 0) {
-        // 如果选择了特定年份，只统计该年份的数据
-        if (selectedYear.value !== 'all' && item.targetYear !== Number(selectedYear.value)) {
-          return;
-        }
-        // 如果选择了全部年份，统计所有有目标年份的数据
-        if (selectedYear.value === 'all' && !item.targetYear) {
-          return;
-        }
-
-        const group = item.developGroup;
-        const current = developGroupMap.get(group) || { personMonths: 0, functionCount: 0 };
-        current.personMonths += item.personMonths;
-        current.functionCount += 1;
-        developGroupMap.set(group, current);
-      }
-    });
-
-    const total = Array.from(developGroupMap.values()).reduce((sum, item) => sum + item.personMonths, 0);
-
-    return Array.from(developGroupMap.entries())
-      .map(([developGroup, data]) => ({
-        developGroup,
-        personMonths: data.personMonths,
-        personYears: data.personMonths / 12, // 人年 = 人月/12
-        functionCount: data.functionCount,
-        percentage: total > 0 ? (data.personMonths / total) * 100 : 0,
-      }))
-      .sort((a, b) => b.personYears - a.personYears); // 按人年数降序排列
-  });
+  const developGroupStatistics = computed(() =>
+    pfdCalculateFunctionDevelopGroupStatistics(
+      functionStore.functionList,
+      selectedYear.value,
+    )
+  );
 
   // 格式化占比（保留1位小数或整数）
   const formatPercentage = (percentage: number): string => {
@@ -165,39 +97,19 @@ export function useFunctionAnalysis() {
 
   // 按年份和开发分组统计数据
   const yearDevelopGroupStatistics = computed(() => {
-    const yearGroupMap = new Map<string, Map<string, number>>();
-    const developGroups = new Set<string>();
-
-    functionStore.functionList.forEach(item => {
-      if (item.targetYear && item.developGroup && item.personMonths != null && item.personMonths > 0) {
-        const year = item.targetYear.toString();
-        const group = item.developGroup;
-        const value = barChartUnit.value === 'personMonths' ? item.personMonths : item.personMonths / 12;
-
-        if (!yearGroupMap.has(year)) {
-          yearGroupMap.set(year, new Map());
-        }
-        const groupMap = yearGroupMap.get(year)!;
-        const current = groupMap.get(group) || 0;
-        groupMap.set(group, current + value);
-        developGroups.add(group);
-      }
-    });
-
-    const sortedYears = Array.from(yearGroupMap.keys()).sort((a, b) => parseInt(a) - parseInt(b));
-    const sortedGroups = Array.from(developGroups).sort();
+    const matrix = pfdBuildFunctionYearDevelopGroupMatrix(
+      functionStore.functionList,
+      barChartUnit.value,
+    );
 
     return {
-      years: sortedYears,
-      groups: sortedGroups,
-      data: sortedGroups.map((group: string) => ({
+      years: matrix.years,
+      groups: matrix.groups,
+      data: matrix.valuesByGroup.map(({ group, values }) => ({
         name: group,
         type: 'bar',
         stack: barChartMode.value === 'stack' ? 'total' : undefined,
-        data: sortedYears.map((year: string) => {
-          const groupMap = yearGroupMap.get(year);
-          return groupMap?.get(group) || 0;
-        }),
+        data: values,
         label: {
           // 堆叠模式下，如果显示标签，只显示总数，不显示各分段标签
           show: barChartShowLabel.value && barChartMode.value !== 'stack',
@@ -896,8 +808,14 @@ export function useFunctionAnalysis() {
   };
 
   // 刷新数据
-  const handleRefresh = () => {
-    updateCharts();
+  const handleRefresh = async () => {
+    try {
+      await functionStore.loadFromBackend('require-backend');
+      updateCharts();
+      message.success('已刷新');
+    } catch (error) {
+      message.error(`刷新失败：${pfdDescribeFunctionLoadError(error)}`);
+    }
   };
 
   // 是否已初始化

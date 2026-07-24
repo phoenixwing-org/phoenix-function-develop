@@ -71,14 +71,13 @@ export function initFormData(functionData: FunctionItem | null | undefined): Par
       outsourceCost: 0,
       remark: '',
       requirementDetail: '',
-      attributes: null,
+      attributes: undefined,
     };
   }
 
   return {
     ...functionData,
     outsourceCost: functionData.outsourceCost ?? 0,
-    attributes: functionData.attributes ?? null,
+    attributes: functionData.attributes,
   };
 }
-

@@ -54,7 +54,7 @@ export default defineConfig(({ mode }) => {
       {
         name: 'codemirror-css-resolver',
         enforce: 'pre',
-        resolveId(id, importer) {
+        resolveId(id) {
           // 处理 codemirror/lib/codemirror.css
           if (id === 'codemirror/lib/codemirror.css') {
             const resolved = path.resolve(__dirname, 'node_modules/codemirror/lib/codemirror.css')

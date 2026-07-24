@@ -3,7 +3,7 @@
  * 从 FunctionDetailView.vue 中提取的业务逻辑
  */
 
-import { ref, computed, watch, onMounted, nextTick, type Ref } from 'vue';
+import { ref, computed, watch, onMounted, nextTick } from 'vue';
 import { ElForm } from 'element-plus';
 import { message } from '../utils/message';
 import type { FunctionItem } from '../api/data';
@@ -16,6 +16,18 @@ import { useFunctionEvaluation } from '../composables/useFunctionEvaluation';
 import { useFunctionActions } from '../composables/useFunctionActions';
 import { calculateModifiedFields, isValueChanged } from '../utils/modification';
 import { adjustHeadingLevels, markdownToHtml } from '../utils/markdown';
+import {
+  pfdCreateFunctionCreateRequest,
+  pfdCreateFunctionSynchronizeRequest,
+  pfdCreateFunctionUpdateRequest,
+  pfdHasFunctionEditorChanges,
+  type PfdFunctionEditorSaveRequest,
+} from '../domain/PfdFunctionEditor';
+
+export type PfdFunctionDetailSaveRequest = PfdFunctionEditorSaveRequest<
+  FunctionItem,
+  Partial<FunctionItem>
+>;
 
 export interface FunctionDetailViewProps {
   function?: FunctionItem | null;
@@ -24,18 +36,18 @@ export interface FunctionDetailViewProps {
 }
 
 export interface FunctionDetailViewEmits {
-  save: [data: Partial<FunctionItem>];
-  cancel: [];
+  save: [request: PfdFunctionDetailSaveRequest];
   close: [];
+  'update:dirty': [value: boolean];
   'update:editMode': [value: boolean];
 }
 
 export function useFunctionDetailView(
   props: FunctionDetailViewProps,
   emit: {
-    (event: 'save', data: Partial<FunctionItem>): void;
-    (event: 'cancel'): void;
+    (event: 'save', request: PfdFunctionDetailSaveRequest): void;
     (event: 'close'): void;
+    (event: 'update:dirty', value: boolean): void;
     (event: 'update:editMode', value: boolean): void;
   }
 ) {
@@ -51,7 +63,9 @@ export function useFunctionDetailView(
     evaluationDialogVisible,
     editingEvaluationId,
     adoptAverageDialogVisible,
+    pfdAdoptionBusy,
     evaluationForm,
+    evaluationFormEvaluatorLabel,
     evaluationFormOutsourceCostWan,
     avgPersonMonths,
     avgOutsourceCost,
@@ -193,13 +207,6 @@ export function useFunctionDetailView(
     formData.value.attributes = Object.keys(attrs).length > 0 ? attrs : undefined;
   };
 
-  // 表单验证规则
-  const formRules = {
-    function: [
-      { required: true, message: '请输入功能名称', trigger: 'blur' },
-    ],
-  };
-
   // 初始化表单数据
   const initFormData = () => {
     if (props.function) {
@@ -333,9 +340,11 @@ export function useFunctionDetailView(
   const handleAdoptEvaluationWrapper = async (evaluation: Evaluation) => {
     if (!props.function) return;
     const result = await handleAdoptEvaluation(evaluation, props.function, (data) => {
-      emit('save', data);
+      if (typeof data.id === 'number') {
+        emit('save', pfdCreateFunctionSynchronizeRequest({ ...data, id: data.id }));
+      }
     });
-    if (result) {
+    if (result.kind === 'complete' || result.kind === 'partial') {
       await loadActions();
     }
   };
@@ -461,51 +470,31 @@ export function useFunctionDetailView(
     emit('update:editMode', true);
   };
 
-  // 比较两个值是否相等
-  const isValueEqual = (a: any, b: any): boolean => {
-    return !isValueChanged(a, b);
-  };
-
   // 计算是否有修改
-  const hasChanges = computed(() => {
-    if (props.isNew) {
-      return true;
-    }
+  const hasChanges = computed(() => pfdHasFunctionEditorChanges(
+    originalFormData.value as Readonly<Record<string, unknown>> | null,
+    formData.value as Readonly<Record<string, unknown>>,
+    {
+      isNew: Boolean(props.isNew),
+      editMode: Boolean(props.editMode),
+      excludeFields: [
+        'id',
+        'createdAt',
+        'updatedAt',
+        'deletedAt',
+        'personMonths',
+        'outsourceCost',
+        'adoptedEvaluationId',
+      ],
+      isValueChanged,
+    },
+  ));
 
-    if (!originalFormData.value || !props.editMode) {
-      return false;
-    }
-
-    const excludeFields = ['id', 'createdAt', 'updatedAt', 'deletedAt', 'personMonths', 'outsourceCost', 'adoptedEvaluationId'];
-
-    for (const field in originalFormData.value) {
-      if (excludeFields.includes(field)) {
-        continue;
-      }
-
-      const originalValue = originalFormData.value[field as keyof typeof originalFormData.value];
-      const currentValue = formData.value[field as keyof typeof formData.value];
-
-      if (!isValueEqual(originalValue, currentValue)) {
-        return true;
-      }
-    }
-
-    for (const field in formData.value) {
-      if (excludeFields.includes(field)) {
-        continue;
-      }
-
-      if (!(field in originalFormData.value)) {
-        const currentValue = formData.value[field as keyof typeof formData.value];
-        if (currentValue !== undefined && currentValue !== null && currentValue !== '') {
-          return true;
-        }
-      }
-    }
-
-    return false;
-  });
+  watch(
+    hasChanges,
+    dirty => emit('update:dirty', dirty),
+    { immediate: true },
+  );
 
   // 检查单个字段是否有修改
   const isFieldChanged = (fieldName: string): boolean => {
@@ -521,7 +510,7 @@ export function useFunctionDetailView(
     const originalValue = originalFormData.value[fieldName as keyof typeof originalFormData.value];
     const currentValue = formData.value[fieldName as keyof typeof formData.value];
 
-    return !isValueEqual(originalValue, currentValue);
+    return isValueChanged(originalValue, currentValue);
   };
 
   // 保存
@@ -590,7 +579,16 @@ export function useFunctionDetailView(
       const updateFields = Object.keys(updateData).join(', ');
       outputStore.addOutput(`📤 发送更新数据 (${updateFields.length} 个字段): ${updateFields}`, 'info');
 
-      emit('save', updateData);
+      if (props.isNew) {
+        emit('save', pfdCreateFunctionCreateRequest<FunctionItem>(updateData));
+      } else if (typeof props.function?.id === 'number') {
+        emit(
+          'save',
+          pfdCreateFunctionUpdateRequest<FunctionItem>(props.function.id, updateData),
+        );
+      } else {
+        message.error('无法获取功能ID');
+      }
     } catch (error) {
       message.warning('请填写必填项');
     }
@@ -661,7 +659,9 @@ export function useFunctionDetailView(
     evaluationDialogVisible,
     editingEvaluationId,
     adoptAverageDialogVisible,
+    pfdAdoptionBusy,
     evaluationForm,
+    evaluationFormEvaluatorLabel,
     evaluationFormOutsourceCostWan,
     avgPersonMonths,
     avgOutsourceCost,
@@ -702,4 +702,3 @@ export function useFunctionDetailView(
     hasPermission,
   };
 }
-

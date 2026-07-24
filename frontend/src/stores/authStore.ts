@@ -8,17 +8,12 @@ export interface UserInfo {
   status?: string;
 }
 
-// 从环境变量读取配置，提供默认值
-const getTokenExpireHours = (): number => {
-  const envValue = import.meta.env.VITE_TOKEN_EXPIRE_HOURS;
-  if (envValue) {
-    const parsed = parseFloat(envValue);
-    if (!isNaN(parsed) && parsed > 0) {
-      return parsed;
-    }
-  }
-  return 24; // 默认24小时
-};
+interface PfdSignedTokenPayload {
+  v?: number;
+  sub?: number;
+  iat?: number;
+  exp?: number;
+}
 
 const getTokenCheckInterval = (): number => {
   const envValue = import.meta.env.VITE_TOKEN_CHECK_INTERVAL_MINUTES;
@@ -244,8 +239,9 @@ export const useAuthStore = defineStore('auth', {
           'evaluation.delete',
           // 用户
           'users.me',
-          // 变更记录只读
+          // 变更记录：允许业务编辑流程写入和查看
           'actions.view',
+          'actions.create',
           // 数据库状态可见
           'data.db.status',
           // 工时分析
@@ -282,52 +278,80 @@ export const useAuthStore = defineStore('auth', {
     },
     
     /**
-     * 解析token获取生成时间戳
-     * token格式：base64编码的 `${timestamp}-${random}-${userInfo}`
+     * 解析服务端签名令牌的签发时间。
+     * 前端只用该信息改善过期交互，真正的签名与身份校验始终由服务端完成。
      */
     parseTokenTimestamp(token: string): number | null {
       try {
-        const decoded = atob(token);
-        const parts = decoded.split('-');
-        if (parts.length >= 1 && parts[0]) {
-          const timestamp = parseInt(parts[0], 10);
-          if (!isNaN(timestamp) && timestamp > 0) {
-            return timestamp;
-          }
+        const parts = token.split('.');
+        if (parts.length !== 3 || !parts[1]) {
+          return null;
         }
+        const normalized = parts[1]
+          .replace(/-/g, '+')
+          .replace(/_/g, '/');
+        const padded = normalized.padEnd(
+          Math.ceil(normalized.length / 4) * 4,
+          '=',
+        );
+        const payload = JSON.parse(atob(padded)) as PfdSignedTokenPayload;
+        return Number.isInteger(payload.iat) && (payload.iat ?? 0) > 0
+          ? (payload.iat as number) * 1000
+          : null;
+      } catch {
         return null;
+      }
+    },
+
+    parseTokenExpiresAt(token: string): number | null {
+      try {
+        const parts = token.split('.');
+        if (parts.length !== 3 || !parts[1]) {
+          return null;
+        }
+        const normalized = parts[1]
+          .replace(/-/g, '+')
+          .replace(/_/g, '/');
+        const padded = normalized.padEnd(
+          Math.ceil(normalized.length / 4) * 4,
+          '=',
+        );
+        const payload = JSON.parse(atob(padded)) as PfdSignedTokenPayload;
+        return (
+          payload.v === 1
+          && Number.isInteger(payload.sub)
+          && Number.isInteger(payload.exp)
+          && (payload.exp ?? 0) > 0
+        )
+          ? (payload.exp as number) * 1000
+          : null;
       } catch {
         return null;
       }
     },
 
     /**
-     * 检查token是否过期
-     * @param tokenExpireHours token过期时间（小时），默认从环境变量读取，未配置则使用24小时
+     * 根据服务端签发的 exp 检查 token 是否过期。
+     * 无法识别的旧 Base64 token 会直接失效并要求重新登录。
      * @returns true表示已过期，false表示未过期
      */
-    isTokenExpired(tokenExpireHours?: number): boolean {
-      // 如果未传入参数，从环境变量读取
-      const expireHours = tokenExpireHours ?? getTokenExpireHours();
+    isTokenExpired(_tokenExpireHours?: number): boolean {
       if (!this.token) {
         return true;
       }
 
-      const timestamp = this.parseTokenTimestamp(this.token);
-      if (!timestamp) {
-        // 无法解析时间戳，认为已过期
+      const expiresAt = this.parseTokenExpiresAt(this.token);
+      if (!expiresAt) {
         return true;
       }
 
       const now = Date.now();
-      const expireTime = expireHours * 60 * 60 * 1000; // 转换为毫秒
-      const isExpired = now - timestamp > expireTime;
+      const isExpired = now >= expiresAt;
 
       if (isExpired) {
         console.log('[authStore] Token已过期', {
-          tokenTime: new Date(timestamp).toLocaleString(),
+          expiresAt: new Date(expiresAt).toLocaleString(),
           now: new Date(now).toLocaleString(),
-          expiredHours: (now - timestamp) / (60 * 60 * 1000),
         });
       }
 
@@ -339,8 +363,8 @@ export const useAuthStore = defineStore('auth', {
      * @param tokenExpireHours token过期时间（小时），默认从环境变量读取，未配置则使用24小时
      * @returns true表示已过期并已处理，false表示未过期
      */
-    checkAndHandleTokenExpired(tokenExpireHours?: number): boolean {
-      if (this.isTokenExpired(tokenExpireHours)) {
+    checkAndHandleTokenExpired(_tokenExpireHours?: number): boolean {
+      if (this.isTokenExpired()) {
         console.log('[authStore] Token已过期，清除token并跳转到登录页');
         this.clearToken();
         return true;
@@ -351,9 +375,8 @@ export const useAuthStore = defineStore('auth', {
     /**
      * 启动token过期检查定时器
      * @param checkInterval 检查间隔（毫秒），默认从环境变量读取，未配置则使用5分钟
-     * @param tokenExpireHours token过期时间（小时），默认从环境变量读取，未配置则使用24小时
      */
-    startTokenExpireCheck(checkInterval?: number, tokenExpireHours?: number) {
+    startTokenExpireCheck(checkInterval?: number, _tokenExpireHours?: number) {
       // 清除之前的定时器
       this.stopTokenExpireCheck();
 
@@ -361,12 +384,10 @@ export const useAuthStore = defineStore('auth', {
         return;
       }
 
-      // 如果未传入参数，从环境变量读取
       const interval = checkInterval ?? getTokenCheckInterval();
-      const expireHours = tokenExpireHours ?? getTokenExpireHours();
 
       // 立即检查一次
-      if (this.checkAndHandleTokenExpired(expireHours)) {
+      if (this.checkAndHandleTokenExpired()) {
         // 如果已过期，跳转到登录页
         const router = (window as any).__ROUTER__;
         if (router) {
@@ -377,7 +398,7 @@ export const useAuthStore = defineStore('auth', {
 
       // 设置定时检查
       this.tokenCheckTimer = window.setInterval(() => {
-        if (this.checkAndHandleTokenExpired(expireHours)) {
+        if (this.checkAndHandleTokenExpired()) {
           // 如果已过期，跳转到登录页
           const router = (window as any).__ROUTER__;
           if (router) {
@@ -390,8 +411,10 @@ export const useAuthStore = defineStore('auth', {
 
       console.log('[authStore] Token过期检查定时器已启动', {
         checkInterval: `${interval / 1000}秒`,
-        tokenExpireHours: `${expireHours}小时`,
-        source: '环境变量配置',
+        expiresAt: this.token
+          ? this.parseTokenExpiresAt(this.token)
+          : null,
+        source: '服务端签名令牌',
       });
     },
 

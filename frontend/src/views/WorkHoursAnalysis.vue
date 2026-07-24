@@ -340,7 +340,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, computed, ref, watch } from 'vue';
+import { onMounted, onUnmounted, ref, watch } from 'vue';
 import { Upload, Delete, ArrowLeft, ArrowRight } from '@element-plus/icons-vue';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import { WorkHoursAnalysisController } from './WorkHoursAnalysisController';

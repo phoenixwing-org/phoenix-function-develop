@@ -1,10 +1,26 @@
-import { Controller, Post, Get, Body, Query, Param, ParseIntPipe } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  Get,
+  Body,
+  Query,
+  Param,
+  ParseIntPipe,
+  UseGuards,
+} from '@nestjs/common';
 import { ActionService } from './action.service';
 import { ActionEntity } from '../database/entities/action.entity';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { Permissions } from '../auth/decorators/permissions.decorator';
+import { AuthGuard } from '../auth/guards/auth.guard';
+import { PermissionGuard } from '../auth/guards/permission.guard';
+import { PERMISSIONS } from '../auth/permissions.registry';
+import { UserEntity } from '../database/entities/user.entity';
 
 type ActionWithRealName = ActionEntity & { authorRealName?: string };
 
 @Controller('api/actions')
+@UseGuards(AuthGuard, PermissionGuard)
 export class ActionController {
   constructor(private readonly actionService: ActionService) {}
 
@@ -12,15 +28,22 @@ export class ActionController {
    * 记录 Action
    */
   @Post()
-  async createAction(@Body() body: {
-    module: string;
-    targetId: number;
-    actionType: string;
-    changes: Record<string, [any | null, any | null]>;
-    author?: string;
-    description?: string;
-  }): Promise<{ code: number; data: ActionEntity; message: string }> {
-    const action = await this.actionService.logAction(body);
+  @Permissions(PERMISSIONS.ACTIONS_CREATE.code)
+  async createAction(
+    @Body() body: {
+      module: string;
+      targetId: number;
+      actionType: string;
+      changes: Record<string, [any | null, any | null]>;
+      author?: string;
+      description?: string;
+    },
+    @CurrentUser() user: UserEntity,
+  ): Promise<{ code: number; data: ActionEntity; message: string }> {
+    const action = await this.actionService.logAction({
+      ...body,
+      author: user.username,
+    });
     return {
       code: 200,
       data: action,
@@ -32,6 +55,7 @@ export class ActionController {
    * 查询 Action（根据模块和目标ID）
    */
   @Get()
+  @Permissions(PERMISSIONS.ACTIONS_VIEW.code)
   async getActions(
     @Query('module') module: string,
     @Query('targetId', ParseIntPipe) targetId?: number,
@@ -68,6 +92,7 @@ export class ActionController {
    * 根据 ID 获取 Action
    */
   @Get(':id')
+  @Permissions(PERMISSIONS.ACTIONS_VIEW.code)
   async getActionById(@Param('id', ParseIntPipe) id: number): Promise<{ code: number; data: ActionWithRealName | null; message: string }> {
     const action = await this.actionService.getActionById(id);
     return {
@@ -77,4 +102,3 @@ export class ActionController {
     };
   }
 }
-

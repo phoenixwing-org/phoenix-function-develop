@@ -2,30 +2,17 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
 <script setup lang="ts">
-import { computed, type Component, useSlots } from 'vue';
-import { ElDrawer } from 'element-plus';
-import * as PfdPhoenixWing from 'phoenix-wing';
-
-type PfdEditorDrawerMode = 'view' | 'create' | 'edit';
-type PfdEditorDrawerSide = 'left' | 'right';
-
-type PfdEditorDrawerCloseContext = {
-  editorId?: string;
-  pageId?: string;
-  tabId?: string;
-  resourceKey?: string | number;
-  mode: PfdEditorDrawerMode;
-  dirty: boolean;
-};
-
-type PfdEditorDrawerCloseGuard = (
-  context: PfdEditorDrawerCloseContext,
-) => boolean | Promise<boolean>;
+import {
+  PnwEditorDrawerHost,
+  type PnwEditorDrawerCloseContext,
+  type PnwEditorDrawerCloseGuard,
+  type PnwEditorDrawerMode,
+  type PnwEditorDrawerSide,
+} from 'phoenix-wing';
 
 const pfdOpen = defineModel<boolean>({ default: false });
-const pfdSlots = useSlots();
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     title?: string;
     ariaLabel?: string;
@@ -33,16 +20,16 @@ const props = withDefaults(
     pageId?: string;
     tabId?: string;
     resourceKey?: string | number;
-    mode?: PfdEditorDrawerMode;
+    mode?: PnwEditorDrawerMode;
     dirty?: boolean;
     busy?: boolean;
     size?: string | number;
-    side?: PfdEditorDrawerSide;
+    side?: PnwEditorDrawerSide;
     showHeader?: boolean;
     closeOnBackdrop?: boolean;
     closeOnEscape?: boolean;
     destroyOnClose?: boolean;
-    guardClose?: PfdEditorDrawerCloseGuard;
+    guardClose?: PnwEditorDrawerCloseGuard;
   }>(),
   {
     title: '',
@@ -62,56 +49,17 @@ const props = withDefaults(
 const emit = defineEmits<{
   opened: [];
   closed: [];
-  closeBlocked: [context: PfdEditorDrawerCloseContext];
-  guardError: [error: unknown, context: PfdEditorDrawerCloseContext];
+  closeBlocked: [context: PnwEditorDrawerCloseContext];
+  guardError: [error: unknown, context: PnwEditorDrawerCloseContext];
 }>();
 
-const pfdWingEditorDrawerHost = Reflect.get(
-  PfdPhoenixWing,
-  'PnwEditorDrawerHost',
-) as Component | undefined;
-const pfdUsesWingHost = Boolean(pfdWingEditorDrawerHost);
-const pfdLegacyDirection = computed(() => (props.side === 'left' ? 'ltr' : 'rtl'));
-const pfdLegacyHasHeader = computed(() => props.showHeader || Boolean(pfdSlots.header));
-
-function pfdCloseContext(): PfdEditorDrawerCloseContext {
-  return {
-    editorId: props.editorId,
-    pageId: props.pageId,
-    tabId: props.tabId,
-    resourceKey: props.resourceKey,
-    mode: props.mode,
-    dirty: props.dirty,
-  };
-}
-
-async function pfdBeforeLegacyClose(done: () => void) {
-  const context = pfdCloseContext();
-  if (!context.dirty || !props.guardClose) {
-    done();
-    return;
-  }
-
-  try {
-    if (await props.guardClose(context)) {
-      done();
-      return;
-    }
-    emit('closeBlocked', context);
-  } catch (error) {
-    emit('guardError', error, context);
-  }
-}
-
-function pfdForwardGuardError(error: unknown, context: PfdEditorDrawerCloseContext) {
+function pfdForwardGuardError(error: unknown, context: PnwEditorDrawerCloseContext) {
   emit('guardError', error, context);
 }
 </script>
 
 <template>
-  <component
-    :is="pfdWingEditorDrawerHost"
-    v-if="pfdUsesWingHost"
+  <PnwEditorDrawerHost
     v-model="pfdOpen"
     class="pfd-editor-drawer-host"
     data-pfd-editor-host-source="wing"
@@ -146,33 +94,5 @@ function pfdForwardGuardError(error: unknown, context: PfdEditorDrawerCloseConte
     <template v-if="$slots.footer" #footer>
       <slot name="footer" />
     </template>
-  </component>
-
-  <ElDrawer
-    v-else
-    v-model="pfdOpen"
-    class="pfd-editor-drawer-host"
-    data-pfd-editor-host-source="registry-fallback"
-    :title="title"
-    :aria-label="ariaLabel"
-    :size="size"
-    :direction="pfdLegacyDirection"
-    :with-header="pfdLegacyHasHeader"
-    :close-on-click-modal="closeOnBackdrop"
-    :close-on-press-escape="closeOnEscape"
-    :destroy-on-close="destroyOnClose"
-    :before-close="pfdBeforeLegacyClose"
-    @opened="emit('opened')"
-    @closed="emit('closed')"
-  >
-    <template v-if="pfdLegacyHasHeader" #header>
-      <slot name="header">
-        <span>{{ title }}</span>
-      </slot>
-    </template>
-    <slot />
-    <template v-if="$slots.footer" #footer>
-      <slot name="footer" />
-    </template>
-  </ElDrawer>
+  </PnwEditorDrawerHost>
 </template>

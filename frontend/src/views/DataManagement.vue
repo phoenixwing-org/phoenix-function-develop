@@ -236,7 +236,7 @@ const handleFileChange = async (e: Event) => {
 
         // 从后端重新加载数据，更新前端缓存
         try {
-          await (functionStore as any).loadFromBackend();
+          await functionStore.loadFromBackend('require-backend');
           updateLastUpdateTime();
           addOutput('前端数据已刷新', 'success');
         } catch (loadError) {

@@ -1,4 +1,8 @@
 import { defineStore } from 'pinia';
+import {
+  pfdCompareWorkHoursMonthsAscending,
+  pfdExtractWorkHoursMonth,
+} from '../domain/PfdWorkHoursAnalysis';
 
 /**
  * 工时记录数据类型
@@ -62,30 +66,14 @@ export const useWorkHoursStore = defineStore('workHours', {
     months: (state) => {
       const monthSet = new Set<string>();
       state.records.forEach(record => {
-        // 从日期中提取月份（格式：YYYY年M月）
-        const monthMatch = record.workDate.match(/(\d{4}年\d{1,2}月)/);
-        if (monthMatch && monthMatch[1]) {
-          monthSet.add(monthMatch[1]);
-        }
+        const month = pfdExtractWorkHoursMonth(record.workDate);
+        if (month) monthSet.add(month);
       });
       
       // 按时间倒序排序（先按年份，再按月份，从最新到最旧）
-      return Array.from(monthSet).sort((a, b) => {
-        const matchA = a.match(/(\d{4})年(\d{1,2})月/);
-        const matchB = b.match(/(\d{4})年(\d{1,2})月/);
-        
-        if (!matchA || !matchB || !matchA[1] || !matchA[2] || !matchB[1] || !matchB[2]) return 0;
-        
-        const yearA = parseInt(matchA[1], 10);
-        const monthA = parseInt(matchA[2], 10);
-        const yearB = parseInt(matchB[1], 10);
-        const monthB = parseInt(matchB[2], 10);
-        
-        if (yearA !== yearB) {
-          return yearB - yearA; // 年份倒序
-        }
-        return monthB - monthA; // 月份倒序
-      });
+      return Array.from(monthSet).sort(
+        (left, right) => pfdCompareWorkHoursMonthsAscending(right, left),
+      );
     },
 
     // 根据筛选条件获取记录
@@ -111,9 +99,8 @@ export const useWorkHoursStore = defineStore('workHours', {
         
         if (filters.months && filters.months.length > 0) {
           filtered = filtered.filter(record => {
-            const monthMatch = record.workDate.match(/(\d{4}年\d{1,2}月)/);
-            if (!monthMatch || !monthMatch[1]) return false;
-            return filters.months!.includes(monthMatch[1]);
+            const month = pfdExtractWorkHoursMonth(record.workDate);
+            return month ? filters.months!.includes(month) : false;
           });
         }
         
@@ -171,4 +158,3 @@ export const useWorkHoursStore = defineStore('workHours', {
     ],
   } as any,
 });
-

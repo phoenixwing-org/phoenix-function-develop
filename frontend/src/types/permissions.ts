@@ -17,6 +17,8 @@ export type PermissionCode =
   | 'plan.view'
   | 'plan.save'
   | 'plan.saveChanges'
+  // 工时分析
+  | 'work-hours.view'
   // 配置管理
   | 'config.view'
   | 'config.update'
@@ -58,6 +60,8 @@ export const PERMISSION_CODES = {
   PLAN_VIEW: 'plan.view',
   PLAN_SAVE: 'plan.save',
   PLAN_SAVE_CHANGES: 'plan.saveChanges',
+  // 工时分析
+  WORK_HOURS_VIEW: 'work-hours.view',
   // 配置管理
   CONFIG_VIEW: 'config.view',
   CONFIG_UPDATE: 'config.update',
@@ -90,4 +94,3 @@ export const PERMISSION_CODES = {
  * 权限点代码数组（用于类型检查）
  */
 export const ALL_PERMISSION_CODES: PermissionCode[] = Object.values(PERMISSION_CODES);
-

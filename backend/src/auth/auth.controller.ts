@@ -191,11 +191,10 @@ export class AuthController {
         }
       }
 
-      // 兼容旧token（没有用户信息）
-      return res.json({
-        code: 200,
-        message: 'Token有效',
-        data: { valid: true },
+      return res.status(HttpStatus.UNAUTHORIZED).json({
+        code: 401,
+        message: 'Token无效或已过期',
+        data: { valid: false },
       });
     } catch (error: any) {
       return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
@@ -273,4 +272,3 @@ export class AuthController {
     }
   }
 }
-
