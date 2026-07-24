@@ -17,7 +17,9 @@ import {
   pfdGetRecommendedPlanDuration as getRecommendedDuration,
 } from '../domain/PfdPlanScheduleDates';
 import {
+  pfdBuildPlanTimelineBarStyle,
   pfdCalculatePlanTimelineDateFromPosition,
+  pfdCreatePlanTimelineFallbackBarStyle,
   pfdGetPlanTimelineDatePosition,
   pfdGetPlanTimelinePeriod,
 } from '../domain/PfdPlanScheduleTimeline';
@@ -261,78 +263,17 @@ const filteredPlans = computed(() => pfdFilterPlanSchedulePlans(
 // 计算计划条块样式（基于上中下旬）
 const getPlanBarStyle = (plan: PlanItem) => {
   try {
-    // 确保日期字符串格式正确（YYYY-MM-DD）
-    const startDateStr = plan.startDate.includes('T') ? plan.startDate.split('T')[0] : plan.startDate;
-    const endDateStr = plan.endDate.includes('T') ? plan.endDate.split('T')[0] : plan.endDate;
-    
-    const start = new Date(startDateStr + 'T00:00:00');
-    const end = new Date(endDateStr + 'T23:59:59');
-    
-    // 验证日期是否有效
-    if (isNaN(start.getTime()) || isNaN(end.getTime())) {
+    const pfdResult = pfdBuildPlanTimelineBarStyle(
+      plan,
+      () => currentYear.value,
+    );
+    if (pfdResult.invalidDate) {
       console.warn('Invalid date:', plan.startDate, plan.endDate);
-      return {
-        left: '0%',
-        width: '0%',
-        backgroundColor: '#909399',
-      };
     }
-    
-    // 确保日期在当前年份
-    const startYear = start.getFullYear();
-    const endYear = end.getFullYear();
-    
-    // 如果年份不匹配，调整到当前年份
-    if (startYear !== currentYear.value) {
-      start.setFullYear(currentYear.value);
-    }
-    if (endYear !== currentYear.value) {
-      end.setFullYear(currentYear.value);
-    }
-    
-    // 计算开始位置（月份 + 旬）
-    const startPos = getDatePosition(start);
-    const endPos = getDatePosition(end);
-    
-    // 计算总旬数（12个月 * 3旬 = 36旬）
-    const totalPeriods = 36;
-    
-    // 计算开始旬的位置（从年初开始，month 是 0-11）
-    const startPeriodIndex = startPos.month * 3 + startPos.period;
-    
-    // 计算结束旬的位置
-    const endPeriodIndex = endPos.month * 3 + endPos.period;
-    
-    // 计算持续旬数（至少1旬）
-    const durationPeriods = Math.max(1, endPeriodIndex - startPeriodIndex + 1);
-    
-    // 计算百分比位置
-    const left = Math.max(0, Math.min(100, (startPeriodIndex / totalPeriods) * 100));
-    const width = Math.max(2.78, Math.min(100, (durationPeriods / totalPeriods) * 100)); // 至少1旬的宽度（2.78%）
-
-    // 根据状态设置颜色（使用更鲜明的颜色）
-    const colors: Record<string, string> = {
-      '未开始': '#909399',
-      '进行中': '#409eff',
-      '已完成': '#67c23a',
-      '已取消': '#f56c6c',
-    };
-
-    const bgColor = colors[plan.status || '未开始'] || '#909399';
-
-    return {
-      left: `${left}%`,
-      width: `${width}%`,
-      backgroundColor: bgColor,
-      opacity: 1, /* 确保完全不透明 */
-    };
+    return pfdResult.style;
   } catch (error) {
     console.error('Error calculating plan bar style:', error, plan);
-    return {
-      left: '0%',
-      width: '0%',
-      backgroundColor: '#909399',
-    };
+    return pfdCreatePlanTimelineFallbackBarStyle();
   }
 };
 

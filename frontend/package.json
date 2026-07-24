@@ -11,7 +11,7 @@
     "build:local-wing": "node scripts/PfdRunWithLocalWing.mjs build",
     "preview": "vite preview",
     "test:typecheck": "vue-tsc --noEmit --pretty false -p PfdTsconfig.test.json --incremental false",
-    "test": "pnpm run test:typecheck && node --test test/PfdWorkbenchState.test.ts test/PfdFunctionQuery.test.ts test/PfdFunctionEditor.test.ts test/PfdEvaluationAdoption.test.ts test/PfdWorkHoursAnalysis.test.ts test/PfdWorkHoursChartStatistics.test.ts test/PfdWorkHoursImportParsing.test.ts test/PfdFunctionAnalysisStatistics.test.ts test/PfdFunctionLoad.test.ts test/PfdPanoramaBatchEvaluation.test.ts test/PfdPlanScheduleDates.test.ts test/PfdPlanScheduleFiltering.test.ts test/PfdPlanScheduleAutoArrange.test.ts test/PfdPlanScheduleChangeLog.test.ts"
+    "test": "pnpm run test:typecheck && node --test test/Pfd*.test.ts"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.2",

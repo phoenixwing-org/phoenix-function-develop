@@ -12,6 +12,27 @@ export interface PfdPlanTimelineDatePosition {
   dayInPeriod: number;
 }
 
+export interface PfdPlanTimelineBarSource {
+  startDate: string;
+  endDate: string;
+  status?: string;
+}
+
+export interface PfdPlanTimelineBarStyle {
+  [pfdCustomProperty: `--${string}`]: string | number | undefined;
+  left: string;
+  width: string;
+  backgroundColor: string;
+  opacity?: number;
+}
+
+export interface PfdPlanTimelineBarStyleResult {
+  invalidDate: boolean;
+  style: PfdPlanTimelineBarStyle;
+}
+
+export type PfdPlanTimelineCurrentYearReader = () => number;
+
 const pfdPlanTimelinePeriodCount = 36;
 
 /**
@@ -39,6 +60,93 @@ export function pfdGetPlanTimelineDatePosition(
     month: date.getMonth(),
     period: pfdPeriod,
     dayInPeriod: pfdDayInPeriod,
+  };
+}
+
+export function pfdCreatePlanTimelineFallbackBarStyle(): PfdPlanTimelineBarStyle {
+  return {
+    left: '0%',
+    width: '0%',
+    backgroundColor: '#909399',
+  };
+}
+
+/**
+ * Calculates the plan bar geometry while preserving the timeline's local-date
+ * and ten-day-period behavior.
+ */
+export function pfdBuildPlanTimelineBarStyle(
+  pfdPlan: PfdPlanTimelineBarSource,
+  pfdReadCurrentYear: PfdPlanTimelineCurrentYearReader,
+): PfdPlanTimelineBarStyleResult {
+  const pfdStartDateString = pfdPlan.startDate.includes('T')
+    ? pfdPlan.startDate.split('T')[0]
+    : pfdPlan.startDate;
+  const pfdEndDateString = pfdPlan.endDate.includes('T')
+    ? pfdPlan.endDate.split('T')[0]
+    : pfdPlan.endDate;
+
+  const pfdStart = new Date(pfdStartDateString + 'T00:00:00');
+  const pfdEnd = new Date(pfdEndDateString + 'T23:59:59');
+
+  if (isNaN(pfdStart.getTime()) || isNaN(pfdEnd.getTime())) {
+    return {
+      invalidDate: true,
+      style: pfdCreatePlanTimelineFallbackBarStyle(),
+    };
+  }
+
+  const pfdStartYear = pfdStart.getFullYear();
+  const pfdEndYear = pfdEnd.getFullYear();
+
+  if (pfdStartYear !== pfdReadCurrentYear()) {
+    pfdStart.setFullYear(pfdReadCurrentYear());
+  }
+  if (pfdEndYear !== pfdReadCurrentYear()) {
+    pfdEnd.setFullYear(pfdReadCurrentYear());
+  }
+
+  const pfdStartPosition = pfdGetPlanTimelineDatePosition(pfdStart);
+  const pfdEndPosition = pfdGetPlanTimelineDatePosition(pfdEnd);
+  const pfdStartPeriodIndex = pfdStartPosition.month * 3
+    + pfdStartPosition.period;
+  const pfdEndPeriodIndex = pfdEndPosition.month * 3
+    + pfdEndPosition.period;
+  const pfdDurationPeriods = Math.max(
+    1,
+    pfdEndPeriodIndex - pfdStartPeriodIndex + 1,
+  );
+  const pfdLeft = Math.max(
+    0,
+    Math.min(
+      100,
+      (pfdStartPeriodIndex / pfdPlanTimelinePeriodCount) * 100,
+    ),
+  );
+  const pfdWidth = Math.max(
+    2.78,
+    Math.min(
+      100,
+      (pfdDurationPeriods / pfdPlanTimelinePeriodCount) * 100,
+    ),
+  );
+  const pfdColors: Record<string, string> = {
+    '未开始': '#909399',
+    '进行中': '#409eff',
+    '已完成': '#67c23a',
+    '已取消': '#f56c6c',
+  };
+  const pfdBackgroundColor = pfdColors[pfdPlan.status || '未开始']
+    || '#909399';
+
+  return {
+    invalidDate: false,
+    style: {
+      left: `${pfdLeft}%`,
+      width: `${pfdWidth}%`,
+      backgroundColor: pfdBackgroundColor,
+      opacity: 1,
+    },
   };
 }
 

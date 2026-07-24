@@ -6,7 +6,7 @@
     "build": "tsc",
     "start": "node dist/main",
     "start:dev": "ts-node src/main.ts",
-    "test": "node --test -r ts-node/register test/PfdSecurityBaseline.test.ts",
+    "test": "node --test -r ts-node/register test/Pfd*.test.ts",
     "test:security": "node --test -r ts-node/register test/PfdSecurityBaseline.test.ts",
     "test:api": "ts-node ../test/api.test.ts"
   },

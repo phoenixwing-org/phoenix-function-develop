@@ -6,7 +6,7 @@
 import { ref, computed, watch, type MaybeRefOrGetter } from 'vue';
 import { toValue } from 'vue';
 import { message } from '../utils/message';
-import { evaluationApi, type Evaluation, type CreateEvaluationParams } from '../api/evaluation';
+import { evaluationApi, type Evaluation } from '../api/evaluation';
 import { useAuthStore } from '../stores/authStore';
 import type { FunctionItem } from '../api/data';
 import {
@@ -14,6 +14,13 @@ import {
   pfdExecuteEvaluationAdoption,
   type PfdEvaluationAdoptionOutcome,
 } from '../domain/PfdEvaluationAdoption';
+import {
+  pfdBuildFunctionEvaluationEditForm,
+  pfdCalculateFunctionEvaluationOutsourceCostAverage,
+  pfdCalculateFunctionEvaluationPersonMonthsAverage,
+  pfdCreateFunctionEvaluationForm,
+  pfdValidateFunctionEvaluationForm,
+} from '../domain/PfdFunctionEvaluationModel';
 
 export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | undefined>) {
   const authStore = useAuthStore();
@@ -27,14 +34,11 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
   // 响应式的 functionId
   const currentFunctionId = computed(() => toValue(functionId));
   
-  const evaluationForm = ref<CreateEvaluationParams>({
-    functionId: currentFunctionId.value || 0,
-    evaluator: authStore.user?.username || '用户',
-    evaluatedAt: new Date().toISOString(),
-    personMonths: 6,
-    outsourceCost: 0,
-    reason: '',
-  });
+  const evaluationForm = ref(pfdCreateFunctionEvaluationForm(
+    currentFunctionId.value,
+    authStore.user?.username,
+    new Date().toISOString(),
+  ));
   const evaluationFormEvaluatorLabel = computed(() => {
     if (editingEvaluationId.value) {
       const evaluation = evaluations.value.find(
@@ -102,15 +106,12 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
       return;
     }
     editingEvaluationId.value = null;
-    const now = new Date();
-    evaluationForm.value = {
-      functionId: id,
-      evaluator: authStore.user?.username || '用户',
-      evaluatedAt: now.toISOString(),
-      personMonths: 6,
-      outsourceCost: 0,
-      reason: '',
-    };
+    const pfdNow = new Date();
+    evaluationForm.value = pfdCreateFunctionEvaluationForm(
+      id,
+      authStore.user?.username,
+      pfdNow.toISOString(),
+    );
     evaluationDialogVisible.value = true;
   };
 
@@ -122,22 +123,7 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
     }
 
     editingEvaluationId.value = evaluation.id;
-
-    const personMonths = evaluation.personMonths
-      ? (typeof evaluation.personMonths === 'string' ? parseFloat(evaluation.personMonths) : Number(evaluation.personMonths))
-      : undefined;
-    const outsourceCost = evaluation.outsourceCost
-      ? (typeof evaluation.outsourceCost === 'string' ? parseFloat(evaluation.outsourceCost) : Number(evaluation.outsourceCost))
-      : undefined;
-
-    evaluationForm.value = {
-      functionId: evaluation.functionId,
-      evaluator: evaluation.evaluator || '用户',
-      evaluatedAt: evaluation.evaluatedAt,
-      personMonths: personMonths,
-      outsourceCost: outsourceCost,
-      reason: evaluation.reason || '',
-    };
+    evaluationForm.value = pfdBuildFunctionEvaluationEditForm(evaluation);
     evaluationDialogVisible.value = true;
   };
 
@@ -148,32 +134,9 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
     try {
       await formRef.validate();
 
-      // 验证人月数范围
-      if (evaluationForm.value.personMonths !== undefined && evaluationForm.value.personMonths !== null) {
-        if (evaluationForm.value.personMonths < 0) {
-          message.error('人月数不能小于0');
-          return;
-        }
-        if (evaluationForm.value.personMonths > 10000) {
-          message.error('人月数不能超过10000');
-          return;
-        }
-      }
-
-      // 验证外包费用范围（单位：元）
-      if (evaluationForm.value.outsourceCost !== undefined && evaluationForm.value.outsourceCost !== null) {
-        if (evaluationForm.value.outsourceCost < 0) {
-          message.error('外包费用不能小于0');
-          return;
-        }
-        if (evaluationForm.value.outsourceCost > 10000000000) { // 100亿元
-          message.error('外包费用不能超过1000000万元（100亿元）');
-          return;
-        }
-      }
-
-      if (!evaluationForm.value.personMonths && !evaluationForm.value.outsourceCost) {
-        message.warning('请至少填写人月数或外包费用');
+      const pfdValidationIssue = pfdValidateFunctionEvaluationForm(evaluationForm.value);
+      if (pfdValidationIssue) {
+        message[pfdValidationIssue.severity](pfdValidationIssue.message);
         return;
       }
 
@@ -408,36 +371,12 @@ export function useFunctionEvaluation(functionId: MaybeRefOrGetter<number | unde
   };
 
   // 计算人月平均值（只基于不为0的记录）
-  const calculatePersonMonthsAverage = (): { average: number | null; count: number } => {
-    const validValues = evaluations.value
-      .map(e => {
-        const val = e.personMonths;
-        if (val === null || val === undefined) return null;
-        const num = typeof val === 'string' ? parseFloat(val) : Number(val);
-        return isNaN(num) ? null : num;
-      })
-      .filter((v): v is number => v !== null && v !== 0); // 排除 null、undefined 和 0
-
-    if (validValues.length === 0) return { average: null, count: 0 };
-    const sum = validValues.reduce((acc, val) => acc + val, 0);
-    return { average: parseFloat((sum / validValues.length).toFixed(1)), count: validValues.length };
-  };
+  const calculatePersonMonthsAverage = () =>
+    pfdCalculateFunctionEvaluationPersonMonthsAverage(evaluations.value);
 
   // 计算费用平均值（只基于不为0的记录）
-  const calculateOutsourceCostAverage = (): { average: number | null; count: number } => {
-    const validValues = evaluations.value
-      .map(e => {
-        const val = e.outsourceCost;
-        if (val === null || val === undefined) return null;
-        const num = typeof val === 'string' ? parseFloat(val) : Number(val);
-        return isNaN(num) ? null : num;
-      })
-      .filter((v): v is number => v !== null && v !== 0); // 排除 null、undefined 和 0
-
-    if (validValues.length === 0) return { average: null, count: 0 };
-    const sum = validValues.reduce((acc, val) => acc + val, 0);
-    return { average: Math.round(sum / validValues.length), count: validValues.length };
-  };
+  const calculateOutsourceCostAverage = () =>
+    pfdCalculateFunctionEvaluationOutsourceCostAverage(evaluations.value);
 
   const avgPersonMonths = computed(() => calculatePersonMonthsAverage().average);
   const avgOutsourceCost = computed(() => calculateOutsourceCostAverage().average);

@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 The Phoenix Contributors
+// SPDX-License-Identifier: Apache-2.0
+
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

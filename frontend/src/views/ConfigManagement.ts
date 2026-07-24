@@ -11,6 +11,12 @@ import { hasPermission } from '../utils/permission';
 import { message } from '../utils/message';
 import { YEAR_OPTIONS, DEFAULT_YEAR_COLORS } from '../config/defaultConfig';
 import { DEFAULT_FUNCTION_LIST_COLUMNS } from '../config/columnConfig';
+import {
+  pfdBuildConfigChanges,
+  pfdHasImportedConfigModifications,
+  pfdHasNonDefaultConfig,
+  pfdPrepareImportedConfig,
+} from '../domain/PfdConfigChangeDetection';
 
 export function useConfigManagement() {
   const attributesExpanded = ref(true);
@@ -53,21 +59,7 @@ export function useConfigManagement() {
     // 如果 databaseConfig 为 null，检查 localConfig 是否有非默认值
     if (!databaseConfig.value) {
       // 检查是否有任何非空或非默认的配置
-      const hasNonDefaultValue =
-        localConfig.company.name !== '' ||
-        localConfig.company.author !== '' ||
-        localConfig.company.owner !== '' ||
-        localConfig.panorama.title !== '' ||
-        localConfig.panorama.subtitle !== '' ||
-        localConfig.clientGroups.length > 0 ||
-        localConfig.competitors.length > 0 ||
-        localConfig.tags.length > 0 ||
-        localConfig.developGroups.length > 0 ||
-        localConfig.phases.length > 0 ||
-        localConfig.tagIcons.length > 0 ||
-        localConfig.yearColors.length > 0 ||
-        (localConfig.functionListColumns && localConfig.functionListColumns.length > 0);
-      return hasNonDefaultValue;
+      return pfdHasNonDefaultConfig(localConfig);
     }
     return JSON.stringify(localConfig) !== JSON.stringify(databaseConfig.value);
   });
@@ -280,49 +272,14 @@ export function useConfigManagement() {
         return;
       }
 
-      // 将导入的配置数据加载到 localConfig
-      // 确保所有必需的字段都存在
-      const importedConfig = {
-        company: jsonData.company || { name: '', author: '', owner: '' },
-        panorama: jsonData.panorama || { title: '', subtitle: '', width: 1400, contrastThreshold: 0.4 },
-        clientGroups: jsonData.clientGroups || [],
-        competitors: jsonData.competitors || [],
-        tags: jsonData.tags || [],
-        developGroups: jsonData.developGroups || [],
-        phases: jsonData.phases || [],
-        tagIcons: jsonData.tagIcons || [],
-        yearColors: jsonData.yearColors || [],
-        functionListColumns: jsonData.functionListColumns || undefined,
-      };
-
+      const importedConfig = pfdPrepareImportedConfig(jsonData);
       Object.assign(localConfig, importedConfig);
-
-      // 确保列配置存在
       ensureColumnConfig();
-
-      // 检查是否有修改（与数据库状态比较）
-      // 如果 databaseConfig 为 null，说明数据库可能没有数据，应该显示为需要保存
-      let hasModifications = false;
-      if (!databaseConfig.value) {
-        // 数据库没有数据，检查导入的配置是否有非默认值
-        hasModifications =
-          importedConfig.company.name !== '' ||
-          importedConfig.company.author !== '' ||
-          importedConfig.company.owner !== '' ||
-          importedConfig.panorama.title !== '' ||
-          importedConfig.panorama.subtitle !== '' ||
-          importedConfig.clientGroups.length > 0 ||
-          importedConfig.competitors.length > 0 ||
-          importedConfig.tags.length > 0 ||
-          importedConfig.developGroups.length > 0 ||
-          importedConfig.phases.length > 0 ||
-          importedConfig.tagIcons.length > 0 ||
-          importedConfig.yearColors.length > 0 ||
-          (importedConfig.functionListColumns && importedConfig.functionListColumns.length > 0);
-      } else {
-        // 数据库有数据，比较导入的配置与数据库配置
-        hasModifications = JSON.stringify(localConfig) !== JSON.stringify(databaseConfig.value);
-      }
+      const hasModifications = pfdHasImportedConfigModifications(
+        importedConfig,
+        localConfig,
+        databaseConfig.value,
+      );
 
       if (hasModifications) {
         message.success('配置文件导入成功，检测到有修改，可以点击"保存配置"按钮保存到数据库');
@@ -501,111 +458,7 @@ export function useConfigManagement() {
   };
 
   // 获取配置修改项列表
-  const getConfigChanges = () => {
-    // 如果 databaseConfig 为 null，说明还没有从数据库拉取过配置
-    // 此时应该提示用户先拉取配置，或者显示当前配置与默认值的差异
-    if (!databaseConfig.value) {
-      // 检查 localConfig 是否有非默认值，如果有，提示需要先拉取配置
-      const hasNonDefaultValue =
-        localConfig.company.name !== '' ||
-        localConfig.company.author !== '' ||
-        localConfig.company.owner !== '' ||
-        localConfig.panorama.title !== '' ||
-        localConfig.panorama.subtitle !== '' ||
-        localConfig.clientGroups.length > 0 ||
-        localConfig.competitors.length > 0 ||
-        localConfig.tags.length > 0 ||
-        localConfig.developGroups.length > 0 ||
-        localConfig.phases.length > 0 ||
-        localConfig.tagIcons.length > 0 ||
-        localConfig.yearColors.length > 0 ||
-        (localConfig.functionListColumns && localConfig.functionListColumns.length > 0);
-
-      if (hasNonDefaultValue) {
-        return [{
-          key: 'hint',
-          label: '提示',
-          oldValue: '数据库状态未知',
-          newValue: '请先点击"拉取配置"获取数据库状态',
-        }];
-      }
-      return [];
-    }
-
-    const changes: Array<{
-      key: string;
-      label: string;
-      oldValue: string;
-      newValue: string;
-    }> = [];
-
-    // 配置项标签映射
-    const configLabels: Record<string, string> = {
-      company: '公司信息',
-      panorama: '全景图配置',
-      clientGroups: '自定义分组',
-      competitors: '对标软件',
-      tags: '标签',
-      developGroups: '开发分组',
-      phases: '阶段',
-      tagIcons: '标签图标',
-      yearColors: '年份颜色',
-      functionListColumns: '列显示配置',
-    };
-
-    // 比较每个配置项
-    for (const key of Object.keys(configLabels)) {
-      const oldValue = (databaseConfig.value as any)[key];
-      const newValue = (localConfig as any)[key];
-      const label = configLabels[key];
-
-      // 深度比较
-      if (JSON.stringify(oldValue) !== JSON.stringify(newValue) && label) {
-        changes.push({
-          key,
-          label,
-          oldValue: formatConfigValue(key, oldValue),
-          newValue: formatConfigValue(key, newValue),
-        });
-      }
-    }
-
-    return changes;
-  };
-
-  // 格式化配置值用于显示
-  const formatConfigValue = (_key: string, value: any): string => {
-    if (value === null || value === undefined) {
-      return '空';
-    }
-
-    // 数组类型
-    if (Array.isArray(value)) {
-      if (value.length === 0) {
-        return '空数组';
-      }
-      // 对于对象数组（如 tagIcons, yearColors），显示数量
-      if (value.length > 0 && typeof value[0] === 'object') {
-        return `${value.length} 项`;
-      }
-      // 对于字符串数组，显示前几个
-      if (value.length <= 3) {
-        return value.join(', ');
-      }
-      return `${value.slice(0, 3).join(', ')}... (共 ${value.length} 项)`;
-    }
-
-    // 对象类型（company, panorama）
-    if (typeof value === 'object') {
-      const entries = Object.entries(value).filter(([_, v]) => v !== null && v !== undefined && v !== '');
-      if (entries.length === 0) {
-        return '空对象';
-      }
-      return entries.map(([k, v]) => `${k}: ${v}`).join(', ');
-    }
-
-    return String(value);
-  };
+  const getConfigChanges = () => pfdBuildConfigChanges(localConfig, databaseConfig.value);
 
   onMounted(() => {
     loadConfig();

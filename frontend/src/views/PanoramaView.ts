@@ -24,6 +24,21 @@ import {
   pfdResolvePanoramaEvaluationValues,
   type PfdPanoramaEvaluationResult,
 } from '../domain/PfdPanoramaBatchEvaluation';
+import {
+  pfdPlanPanoramaDrop,
+  type PfdPanoramaGroupBy,
+} from '../domain/PfdPanoramaDropPlanning';
+import {
+  pfdBuildPanoramaCellDataMap,
+  pfdBuildPanoramaGroupValues,
+  pfdFormatPanoramaAxisValue,
+  pfdGetPanoramaCellData,
+  pfdGetPanoramaGroupLabel,
+  pfdGetPanoramaYearKey,
+  pfdHasPanoramaOutsourceCost,
+  pfdIsPanoramaYearVisible,
+  type PfdPanoramaGridOptions,
+} from '../domain/PfdPanoramaGridModel';
 
 type PfdPanoramaFunctionSaveResult =
   | { id: number; success: true }
@@ -85,7 +100,7 @@ const initVisibleYears = () => {
   // 否则初始化默认值（默认2024年不勾选，其他年份勾选）
   const years: Record<string, boolean> = {};
   yearColorConfig.value.forEach(config => {
-    const key = getYearKey(config.year);
+    const key = pfdGetPanoramaYearKey(config.year);
     if (config.year === 'before' || (typeof config.year === 'number' && config.year <= 2024)) {
       years[key] = false;
     } else {
@@ -97,29 +112,6 @@ const initVisibleYears = () => {
   (tabStore as any).setVisibleYears(years);
 };
 
-// 获取年份的 key
-const getYearKey = (year: number | 'before' | 'after'): string => {
-  if (year === 'before') return 'before';
-  if (year === 'after') return 'after';
-  return String(year);
-};
-
-// 检查年份是否可见
-const isYearVisible = (year: number): boolean => {
-  // 找到年份对应的配置
-  const config = yearColorConfig.value.find(c => {
-    if (c.year === 'before' && year <= 2024) return true;
-    if (c.year === 'after' && year >= 2030) return true;
-    if (typeof c.year === 'number' && c.year === year) return true;
-    return false;
-  });
-
-  if (!config) return true; // 如果没有配置，默认显示
-
-  const key = getYearKey(config.year);
-  return visibleYears.value[key] !== false; // 默认显示
-};
-
 // 年份可见性变化处理
 const handleYearVisibilityChange = () => {
   // 保存到 store
@@ -127,11 +119,10 @@ const handleYearVisibilityChange = () => {
   refreshKey.value++; // 触发重新渲染
 };
 const tableCardRef = ref<any>();
-type GroupByType = 'clientGroup' | 'targetYear' | 'competitor' | 'tag' | 'developGroup' | 'personMonths';
 
 // 从 tabStore 恢复行列分组设置
-const rowGroupBy = ref<GroupByType>(tabStore.rowGroupBy);
-const colGroupBy = ref<GroupByType>(tabStore.colGroupBy);
+const rowGroupBy = ref<PfdPanoramaGroupBy>(tabStore.rowGroupBy);
+const colGroupBy = ref<PfdPanoramaGroupBy>(tabStore.colGroupBy);
 
 // 拖拽相关
 const draggedItem = ref<FunctionItem | null>(null);
@@ -224,14 +215,27 @@ const panoramaSubtitle = computed(() => {
   return (panorama && panorama.subtitle) || '';
 });
 
+const pfdIsPanoramaGridYearVisible = (pfdYear: number): boolean => (
+  pfdIsPanoramaYearVisible(pfdYear, yearColorConfig.value, () => visibleYears.value)
+);
+
+const pfdGetPanoramaGridOptions = (): PfdPanoramaGridOptions => ({
+  isYearVisible: pfdIsPanoramaGridYearVisible,
+  showOnlyOutsource: showOnlyOutsource.value,
+  showAllPersonMonths: showAllPersonMonths.value,
+});
+
 // 获取所有唯一的行分类（根据 rowGroupBy 选择）
 const rows = computed(() => {
   refreshKey.value; // 依赖 refreshKey 来触发重新计算
   rowGroupBy.value; // 依赖 rowGroupBy 来触发重新计算
   showOnlyOutsource.value; // 依赖只显示有外包的选项来触发重新计算
   showAllPersonMonths.value; // 依赖显示全部人月选项来触发重新计算
-
-  return getGroupValues(rowGroupBy.value);
+  return pfdBuildPanoramaGroupValues(
+    () => functionStore.activeFunctionList,
+    rowGroupBy.value,
+    pfdGetPanoramaGridOptions(),
+  );
 });
 
 // 获取所有唯一的列分类（根据 colGroupBy 选择）
@@ -240,98 +244,12 @@ const columns = computed(() => {
   colGroupBy.value; // 依赖 colGroupBy 来触发重新计算
   showOnlyOutsource.value; // 依赖只显示有外包的选项来触发重新计算
   showAllPersonMonths.value; // 依赖显示全部人月选项来触发重新计算
-
-  const values = getGroupValues(colGroupBy.value);
-
-  return values;
+  return pfdBuildPanoramaGroupValues(
+    () => functionStore.activeFunctionList,
+    colGroupBy.value,
+    pfdGetPanoramaGridOptions(),
+  );
 });
-
-// 根据分组类型获取值列表
-const getGroupValues = (groupBy: GroupByType): (string | number)[] => {
-  // 基础过滤函数：年份可见性和外包费用过滤
-  const baseFilter = (item: FunctionItem) => {
-    // 年份可见性过滤
-    if (item.targetYear && !isYearVisible(item.targetYear)) {
-      return false;
-    }
-    // 如果勾选了"只显示有外包的条目"，过滤掉没有外包费用的数据
-    if (showOnlyOutsource.value && !hasOutsourceCost(item)) {
-      return false;
-    }
-    return true;
-  };
-
-  if (groupBy === 'targetYear') {
-    const years = [...new Set(functionStore.activeFunctionList
-      .filter(item => item.targetYear && baseFilter(item))
-      .map(item => item.targetYear)
-      .filter(Boolean))];
-    return years.sort((a, b) => (a || 0) - (b || 0));
-  } else if (groupBy === 'clientGroup') {
-    const groups = [...new Set(functionStore.activeFunctionList
-      .filter(baseFilter)
-      .map(item => item.clientGroup)
-      .filter(Boolean))];
-    return groups.sort();
-  } else if (groupBy === 'competitor') {
-    const competitors = [...new Set(functionStore.activeFunctionList
-      .filter(baseFilter)
-      .map(item => item.competitor)
-      .filter(Boolean))];
-    return competitors.sort();
-  } else if (groupBy === 'tag') {
-    const tags = [...new Set(functionStore.activeFunctionList
-      .filter(baseFilter)
-      .map(item => item.tag)
-      .filter(Boolean))];
-    return tags.sort();
-  } else if (groupBy === 'developGroup') {
-    const groups = [...new Set(functionStore.activeFunctionList
-      .filter(baseFilter)
-      .map(item => item.developGroup)
-      .filter(Boolean))];
-    return groups.sort();
-  } else if (groupBy === 'personMonths') {
-    if (showAllPersonMonths.value) {
-      // 显示全部人月：1-12人月 + 多于12人月（包括没有记录的人月）
-      const allCategories: string[] = [];
-      for (let i = 1; i <= 12; i++) {
-        allCategories.push(`${i}人月`);
-      }
-      allCategories.push('多于12人月');
-      return allCategories;
-    } else {
-      // 只显示存在的人月分类
-      const personMonthCategories = new Set<string>();
-      functionStore.activeFunctionList
-        .filter(baseFilter)
-        .forEach(item => {
-          const pm = item.personMonths;
-          if (pm != null && pm !== undefined) {
-            const num = typeof pm === 'string' ? parseFloat(pm) : pm;
-            if (!isNaN(num) && num > 0) {
-              if (num <= 12) {
-                personMonthCategories.add(`${Math.ceil(num)}人月`);
-              } else {
-                personMonthCategories.add('多于12人月');
-              }
-            }
-          }
-        });
-      // 排序：1人月到12人月，然后是多于12人月
-      const sorted = Array.from(personMonthCategories).sort((a, b) => {
-        if (a === '多于12人月') return 1;
-        if (b === '多于12人月') return -1;
-        const aNum = parseInt(a);
-        const bNum = parseInt(b);
-        return aNum - bNum;
-      });
-      return sorted;
-    }
-  }
-  return [];
-};
-
 
 // 创建单元格数据的 computed map，确保响应式
 const cellDataMap = computed(() => {
@@ -341,88 +259,27 @@ const cellDataMap = computed(() => {
   visibleYears.value; // 依赖年份可见性来触发重新计算
   showOnlyOutsource.value; // 依赖只显示有外包的选项来触发重新计算
   showAllPersonMonths.value; // 依赖显示全部人月选项来触发重新计算
-
-  const map = new Map<string, FunctionItem[]>();
-  functionStore.activeFunctionList.forEach(item => {
-    // 过滤掉未勾选年份的数据
-    if (item.targetYear && !isYearVisible(item.targetYear)) {
-      return;
-    }
-
-    // 如果勾选了"只显示有外包的条目"，过滤掉没有外包费用的数据
-    if (showOnlyOutsource.value && !hasOutsourceCost(item)) {
-      return;
-    }
-
-    const rowValue = getItemValue(item, rowGroupBy.value);
-    const colValue = getItemValue(item, colGroupBy.value);
-    const key = `${rowValue}-${colValue}`;
-    if (!map.has(key)) {
-      map.set(key, []);
-    }
-    map.get(key)!.push(item);
-  });
-  return map;
+  return pfdBuildPanoramaCellDataMap(
+    functionStore.activeFunctionList,
+    rowGroupBy.value,
+    colGroupBy.value,
+    pfdGetPanoramaGridOptions(),
+  );
 });
-
-// 将人月值转换为分类字符串
-const convertPersonMonthsToCategory = (personMonths: number | string | null | undefined): string => {
-  if (personMonths == null || personMonths === undefined) return '';
-  const num = typeof personMonths === 'string' ? parseFloat(personMonths) : personMonths;
-  if (isNaN(num) || num <= 0) return '';
-  if (num <= 12) {
-    return `${Math.ceil(num)}人月`;
-  } else {
-    return '多于12人月';
-  }
-};
-
-// 获取数据项中指定字段的值
-const getItemValue = (item: FunctionItem, groupBy: GroupByType): string | number => {
-  if (groupBy === 'targetYear') return item.targetYear || '';
-  if (groupBy === 'clientGroup') return item.clientGroup || '';
-  if (groupBy === 'competitor') return item.competitor || '';
-  if (groupBy === 'tag') return item.tag || '';
-  if (groupBy === 'developGroup') return item.developGroup || '';
-  if (groupBy === 'personMonths') return convertPersonMonthsToCategory(item.personMonths);
-  return '';
-};
 
 // 获取单元格数据
 const getCellData = (row: string | number, col: string | number): FunctionItem[] => {
-  const key = `${row}-${col}`;
-  return cellDataMap.value.get(key) || [];
+  return pfdGetPanoramaCellData(cellDataMap.value, row, col);
 };
 
 // 获取行标签显示文本
 const getRowLabel = (row: string | number): string => {
-  if (rowGroupBy.value === 'targetYear') {
-    return `${row}年`;
-  } else {
-    return String(row);
-  }
+  return pfdFormatPanoramaAxisValue(row, rowGroupBy.value);
 };
 
 // 获取列标签显示文本
 const getColumnLabel = (col: string | number): string => {
-  if (colGroupBy.value === 'targetYear') {
-    return `${col}年`;
-  } else {
-    return String(col);
-  }
-};
-
-// 获取分组标签文本（用于属性面板显示）
-const getGroupLabel = (groupBy: GroupByType): string => {
-  const labelMap: Record<GroupByType, string> = {
-    'clientGroup': '自定义分组',
-    'targetYear': '目标年份',
-    'competitor': '对标软件',
-    'tag': '标签',
-    'developGroup': '开发分组',
-    'personMonths': '人月',
-  };
-  return labelMap[groupBy] || String(groupBy);
+  return pfdFormatPanoramaAxisValue(col, colGroupBy.value);
 };
 
 // 行分类改变时的处理
@@ -457,11 +314,6 @@ const handleColGroupChange = () => {
   (tabStore as any).setColGroupBy(colGroupBy.value);
 };
 
-
-// 判断是否有外包费用
-const hasOutsourceCost = (item: FunctionItem): boolean => {
-  return (item.outsourceCost ?? 0) > 0;
-};
 
 // 外包费用万元输入的计算属性（用于编辑对话框）
 const formDataOutsourceCostWan = computed({
@@ -691,69 +543,18 @@ const handleDrop = (targetRow: string | number, targetCol: string | number) => {
 
   const item = draggedItem.value;
 
-  // 根据当前行和列分类方式确定源值和目标值
-  const sourceRow = getItemValue(item, rowGroupBy.value);
-  const sourceCol = getItemValue(item, colGroupBy.value);
-  const targetRowValue = targetRow;
-  const targetColValue = targetCol;
+  const updateData: Partial<FunctionItem> | null = pfdPlanPanoramaDrop(
+    item,
+    rowGroupBy.value,
+    colGroupBy.value,
+    targetRow,
+    targetCol,
+  );
 
   // 如果拖拽到同一个单元格，不处理
-  if (sourceRow === targetRowValue && sourceCol === targetColValue) {
+  if (updateData === null) {
     draggedItem.value = null;
     return;
-  }
-
-  // 构建更新对象
-  const updateData: Partial<FunctionItem> = {};
-
-  // 将人月分类字符串转换为数字值
-  const convertPersonMonthsCategoryToValue = (category: string | number): number | undefined => {
-    if (typeof category === 'number') return category;
-    const str = String(category);
-    if (str === '多于12人月') {
-      return 13; // 设置为13，表示多于12
-    }
-    const match = str.match(/^(\d+)人月$/);
-    if (match && match[1]) {
-      return parseInt(match[1]);
-    }
-    return undefined;
-  };
-
-  // 更新行对应的字段
-  if (rowGroupBy.value === 'targetYear') {
-    updateData.targetYear = targetRowValue as number;
-  } else if (rowGroupBy.value === 'clientGroup') {
-    updateData.clientGroup = String(targetRowValue);
-  } else if (rowGroupBy.value === 'competitor') {
-    updateData.competitor = String(targetRowValue);
-  } else if (rowGroupBy.value === 'tag') {
-    updateData.tag = String(targetRowValue);
-  } else if (rowGroupBy.value === 'developGroup') {
-    updateData.developGroup = String(targetRowValue);
-  } else if (rowGroupBy.value === 'personMonths') {
-    const pmValue = convertPersonMonthsCategoryToValue(targetRowValue);
-    if (pmValue !== undefined) {
-      updateData.personMonths = pmValue;
-    }
-  }
-
-  // 更新列对应的字段
-  if (colGroupBy.value === 'targetYear') {
-    updateData.targetYear = targetColValue as number;
-  } else if (colGroupBy.value === 'clientGroup') {
-    updateData.clientGroup = String(targetColValue);
-  } else if (colGroupBy.value === 'competitor') {
-    updateData.competitor = String(targetColValue);
-  } else if (colGroupBy.value === 'tag') {
-    updateData.tag = String(targetColValue);
-  } else if (colGroupBy.value === 'developGroup') {
-    updateData.developGroup = String(targetColValue);
-  } else if (colGroupBy.value === 'personMonths') {
-    const pmValue = convertPersonMonthsCategoryToValue(targetColValue);
-    if (pmValue !== undefined) {
-      updateData.personMonths = pmValue;
-    }
   }
 
   // 前端修改数据：更新前端缓存并记录修改
@@ -1442,15 +1243,15 @@ onUpdated(() => {
 
     // Methods
     handleYearVisibilityChange,
-    getYearKey,
+    getYearKey: pfdGetPanoramaYearKey,
     getTagIconForItem,
     getCellData,
     getRowLabel,
     getColumnLabel,
-    getGroupLabel,
+    getGroupLabel: pfdGetPanoramaGroupLabel,
     handleRowGroupChange,
     handleColGroupChange,
-    hasOutsourceCost,
+    hasOutsourceCost: pfdHasPanoramaOutsourceCost,
     formatOutsourceCost,
     formatPersonMonths,
     handleRefresh,
