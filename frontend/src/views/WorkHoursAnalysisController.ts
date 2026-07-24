@@ -10,7 +10,6 @@ import { useFunctionStore } from '../stores/functionStore';
 import * as echarts from 'echarts';
 import ExcelJS from 'exceljs';
 import {
-  pfdAggregateWorkHoursByMonth,
   pfdCalculateWorkHoursRadarMaximum,
   pfdCompareWorkHoursRecordsByDate,
   pfdFormatWorkHoursTimeRange,
@@ -18,6 +17,13 @@ import {
   pfdResolveWorkHoursSliderMonth,
   pfdSelectWorkHoursMonthsByRange,
 } from '../domain/PfdWorkHoursAnalysis';
+import {
+  pfdBuildWorkHoursDetailRadarStatistics,
+  pfdBuildWorkHoursMonthlyChartStatistics,
+  pfdResolveWorkHoursAdjacentUser,
+  pfdResolveWorkHoursChartTimeRange,
+} from '../domain/PfdWorkHoursChartStatistics';
+import { pfdParseWorkHoursImportRow } from '../domain/PfdWorkHoursImportParsing';
 
 export class WorkHoursAnalysisController {
   // 状态属性（使用 ref）
@@ -82,142 +88,11 @@ export class WorkHoursAnalysisController {
     });
   });
   
-  monthlyStatistics = computed(() => {
-    const {
-      stats,
-      months: monthList,
-      users: userList,
-    } = pfdAggregateWorkHoursByMonth(this.filteredRecords.value);
-    
-    // 根据图表类型和月份数量决定使用哪种图表类型
-    const effectiveChartType = monthList.length === 1 && this.chartType.value === 'line' ? 'bar' : this.chartType.value;
-    
-    // 饼图需要特殊处理
-    if (effectiveChartType === 'pie') {
-      // 饼图：根据时间范围过滤月份，然后按用户汇总总工时
-      const savedTimeRange = this.workHoursStore.mainChartTimeRange;
-      const filteredMonths = this.getFilteredMonths(
-        monthList,
-        savedTimeRange.start,
-        savedTimeRange.end
-      );
-      
-      const userTotalHours = new Map<string, number>();
-      userList.forEach(userName => {
-        const total = filteredMonths.reduce((sum, month) => {
-          const userMap = stats.get(month);
-          return sum + (userMap?.get(userName) || 0);
-        }, 0);
-        userTotalHours.set(userName, total);
-      });
-      
-      const pieData = Array.from(userTotalHours.entries())
-        .map(([name, value]) => ({ name, value }))
-        .sort((a, b) => b.value - a.value);
-      
-      return {
-        months: monthList, // 保留所有月份用于时间范围计算
-        users: userList,
-        series: [{
-          name: '工时分布',
-          type: 'pie' as const,
-          data: pieData,
-          radius: ['40%', '70%'],
-          emphasis: {
-            itemStyle: {
-              shadowBlur: 10,
-              shadowOffsetX: 0,
-              shadowColor: 'rgba(0, 0, 0, 0.5)',
-            },
-          },
-        }],
-        pieData,
-        stats,
-      };
-    }
-    
-    // 雷达图需要特殊处理
-    if (effectiveChartType === 'radar') {
-      const maxValue = pfdCalculateWorkHoursRadarMaximum(
-        userList.flatMap(userName => pfdGetUserMonthlyHours(stats, monthList, userName)),
-      );
-      
-      const indicator = monthList.map(month => ({ 
-        name: month, 
-        max: maxValue,
-        min: 0, // 明确设置 min 为 0
-      }));
-      
-      return {
-        months: monthList,
-        users: userList,
-        series: userList.map(userName => ({
-          name: userName,
-          type: 'radar' as const,
-          data: [{
-            value: pfdGetUserMonthlyHours(stats, monthList, userName),
-            name: userName,
-          }],
-        })),
-        indicator,
-        stats,
-      };
-    }
-    
-    // 定义不同的点形状，用于区分不同用户（超过数量时会循环使用）
-    // ECharts 原生支持的 symbol 类型有限，我们使用所有可用的类型
-    // 如果需要更多区分度，可以通过组合颜色（已有）+ 形状来区分
-    const symbolTypes: Array<string | 'circle' | 'rect' | 'roundRect' | 'triangle' | 'diamond' | 'pin' | 'arrow'> = [
-      'circle',      // 圆形
-      'rect',        // 矩形
-      'roundRect',   // 圆角矩形
-      'triangle',    // 三角形
-      'diamond',     // 菱形
-      'pin',         // 大头针
-      'arrow',       // 箭头
-      // 使用自定义 SVG path 创建更多形状
-      'path://M0,0 L10,0 L5,10 Z',  // 倒三角形
-      'path://M5,0 L10,5 L5,10 L0,5 Z',  // 五边形
-      'path://M5,0 L10,3 L8,8 L2,8 L0,3 Z',  // 五角星（简化）
-      'path://M0,5 L5,0 L10,5 L5,10 Z',  // 旋转的菱形
-      'path://M5,0 L10,10 L0,10 Z',  // 正三角形
-      'path://M0,0 L10,0 L10,10 L0,10 Z',  // 正方形（与rect类似但用path）
-      'path://M5,0 L10,5 L5,10 L0,5 Z',  // 旋转的正方形
-      'path://M0,5 L5,0 L10,5 L5,10 Z',  // 菱形（与diamond类似但用path）
-      'path://M2,0 L8,0 L10,5 L8,10 L2,10 L0,5 Z',  // 六边形
-      'path://M5,0 L10,2 L8,8 L2,8 L0,2 Z',  // 五边形（另一种）
-      'path://M0,0 L10,0 L10,5 L5,10 L0,5 Z',  // 梯形
-      'path://M5,0 L10,5 L5,10 L0,5 L5,0 Z',  // 星形（简化）
-      'path://M0,5 L5,0 L10,5 L5,10 L0,5 Z',  // 菱形（另一种）
-    ];
-    
-    // 注意：ECharts 原生只支持7种形状，我们通过自定义 SVG path 扩展到了20种
-    // 如果用户数量超过20个，形状会循环使用
-    // 结合颜色（10种）+ 形状（20种），最多可以区分 200 种组合
-    
-    // 折线图、柱状图、散点图
-    const series = userList.map((userName, index) => ({
-      name: userName,
-      type: effectiveChartType,
-      data: pfdGetUserMonthlyHours(stats, monthList, userName),
-      smooth: effectiveChartType === 'line',
-      // 为不同用户分配不同的点形状
-      symbol: effectiveChartType === 'scatter' || effectiveChartType === 'line' 
-        ? symbolTypes[index % symbolTypes.length] 
-        : undefined,
-      symbolSize: effectiveChartType === 'scatter' ? 8 : (effectiveChartType === 'line' ? 6 : undefined),
-      barWidth: effectiveChartType === 'bar' ? undefined : undefined, // 使用自适应宽度
-      barMinWidth: effectiveChartType === 'bar' ? 5 : undefined, // 最小宽度5px
-      barMaxWidth: effectiveChartType === 'bar' ? undefined : undefined, // 不设置最大宽度，让ECharts自动计算
-    }));
-    
-    return {
-      months: monthList,
-      users: userList,
-      series,
-      stats,
-    };
-  });
+  monthlyStatistics = computed(() => pfdBuildWorkHoursMonthlyChartStatistics(
+    this.filteredRecords.value,
+    this.chartType.value,
+    this.workHoursStore.mainChartTimeRange,
+  ));
   
   constructor() {
     // 初始化 tab（根据数据情况和上次访问位置）
@@ -453,111 +328,19 @@ export class WorkHoursAnalysisController {
         return;
       }
       
-      // 将 Excel 日期序列号转换为日期字符串
-      const convertExcelDate = (cell: any, value: any): string => {
-        // 如果已经是 Date 对象
-        if (value instanceof Date) {
-          const year = value.getFullYear();
-          const month = value.getMonth() + 1;
-          const day = value.getDate();
-          return `${year}年${month}月${day}日`;
-        }
-        
-        // 如果是数字（可能是 Excel 日期序列号）
-        if (typeof value === 'number') {
-          // Excel 日期序列号范围：1 到 1000000（大约 2739 年）
-          // 检查单元格格式是否为日期格式
-          const isDateFormat = cell && cell.numFmt && (
-            cell.numFmt.includes('yyyy') || 
-            cell.numFmt.includes('mm') || 
-            cell.numFmt.includes('dd') ||
-            cell.numFmt.includes('m/d') ||
-            cell.numFmt.includes('y/m')
-          );
-          
-          // 如果格式是日期，或者数字在合理范围内，转换为日期
-          if (isDateFormat || (value >= 1 && value <= 1000000)) {
-            // Excel 日期序列号从 1900-01-01 开始（但 Excel 错误地认为 1900 是闰年）
-            // 所以需要减去 1 天来修正（实际上是从 1899-12-30 开始）
-            const excelEpoch = new Date(1899, 11, 30); // 1899-12-30
-            const date = new Date(excelEpoch.getTime() + (value - 1) * 24 * 60 * 60 * 1000);
-            const year = date.getFullYear();
-            const month = date.getMonth() + 1;
-            const day = date.getDate();
-            return `${year}年${month}月${day}日`;
-          }
-          // 如果数字不在合理范围内，当作普通数字处理
-          return String(value);
-        }
-        
-        // 如果是字符串
-        if (typeof value === 'string') {
-          return value.trim();
-        }
-        
-        // 如果是对象（可能是 ExcelJS 的富文本对象）
-        if (typeof value === 'object' && value !== null) {
-          if ('text' in value) {
-            return String(value.text || '').trim();
-          }
-          if ('richText' in value) {
-            // 处理富文本
-            return String(value.richText || '').trim();
-          }
-        }
-        
-        return String(value || '').trim();
-      };
-      
       // 解析数据
       const records: WorkHoursRecord[] = [];
       for (let i = 1; i < rows.length; i++) {
         const rowData = rows[i];
-        if (!rowData || !rowData.values || rowData.values.length === 0) continue;
-        
-        const getCellValue = (index: number): any => {
-          if (index === -1) return null;
-          return rowData.values[index];
-        };
-        
-        const getCell = (index: number): any => {
-          if (index === -1) return null;
-          return rowData.cells[index];
-        };
-        
-        // 获取日期单元格的原始值和单元格对象
-        const dateCell = getCell(monthIndex);
-        const dateCellValue = getCellValue(monthIndex);
-        let workDate = convertExcelDate(dateCell, dateCellValue);
-        
-        // 获取其他字段
-        const nameCellValue = getCellValue(nameIndex);
-        const userName = typeof nameCellValue === 'object' && nameCellValue !== null && 'text' in nameCellValue
-          ? String(nameCellValue.text || '').trim()
-          : String(nameCellValue || '').trim();
-        
-        const hoursCellValue = getCellValue(hoursIndex);
-        const hoursStr = typeof hoursCellValue === 'object' && hoursCellValue !== null && 'text' in hoursCellValue
-          ? String(hoursCellValue.text || '')
-          : String(hoursCellValue || '');
-        const hours = parseFloat(hoursStr) || 0;
-        
-        const functionIdCellValue = functionIdIndex !== -1 ? getCellValue(functionIdIndex) : null;
-        const functionIdStr = typeof functionIdCellValue === 'object' && functionIdCellValue !== null && 'text' in functionIdCellValue
-          ? String(functionIdCellValue.text || '')
-          : String(functionIdCellValue || '0');
-        const functionId = parseInt(functionIdStr) || 0;
-        
-        if (!workDate || !userName || hours <= 0) {
-          continue; // 跳过无效数据
-        }
-        
-        records.push({
-          workDate,
-          userName,
-          hours,
-          functionId,
+        const record = pfdParseWorkHoursImportRow(rowData, {
+          monthIndex,
+          nameIndex,
+          hoursIndex,
+          functionIdIndex,
         });
+        if (!record) continue;
+
+        records.push(record);
       }
       
       if (records.length === 0) {
@@ -699,55 +482,33 @@ export class WorkHoursAnalysisController {
 
   // 切换到上一个用户
   handlePreviousUser = () => {
-    const userList = this.userNames.value;
-    if (userList.length === 0) return;
-    
-    const currentIndex = userList.indexOf(this.selectedUserForDetail.value);
-    if (currentIndex === -1) {
-      // 如果当前没有选中用户，选择第一个
-      const firstUser = userList[0];
-      if (firstUser) {
-        this.selectedUserForDetail.value = firstUser;
-      }
-    } else {
-      // 选择上一个用户（循环）
-      const prevIndex = currentIndex === 0 ? userList.length - 1 : currentIndex - 1;
-      const prevUser = userList[prevIndex];
-      if (prevUser) {
-        this.selectedUserForDetail.value = prevUser;
-      }
+    const pfdUser = pfdResolveWorkHoursAdjacentUser(
+      this.userNames.value,
+      this.selectedUserForDetail.value,
+      'previous',
+    );
+    if (pfdUser) {
+      this.selectedUserForDetail.value = pfdUser;
     }
   };
 
   // 切换到下一个用户
   handleNextUser = () => {
-    const userList = this.userNames.value;
-    if (userList.length === 0) return;
-    
-    const currentIndex = userList.indexOf(this.selectedUserForDetail.value);
-    if (currentIndex === -1) {
-      // 如果当前没有选中用户，选择第一个
-      const firstUser = userList[0];
-      if (firstUser) {
-        this.selectedUserForDetail.value = firstUser;
-      }
-    } else {
-      // 选择下一个用户（循环）
-      const nextIndex = currentIndex === userList.length - 1 ? 0 : currentIndex + 1;
-      const nextUser = userList[nextIndex];
-      if (nextUser) {
-        this.selectedUserForDetail.value = nextUser;
-      }
+    const pfdUser = pfdResolveWorkHoursAdjacentUser(
+      this.userNames.value,
+      this.selectedUserForDetail.value,
+      'next',
+    );
+    if (pfdUser) {
+      this.selectedUserForDetail.value = pfdUser;
     }
   };
   
   // 处理雷达图时间范围滑块变化（主图表）
   handleRadarTimeRangeChange = (value: number | [number, number]) => {
-    const range: [number, number] = Array.isArray(value) ? value : [0, 100];
-    this.workHoursStore.updateMainChartTimeRange({
-      start: range[0],
-      end: range[1],
-    });
+    this.workHoursStore.updateMainChartTimeRange(
+      pfdResolveWorkHoursChartTimeRange(value),
+    );
     // 更新图表（使用防抖，避免频繁更新）
     nextTick(() => {
       this.updateChart();
@@ -756,11 +517,9 @@ export class WorkHoursAnalysisController {
   
   // 处理雷达图时间范围滑块变化（单人图表）
   handleDetailRadarTimeRangeChange = (value: number | [number, number]) => {
-    const range: [number, number] = Array.isArray(value) ? value : [0, 100];
-    this.workHoursStore.updateDetailChartTimeRange({
-      start: range[0],
-      end: range[1],
-    });
+    this.workHoursStore.updateDetailChartTimeRange(
+      pfdResolveWorkHoursChartTimeRange(value),
+    );
     // 更新图表（使用防抖，避免频繁更新）
     nextTick(() => {
       this.updateDetailChart();
@@ -1303,33 +1062,12 @@ export class WorkHoursAnalysisController {
       // 雷达图配置
       // 恢复保存的时间范围
       const savedDetailTimeRange = this.workHoursStore.detailChartTimeRange;
-      
-      // 根据时间范围过滤月份
-      const filteredMonths = this.getFilteredMonths(
+
+      const detailRadarStatistics = pfdBuildWorkHoursDetailRadarStatistics(
         stats.months,
-        savedDetailTimeRange.start,
-        savedDetailTimeRange.end
+        userHoursData,
+        savedDetailTimeRange,
       );
-      
-      // 根据过滤后的月份提取对应的工时数据
-      const filteredUserHoursData = filteredMonths.map(month => {
-        const monthIndex = stats.months.indexOf(month);
-        return monthIndex >= 0 ? (userHoursData[monthIndex] ?? 0) : 0;
-      });
-      
-      // 计算最大工时值：使用所有月份的数据，而不是过滤后的数据，确保 max 值稳定
-      // 这样即使拖动滑块过滤月份，max 值也不会变化，避免刻度警告
-      const allUserHoursData = stats.months.map(month => {
-        const monthIndex = stats.months.indexOf(month);
-        return monthIndex >= 0 ? (userHoursData[monthIndex] ?? 0) : 0;
-      });
-      const maxValue = pfdCalculateWorkHoursRadarMaximum(allUserHoursData);
-      
-      const indicator = filteredMonths.map(month => ({
-        name: month,
-        max: maxValue,
-        min: 0, // 明确设置 min 为 0
-      }));
       
       option = {
         title: {
@@ -1349,7 +1087,7 @@ export class WorkHoursAnalysisController {
           trigger: 'item',
         },
         radar: {
-          indicator: indicator,
+          indicator: detailRadarStatistics.indicator,
           radius: '70%', // 设置雷达图半径为容器的70%，使其更大
           center: ['50%', detailTimeRange ? '58%' : '55%'], // 调整中心位置
           splitNumber: 4, // 使用 4 段分割，与 max 值计算保持一致
@@ -1367,7 +1105,7 @@ export class WorkHoursAnalysisController {
           name: userName,
           type: 'radar',
           data: [{
-            value: filteredUserHoursData,
+            value: detailRadarStatistics.filteredUserHoursData,
             name: userName,
           }],
           itemStyle: {

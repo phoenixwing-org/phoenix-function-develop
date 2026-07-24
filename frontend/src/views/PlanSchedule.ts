@@ -12,6 +12,25 @@ import { useFunctionStore } from '../stores/functionStore';
 import { usePlanScheduleStore, type PlanItem } from '../stores/planScheduleStore';
 import { useAuthStore } from '../stores/authStore';
 import type { FunctionItem } from '../api/data';
+import {
+  pfdCalculateImportedPlanDates as calculatePlanDates,
+  pfdGetRecommendedPlanDuration as getRecommendedDuration,
+} from '../domain/PfdPlanScheduleDates';
+import {
+  pfdCalculatePlanTimelineDateFromPosition,
+  pfdGetPlanTimelineDatePosition,
+  pfdGetPlanTimelinePeriod,
+} from '../domain/PfdPlanScheduleTimeline';
+import {
+  pfdFilterPlanScheduleImportableFunctions,
+  pfdFilterPlanSchedulePlans,
+} from '../domain/PfdPlanScheduleFiltering';
+import {
+  pfdBuildPlanScheduleAutoArrangeItems,
+  pfdCalculatePlanScheduleAutoArrangeDates,
+  pfdComparePlanScheduleAutoArrangeItems,
+} from '../domain/PfdPlanScheduleAutoArrange';
+import { pfdBuildPlanScheduleDateChangeLogDraft } from '../domain/PfdPlanScheduleChangeLog';
 
 export interface PlanChangeLog {
   planId: number;
@@ -219,23 +238,10 @@ const months = computed(() => {
 const monthWidth = computed(() => 100 / 12);
 
 // 计算日期属于哪个旬（上旬1-10，中旬11-20，下旬21-31）
-const getPeriod = (day: number): number => {
-  if (day <= 10) return 0; // 上旬
-  if (day <= 20) return 1; // 中旬
-  return 2; // 下旬
-};
+const getPeriod = (day: number): number => pfdGetPlanTimelinePeriod(day);
 
 // 计算日期在月份中的位置（0-2，表示上中下旬）
-const getDatePosition = (date: Date): { month: number; period: number; dayInPeriod: number } => {
-  const day = date.getDate();
-  const period = getPeriod(day);
-  const dayInPeriod = period === 0 ? day : (period === 1 ? day - 10 : day - 20);
-  return {
-    month: date.getMonth(),
-    period,
-    dayInPeriod,
-  };
-};
+const getDatePosition = (date: Date) => pfdGetPlanTimelineDatePosition(date);
 
 // 功能选项
 const functionOptions = computed(() => {
@@ -246,22 +252,11 @@ const functionOptions = computed(() => {
 });
 
 // 筛选后的计划
-const filteredPlans = computed(() => {
-  let result = plans.value.filter(plan => {
-    const planYear = new Date(plan.startDate).getFullYear();
-    return planYear === currentYear.value;
-  });
-
-  if (filters.value.status) {
-    result = result.filter(plan => plan.status === filters.value.status);
-  }
-
-  if (filters.value.functionId) {
-    result = result.filter(plan => plan.functionId === filters.value.functionId);
-  }
-
-  return result;
-});
+const filteredPlans = computed(() => pfdFilterPlanSchedulePlans(
+  plans.value,
+  currentYear.value,
+  filters.value,
+));
 
 // 计算计划条块样式（基于上中下旬）
 const getPlanBarStyle = (plan: PlanItem) => {
@@ -773,25 +768,9 @@ const handleSubmit = async () => {
   });
 };
 
-// 计算鼠标位置对应的日期（对齐到旬）
-const calculateDateFromPosition = (x: number, cellWidth: number): { startDate: Date; endDate: Date } => {
-  const percentage = Math.max(0, Math.min(100, (x / cellWidth) * 100));
-  
-  // 计算新的开始日期（基于36个旬）
-  const totalPeriods = 36; // 12个月 * 3旬
-  const periodIndex = Math.floor((percentage / 100) * totalPeriods);
-  const clampedPeriodIndex = Math.max(0, Math.min(totalPeriods - 1, periodIndex));
-  
-  // 计算月份和旬
-  const month = Math.floor(clampedPeriodIndex / 3);
-  const period = clampedPeriodIndex % 3;
-  
-  // 计算该旬的开始日期（上旬1日，中旬11日，下旬21日）
-  const day = period === 0 ? 1 : (period === 1 ? 11 : 21);
-  const newStartDate = new Date(currentYear.value, month, day);
-  
-  return { startDate: newStartDate, endDate: newStartDate };
-};
+// 保留 composable 原有两参数接口，年份仍由当前视图状态提供。
+const calculateDateFromPosition = (x: number, cellWidth: number) =>
+  pfdCalculatePlanTimelineDateFromPosition(currentYear.value, x, cellWidth);
 
 // 拖动开始
 const handleDragStart = (plan: PlanItem, event: DragEvent) => {
@@ -848,42 +827,21 @@ const recordPlanChange = (planId: number, newStartDate: string, newEndDate: stri
   const currentPlan = planScheduleStore.plans.find(p => p.id === planId);
   if (!currentPlan) return;
 
-  // 检查是否有实际变更
-  const hasChange = originalPlan.startDate !== newStartDate || originalPlan.endDate !== newEndDate;
-  if (!hasChange) return;
-
-  // 构建变更列表
-  const changes: { field: string; oldValue: any; newValue: any }[] = [];
-  
-  if (originalPlan.startDate !== newStartDate) {
-    changes.push({
-      field: 'startDate',
-      oldValue: originalPlan.startDate,
-      newValue: newStartDate,
-    });
-  }
-  
-  if (originalPlan.endDate !== newEndDate) {
-    changes.push({
-      field: 'endDate',
-      oldValue: originalPlan.endDate,
-      newValue: newEndDate,
-    });
-  }
-
-  if (changes.length === 0) return;
+  const pfdChangeLogDraft = pfdBuildPlanScheduleDateChangeLogDraft(
+    planId,
+    originalPlan,
+    currentPlan,
+    newStartDate,
+    newEndDate,
+  );
+  if (!pfdChangeLogDraft) return;
 
   // 查找是否已有该计划的变更日志
   const existingLogIndex = changeLogs.value.findIndex(log => log.planId === planId);
   
   const changeLog: PlanChangeLog = {
-    planId,
-    planName: currentPlan.name || '未命名计划',
-    originalPlan: { ...originalPlan },
-    modifiedPlan: { ...currentPlan },
-    changes,
+    ...pfdChangeLogDraft,
     changeTime: new Date().toISOString(),
-    tag: '变更', // 拖动操作标记为变更
   };
 
   if (existingLogIndex >= 0) {
@@ -1066,55 +1024,13 @@ const getPlanEvaluator = (plan: PlanItem): string | null => {
   return func?.adoptedEvaluator || null;
 };
 
-// 根据人月数推荐计划时长（1人月 = 1个月）
-const getRecommendedDuration = (personMonths: number | null | undefined): string => {
-  if (!personMonths || personMonths <= 0) return '-';
-  const months = Math.ceil(personMonths);
-  if (months === 1) return '1个月';
-  return `${months}个月`;
-};
-
-// 根据人月数计算计划日期
-const calculatePlanDates = (personMonths: number | null | undefined, year: number): { startDate: string; endDate: string } => {
-  const months = personMonths ? Math.ceil(personMonths) : 1;
-  
-  // 默认从年初开始
-  const startDate = new Date(year, 0, 1);
-  const endDate = new Date(year, months - 1, new Date(year, months, 0).getDate());
-  
-  const formatDateStr = (date: Date) => {
-    const y = date.getFullYear();
-    const m = String(date.getMonth() + 1).padStart(2, '0');
-    const d = String(date.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  };
-  
-  return {
-    startDate: formatDateStr(startDate),
-    endDate: formatDateStr(endDate),
-  };
-};
-
 // 可导入的功能列表
-const importableFunctions = computed(() => {
-  let functions = functionStore.activeFunctionList;
-  
-  // 默认只显示目标年份与当前年份一致的功能
-  functions = functions.filter(f => f.targetYear === currentYear.value);
-  
-  // 按目标年份筛选（如果用户选择了其他年份，则显示该年份的功能，但导入时会检查）
-  if (importFilters.value.targetYear && importFilters.value.targetYear !== currentYear.value) {
-    functions = functions.filter(f => f.targetYear === importFilters.value.targetYear);
-  }
-  
-  // 按关键词搜索
-  if (importFilters.value.keyword) {
-    const keyword = importFilters.value.keyword.toLowerCase();
-    functions = functions.filter(f => f.function?.toLowerCase().includes(keyword));
-  }
-  
-  return functions;
-});
+const importableFunctions = computed(() =>
+  pfdFilterPlanScheduleImportableFunctions(
+    functionStore.activeFunctionList,
+    currentYear.value,
+    importFilters.value,
+  ));
 
 // 导入筛选变化
 const handleImportFilterChange = () => {
@@ -1287,40 +1203,16 @@ const handleAutoArrange = async () => {
       }
     );
 
-    // 获取当前年份的所有计划
-    const yearPlans = plans.value.filter(plan => {
-      const planYear = new Date(plan.startDate).getFullYear();
-      return planYear === currentYear.value;
-    });
+    const plansWithPersonMonths = pfdBuildPlanScheduleAutoArrangeItems(
+      plans.value,
+      functionStore.activeFunctionList,
+      currentYear.value,
+    );
 
-    if (yearPlans.length === 0) {
+    if (plansWithPersonMonths.length === 0) {
       message.warning('当前年份没有计划');
       return;
     }
-
-    // 按人月数和targetYear处理
-    const plansWithPersonMonths = yearPlans.map(plan => {
-      let personMonths = 1; // 默认1人月
-      let targetYear = currentYear.value; // 默认使用当前年份
-      
-      if (plan.functionId) {
-        const func = functionStore.activeFunctionList.find(f => f.id === plan.functionId);
-        if (func) {
-          // 获取人月数
-          if (func.personMonths) {
-            personMonths = typeof func.personMonths === 'string' ? parseFloat(func.personMonths) : func.personMonths;
-            if (isNaN(personMonths) || personMonths <= 0) {
-              personMonths = 1;
-            }
-          }
-          // 获取目标年份（如果功能有targetYear，使用功能的targetYear）
-          if (func.targetYear) {
-            targetYear = func.targetYear;
-          }
-        }
-      }
-      return { plan, personMonths, targetYear };
-    });
 
     // 保存所有要排列的计划的原始状态（用于生成变更日志）
     plansWithPersonMonths.forEach(({ plan }) => {
@@ -1330,14 +1222,7 @@ const handleAutoArrange = async () => {
     });
 
     // 按targetYear分组，然后按人月数降序排序
-    plansWithPersonMonths.sort((a, b) => {
-      // 先按targetYear排序
-      if (a.targetYear !== b.targetYear) {
-        return a.targetYear - b.targetYear;
-      }
-      // targetYear相同，按人月数降序排序
-      return b.personMonths - a.personMonths;
-    });
+    plansWithPersonMonths.sort(pfdComparePlanScheduleAutoArrangeItems);
 
     // 只排列当前年份的计划，但根据targetYear来排列到对应年份
     // 从年初开始排列（使用当前年份）
@@ -1345,24 +1230,14 @@ const handleAutoArrange = async () => {
     const yearEnd = new Date(currentYear.value, 11, 31); // 当前年份的12月31日
 
     plansWithPersonMonths.forEach(({ plan, personMonths, targetYear }) => {
-      const months = Math.ceil(personMonths);
-      
-      // 计算结束日期（使用targetYear，但限制在当前年份范围内）
-      const arrangeYear = targetYear === currentYear.value ? targetYear : currentYear.value;
-      const arrangeStartDate = new Date(arrangeYear, currentDate.getMonth(), currentDate.getDate());
-      const endDate = new Date(arrangeStartDate);
-      endDate.setMonth(endDate.getMonth() + months);
-      endDate.setDate(endDate.getDate() - 1); // 减去1天，因为开始日期也算一天
-
-      // 确保不超过当前年份的年底
-      if (endDate > yearEnd) {
-        endDate.setTime(yearEnd.getTime());
-      }
-      
-      // 确保开始日期不早于当前年份的年初
-      if (arrangeStartDate < new Date(currentYear.value, 0, 1)) {
-        arrangeStartDate.setTime(new Date(currentYear.value, 0, 1).getTime());
-      }
+      const { arrangeStartDate, endDate } =
+        pfdCalculatePlanScheduleAutoArrangeDates(
+          currentYear.value,
+          currentDate,
+          targetYear,
+          personMonths,
+          yearEnd,
+        );
 
       // 格式化日期
       const formatDateStr = (date: Date) => {

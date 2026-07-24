@@ -9,11 +9,15 @@ import { useAnalysisStore } from '../stores/analysisStore';
 import * as echarts from 'echarts';
 import { message } from '../utils/message';
 import {
-  pfdBuildFunctionYearDevelopGroupMatrix,
+  pfdBuildFunctionAnalysisRefreshKey,
+  pfdBuildFunctionAnalysisYearGroupChartData,
+  pfdBuildFunctionAnalysisYearGroupDisplaySeries,
   pfdCalculateFunctionAnalysisSummary,
   pfdCalculateFunctionDevelopGroupStatistics,
   pfdCalculateFunctionYearStatistics,
   pfdCollectFunctionAnalysisYears,
+  pfdFormatFunctionAnalysisDevelopGroupTooltip,
+  type PfdFunctionAnalysisDevelopGroupTooltipParams,
 } from '../domain/PfdFunctionAnalysisStatistics';
 import { pfdDescribeFunctionLoadError } from '../domain/PfdFunctionLoad';
 
@@ -96,34 +100,13 @@ export function useFunctionAnalysis() {
   };
 
   // 按年份和开发分组统计数据
-  const yearDevelopGroupStatistics = computed(() => {
-    const matrix = pfdBuildFunctionYearDevelopGroupMatrix(
+  const yearDevelopGroupStatistics = computed(() =>
+    pfdBuildFunctionAnalysisYearGroupChartData(
       functionStore.functionList,
       barChartUnit.value,
-    );
-
-    return {
-      years: matrix.years,
-      groups: matrix.groups,
-      data: matrix.valuesByGroup.map(({ group, values }) => ({
-        name: group,
-        type: 'bar',
-        stack: barChartMode.value === 'stack' ? 'total' : undefined,
-        data: values,
-        label: {
-          // 堆叠模式下，如果显示标签，只显示总数，不显示各分段标签
-          show: barChartShowLabel.value && barChartMode.value !== 'stack',
-          position: 'top',
-          formatter: (params: any) => {
-            if (params?.value != null && typeof params.value === 'number' && params.value > 0) {
-              return params.value.toFixed(1);
-            }
-            return '';
-          },
-        },
-      })),
-    };
-  });
+      barChartMode.value,
+      barChartShowLabel.value,
+    ));
 
   // 初始化柱状图
   const initBarChart = () => {
@@ -141,66 +124,11 @@ export function useFunctionAnalysis() {
     const unitLabel = barChartUnit.value === 'personMonths' ? '人月' : '人年';
     const unitName = barChartUnit.value === 'personMonths' ? '人月数' : '人年数';
 
-    // 生成颜色映射（为每个开发分组分配颜色）
-    const colors = [
-      '#409EFF', '#67C23A', '#E6A23C', '#F56C6C', '#909399',
-      '#9C27B0', '#FF9800', '#00BCD4', '#8BC34A', '#FF5722',
-    ];
-    const groupColors = new Map<string, string>();
-    stats.groups.forEach((group, index) => {
-      const color = colors[index % colors.length];
-      if (color) {
-        groupColors.set(group, color);
-      }
-    });
-
-    // 计算每个年份的总数（用于堆叠模式的总数标签）
-    const yearTotals = stats.years.map((year: string) => {
-      const yearIndex = stats.years.indexOf(year);
-      return stats.data.reduce((sum, series) => {
-        const value = series.data[yearIndex] || 0;
-        return sum + value;
-      }, 0);
-    });
-
-    // 在堆叠模式下，只在最后一个系列（最顶部）显示总数标签
-    const seriesData = stats.data.map((series, index) => {
-      const color = groupColors.get(series.name);
-      const isLastSeries = index === stats.data.length - 1;
-
-      return {
-        ...series,
-        itemStyle: {
-          color: color || '#409EFF',
-        },
-        // 堆叠模式下，只在最后一个系列显示总数标签
-        label: barChartMode.value === 'stack' && barChartShowLabel.value && isLastSeries ? {
-          show: true,
-          position: 'top',
-          formatter: (params: any) => {
-            if (params?.dataIndex != null) {
-              const total = yearTotals[params.dataIndex];
-              if (total != null && total > 0) {
-                return total.toFixed(1);
-              }
-            }
-            return '';
-          },
-          fontSize: 12,
-          fontWeight: 'bold',
-          color: '#303133',
-        } : (barChartMode.value === 'group' && barChartShowLabel.value ? {
-          show: true,
-          position: 'top',
-          formatter: (params: any) => {
-            if (params?.value != null && typeof params.value === 'number' && params.value > 0) {
-              return params.value.toFixed(1);
-            }
-            return '';
-          },
-        } : { show: false }),
-      };
-    });
+    const seriesData = pfdBuildFunctionAnalysisYearGroupDisplaySeries(
+      stats,
+      barChartMode.value,
+      barChartShowLabel.value,
+    );
 
     const option = {
       tooltip: {
@@ -503,43 +431,11 @@ export function useFunctionAnalysis() {
       },
       tooltip: {
         trigger: 'axis',
-        formatter: (params: any) => {
-          if (Array.isArray(params)) {
-            // 双柱状图
-            if (!params[0] || params[0].dataIndex == null) {
-              return '';
-            }
-            const personYearData = params.find((p: any) => p.seriesName === '人年');
-            const functionCountData = params.find((p: any) => p.seriesName === '功能数');
-            const item = developGroupStatistics.value[params[0].dataIndex];
-            if (!item) {
-              return '';
-            }
-            let result = `${params[0].name || ''}<br/>`;
-            if (personYearData && personYearData.value != null) {
-              result += `人年: ${personYearData.value.toFixed(1)}<br/>`;
-            }
-            if (functionCountData && functionCountData.value != null) {
-              result += `功能数: ${functionCountData.value}<br/>`;
-            }
-            result += `人月: ${item.personMonths.toFixed(1)}`;
-            return result;
-          } else {
-            // 单柱状图
-            const data = params;
-            if (!data || data.dataIndex == null) {
-              return '';
-            }
-            const item = developGroupStatistics.value[data.dataIndex];
-            if (!item) {
-              return '';
-            }
-            const valueStr = data.value != null
-              ? (data.value.toFixed ? data.value.toFixed(1) : String(data.value))
-              : '0';
-            return `${data.name || ''}<br/>${data.seriesName || ''}: ${valueStr}<br/>人月: ${item.personMonths.toFixed(1)}<br/>功能数: ${item.functionCount}`;
-          }
-        },
+        formatter: (params: PfdFunctionAnalysisDevelopGroupTooltipParams) =>
+          pfdFormatFunctionAnalysisDevelopGroupTooltip(
+            params,
+            developGroupStatistics.value,
+          ),
       },
       legend: {
         data: chartDisplayType.value === 'both' ? ['人年', '功能数'] : [chartDisplayType.value === 'personYears' ? '人年' : '功能数'],
@@ -802,8 +698,12 @@ export function useFunctionAnalysis() {
 
       initBarChart();
       initPieChart();
-      updateDevelopGroupChart();
-      updateCostChart();
+      initDevelopGroupChart();
+      initCostChart();
+
+      if (barChart && pieChart && developGroupChart && costChart) {
+        isInitialized.value = true;
+      }
     });
   };
 
@@ -821,9 +721,13 @@ export function useFunctionAnalysis() {
   // 是否已初始化
   const isInitialized = ref(false);
 
-  // 监听数据变化（仅在已初始化后）
+  // 监听分析图表依赖的数据变化（仅在已初始化后）
+  const pfdAnalysisRefreshKey = computed(() =>
+    pfdBuildFunctionAnalysisRefreshKey(functionStore.functionList)
+  );
+
   watch(
-    () => functionStore.functionList.length,
+    pfdAnalysisRefreshKey,
     () => {
       if (isInitialized.value) {
         updateCharts();
@@ -901,7 +805,6 @@ export function useFunctionAnalysis() {
     if (hasSize) {
       try {
         updateCharts();
-        isInitialized.value = true;
       } catch (error) {
         console.error('组件挂载时图表初始化错误:', error);
       }
@@ -930,40 +833,35 @@ export function useFunctionAnalysis() {
     // 首先尝试立即初始化（如果容器已经有尺寸）
     nextTick(() => {
       tryInitCharts();
-      
-        // 如果还没初始化，使用 ResizeObserver 监听容器尺寸变化
-        if (!isInitialized.value) {
-          const containers = [
-            barChartRef.value, 
-            pieChartRef.value, 
-            developGroupChartRef.value,
-            costChartRef.value
-          ].filter(Boolean) as HTMLElement[];
-          
-          if (containers.length > 0 && window.ResizeObserver) {
-            chartResizeObserver = new ResizeObserver(() => {
-              tryInitCharts();
-              // 初始化成功后，停止观察（避免重复初始化）
-              if (isInitialized.value && chartResizeObserver) {
-                chartResizeObserver.disconnect();
-                chartResizeObserver = null;
-              }
-            });
-            
-            containers.forEach(container => {
-              if (container) {
-                chartResizeObserver?.observe(container);
-              }
-            });
-          }
-        
-        // 备用方案：延迟初始化（如果 ResizeObserver 不可用或容器尺寸一直为 0）
-        setTimeout(() => {
-          if (!isInitialized.value) {
+
+      // 始终监听容器尺寸变化：初始化前用于等待正尺寸，初始化后用于 resize。
+      const pfdChartContainers = [
+        barChartRef.value,
+        pieChartRef.value,
+        developGroupChartRef.value,
+        costChartRef.value,
+      ].filter(Boolean) as HTMLElement[];
+
+      if (pfdChartContainers.length > 0 && window.ResizeObserver) {
+        chartResizeObserver = new ResizeObserver(() => {
+          if (isInitialized.value) {
+            handleResize();
+          } else {
             tryInitCharts();
           }
-        }, 500);
+        });
+
+        pfdChartContainers.forEach((pfdChartContainer) => {
+          chartResizeObserver?.observe(pfdChartContainer);
+        });
       }
+
+      // 备用方案：延迟初始化（如果 ResizeObserver 不可用或容器尺寸一直为 0）
+      setTimeout(() => {
+        if (!isInitialized.value) {
+          tryInitCharts();
+        }
+      }, 500);
     });
 
     window.addEventListener('resize', handleResize);

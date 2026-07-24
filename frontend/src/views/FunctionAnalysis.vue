@@ -214,9 +214,14 @@
 </template>
 
 <script setup lang="ts">
+import { nextTick, watch } from 'vue';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import RefreshButton from '../components/RefreshButton.vue';
 import { useFunctionAnalysis } from './FunctionAnalysis';
+
+const pfdProps = defineProps<{
+  active?: boolean;
+}>();
 
 // 使用提取的业务逻辑
 const {
@@ -247,6 +252,11 @@ const {
   refresh,
   initCharts,
 } = useFunctionAnalysis();
+
+watch(() => pfdProps.active, (pfdIsActive) => {
+  if (!pfdIsActive) return;
+  nextTick(() => initCharts());
+}, { flush: 'post' });
 
 // 暴露方法供父组件调用
 defineExpose({
