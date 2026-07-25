@@ -3,7 +3,6 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import { Close } from '@element-plus/icons-vue';
 import PnwSidebarBlock from 'phoenix-wing/layout/PnwSidebarBlock.vue';
 
 export type PfdPrimaryPage = {
@@ -21,7 +20,6 @@ const props = withDefaults(defineProps<{
 });
 
 const emit = defineEmits<{
-  close: [];
   'update:width': [width: number];
 }>();
 
@@ -66,18 +64,6 @@ const pfdStartPrimaryResize = (event: PointerEvent) => {
       body-scroll
       class="pfd-primary-block"
     >
-      <template #actions>
-        <button
-          type="button"
-          class="pfd-primary-close"
-          title="收起左侧 Primary"
-          aria-label="收起左侧 Primary"
-          @click="emit('close')"
-        >
-          <el-icon><Close /></el-icon>
-        </button>
-      </template>
-
       <div
         v-if="!activePageId"
         class="pfd-primary-empty"
@@ -124,28 +110,6 @@ const pfdStartPrimaryResize = (event: PointerEvent) => {
 
 .pfd-primary-block {
   width: 100%;
-}
-
-.pfd-primary-close {
-  box-sizing: border-box;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  margin: 0;
-  padding: 0;
-  color: #64748b;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  cursor: pointer;
-}
-
-.pfd-primary-close:hover {
-  color: #1d4ed8;
-  background: #e8eef8;
-  border-color: #c8d5e7;
 }
 
 .pfd-primary-target {

@@ -25,7 +25,6 @@
         :open="pfdPrimaryOpen"
         :pages="pfdPrimaryPages"
         :active-page-id="activeTab"
-        @close="pfdTogglePrimary"
       />
 
       <div class="pfd-workbench-main">
