@@ -311,12 +311,14 @@ onMounted(() => {
 }
 
 .pfd-page-primary-content {
+  box-sizing: border-box;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
+  width: 100%;
   min-width: 0;
   min-height: 0;
-  padding: 4px 2px;
+  padding: 2px 0;
 }
 
 /* 收缩按钮样式 */

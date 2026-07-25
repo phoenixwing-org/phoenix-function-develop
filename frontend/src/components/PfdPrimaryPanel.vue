@@ -122,6 +122,51 @@ const pfdStartPrimaryResize = (event: PointerEvent) => {
   font-size: 13px;
 }
 
+.pfd-primary-target :deep(.attributes-panel) {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+}
+
+.pfd-primary-target :deep(.filter-control-group) {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 8px;
+  margin: 0 0 8px;
+}
+
+.pfd-primary-target :deep(.filter-control-label) {
+  min-width: 0;
+  margin: 0;
+  padding-top: 7px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.pfd-primary-target :deep(.filter-control-group > :not(.filter-control-label)) {
+  min-width: 0;
+}
+
+.pfd-primary-target :deep(.filter-control-group > .filter-select),
+.pfd-primary-target :deep(.filter-control-group > .el-select),
+.pfd-primary-target :deep(.filter-control-group > .el-checkbox-group),
+.pfd-primary-target :deep(.filter-control-group > .el-radio-group),
+.pfd-primary-target :deep(.filter-control-group > .pfd-primary-field-control) {
+  width: 100%;
+  min-width: 0;
+}
+
+.pfd-primary-target :deep(.filter-control-group .el-checkbox-group),
+.pfd-primary-target :deep(.filter-control-group .el-radio-group) {
+  flex-wrap: wrap;
+}
+
+.pfd-primary-target :deep(.el-divider--horizontal) {
+  margin: 12px 0;
+}
+
 .pfd-primary-target:empty::after,
 .pfd-primary-empty {
   display: grid;

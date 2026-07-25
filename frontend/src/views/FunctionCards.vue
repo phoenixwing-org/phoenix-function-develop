@@ -350,7 +350,8 @@
             </div>
             <div class="filter-control-group" style="margin-top: 12px;">
               <div class="filter-control-label">排序方式：</div>
-              <el-radio-group v-model="sortOrder" @change="handleSortOrderChange" style="width: 100%;">
+              <el-radio-group v-model="sortOrder" class="pfd-cards-sort-order"
+                @change="handleSortOrderChange">
                 <el-radio-button value="ascending">升序</el-radio-button>
                 <el-radio-button value="descending">降序</el-radio-button>
                 <el-radio-button :value="null">无排序</el-radio-button>

@@ -247,32 +247,33 @@
       <div class="attributes-panel">
         <h3>筛选条件</h3>
 
-        <div class="filter-section">
-          <h4>按用户筛选</h4>
-          <el-select v-model="controller.selectedUserNames.value" multiple placeholder="选择用户" style="width: 100%;"
-            clearable>
+        <div class="filter-control-group">
+          <div class="filter-control-label">用户：</div>
+          <el-select v-model="controller.selectedUserNames.value" multiple placeholder="选择用户"
+            class="filter-select" clearable>
             <el-option v-for="name in controller.userNames.value" :key="name" :label="name" :value="name" />
           </el-select>
         </div>
 
-        <div class="filter-section">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-            <h4 style="margin: 0;">按功能ID筛选</h4>
-            <el-button type="primary" size="small" text @click="controller.showFunctionIdsDialog.value = true">
-              显示列表
+        <div class="filter-control-group">
+          <div class="filter-control-label">功能 ID：</div>
+          <div class="pfd-primary-field-control pfd-work-hours-primary-control">
+            <el-select v-model="controller.selectedFunctionIds.value" multiple placeholder="选择功能ID"
+              class="filter-select" clearable>
+              <el-option v-for="id in controller.functionIds.value" :key="id"
+                :label="controller.getFunctionDisplayText(id)" :value="id" />
+            </el-select>
+            <el-button type="primary" size="small" text aria-label="显示功能 ID 列表"
+              @click="controller.showFunctionIdsDialog.value = true">
+              列表
             </el-button>
           </div>
-              <el-select v-model="controller.selectedFunctionIds.value" multiple placeholder="选择功能ID" style="width: 100%;"
-                clearable>
-                <el-option v-for="id in controller.functionIds.value" :key="id" 
-                  :label="controller.getFunctionDisplayText(id)" :value="id" />
-              </el-select>
         </div>
 
-        <div class="filter-section">
-          <h4>按月份筛选</h4>
-          <el-select v-model="controller.selectedMonths.value" multiple placeholder="选择月份" style="width: 100%;"
-            clearable>
+        <div class="filter-control-group">
+          <div class="filter-control-label">月份：</div>
+          <el-select v-model="controller.selectedMonths.value" multiple placeholder="选择月份"
+            class="filter-select" clearable>
             <el-option v-for="month in controller.months.value" :key="month" :label="month" :value="month" />
           </el-select>
         </div>
