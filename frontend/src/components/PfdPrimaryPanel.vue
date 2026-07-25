@@ -53,6 +53,7 @@ const pfdStartPrimaryResize = (event: PointerEvent) => {
 
 <template>
   <aside
+    id="pfd-primary-panel"
     v-show="open"
     class="pfd-primary-panel"
     :style="{ width: `${width}px`, flexBasis: `${width}px` }"

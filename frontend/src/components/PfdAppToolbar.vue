@@ -26,6 +26,7 @@ defineProps<{
   workbenchTabs: PfdToolbarWorkbenchTab[];
   activeWorkbenchTab: string;
   userLabel: string;
+  primaryOpen: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -33,6 +34,7 @@ const emit = defineEmits<{
   selectWorkbenchTab: [tabId: string];
   closeWorkbenchTab: [tabId: string];
   closeAllWorkbenchTabs: [];
+  togglePrimary: [];
   logout: [];
 }>();
 </script>
@@ -40,7 +42,17 @@ const emit = defineEmits<{
 <template>
   <header class="pfd-app-toolbar">
     <div class="pfd-app-brand" :title="title">
-      <span class="pfd-app-brand-mark" aria-hidden="true">P</span>
+      <button
+        type="button"
+        class="pfd-app-brand-mark"
+        :title="primaryOpen ? '收起左侧 Primary' : '展开左侧 Primary'"
+        :aria-label="primaryOpen ? '收起左侧 Primary' : '展开左侧 Primary'"
+        aria-controls="pfd-primary-panel"
+        :aria-expanded="primaryOpen"
+        @click="emit('togglePrimary')"
+      >
+        P
+      </button>
       <span class="pfd-app-brand-title">{{ title }}</span>
     </div>
 
@@ -121,12 +133,28 @@ const emit = defineEmits<{
   flex: 0 0 28px;
   width: 28px;
   height: 28px;
+  margin: 0;
+  padding: 0;
+  border: 0;
   border-radius: 7px;
   color: #ffffff;
+  font-family: inherit;
   font-size: 13px;
   font-weight: 800;
   background: linear-gradient(135deg, #2563eb, #4f46e5);
   box-shadow: 0 3px 8px rgba(37, 99, 235, 0.24);
+  cursor: pointer;
+  transition: box-shadow 120ms ease, transform 120ms ease;
+}
+
+.pfd-app-brand-mark:hover {
+  box-shadow: 0 4px 10px rgba(37, 99, 235, 0.36);
+  transform: translateY(-1px);
+}
+
+.pfd-app-brand-mark:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
 }
 
 .pfd-app-brand-title {

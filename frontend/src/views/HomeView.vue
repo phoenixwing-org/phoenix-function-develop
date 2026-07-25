@@ -7,9 +7,11 @@
       :workbench-tabs="pfdWorkbenchTabs"
       :active-workbench-tab="activeTab"
       :user-label="pfdUserLabel"
+      :primary-open="pfdPrimaryOpen"
       @select-workbench-tab="handleTabClick"
       @close-workbench-tab="handleHeaderTabClose"
       @close-all-workbench-tabs="handleCloseAllTabs"
+      @toggle-primary="pfdTogglePrimary"
       @logout="handleLogout"
     />
 
