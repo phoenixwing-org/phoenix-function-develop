@@ -5,9 +5,9 @@
 
 首次制定：2026-07-23
 
-最近点检：2026-07-24
+最近点检：2026-07-26
 
-状态：Function 当前阶段已完成
+状态：Function `0.2.0` 当前阶段已完成
 
 ## 目标
 
@@ -21,6 +21,7 @@
 4. 页面适配：主页纳入统一外壳；工时分析、PMS 等页面完成重复 Header、窄屏布局和图表首次进入尺寸适配。
 5. 编辑抽屉：`FunctionList` 与 `FunctionCards` 通过 `PfdEditorDrawerHost` 使用 Wing 0.5.1 的 `PnwEditorDrawerHost`，保留编辑身份、dirty 关闭保护及宽窄屏样式，不再维护旧版兼容回退。
 6. 依赖与许可：`phoenix-wing` manifest 与 lockfile 已精确升级到 0.5.1；项目默认许可已统一为 Apache-2.0，历史贡献与许可说明保存在 `PfdAUTHORS.md` 和 `PfdLICENSE-NOTICE.md`。
+7. Primary 排版：筛选类面板统一为固定标题列与弹性控件列；工时分析、功能列表/卡片、PMS、数据管理和配置管理在 240 / 293 / 480px Primary 宽度下完成浏览器点检，无横向溢出。
 
 ## 实施约束
 
@@ -36,6 +37,7 @@
 - [x] 前端受控本地 Wing 模式生产构建通过。
 - [x] 后端 TypeScript 构建通过。
 - [x] 关键页面和两处编辑抽屉完成浏览器回归。
+- [x] Primary 两列排版、数据操作区和配置操作网格完成窄宽度回归。
 - [x] 未写入 `link:`、`file:`、override，也未修改 `node_modules`。
 
 以上验收完成后，本计划归档；后续仅在发现 Function 自身回归时重新开启。

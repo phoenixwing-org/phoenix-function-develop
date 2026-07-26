@@ -1,8 +1,12 @@
 # Phoenix软件开发评估系统
 
+当前版本：`0.2.0`（2026-07-26）
+
 ## 项目概述
 
 本项目用于管理和展示软件开发评估系统的数据，支持从Excel文件导入数据，前端进行增删改查操作，并以多种视图方式展示。
+
+`0.2.0` 完成 Phoenix Wing 工作台集成：Ribbon、页签工作台、左侧 Primary、下方运行日志、Footer 与编辑抽屉统一到同一外壳；业务 API、权限、PostgreSQL 表结构和数据格式保持兼容。
 
 > 📖 **详细需求请查看**: [需求文档.md](./doc/需求文档.md)
 
@@ -10,8 +14,10 @@
 
 - **后端**: NestJS + TypeScript
 - **前端**: Vue 3 + TypeScript + Element Plus
+- **工作台**: Phoenix Wing `0.5.1`（Ribbon、Workbench、Primary、日志与编辑抽屉宿主）
 - **状态管理**: Pinia（支持持久化）
 - **数据格式**: Excel (xlsx) ↔ JSON
+- **数据库**: PostgreSQL（`pg` + TypeORM）
 
 ## 快速开始
 
@@ -27,9 +33,9 @@
 pnpm install --frozen-lockfile
 ```
 
-### config
-把 backend/config/config.example.json 为默认值的json
-这个用于导入默认配置，用户可以根据需要修改。
+### 初始配置
+
+以 `backend/config/config.example.json` 为模板准备本地配置 JSON；可按部署环境调整后导入。不要将真实凭据提交到仓库。
 
 ### 启动项目
 
@@ -79,6 +85,8 @@ phoenix-function-develop/
 - ✅ Action操作记录
 - ✅ 评估功能（多人评估、采纳评估）
 - ✅ PostgreSQL数据库支持
+- ✅ Phoenix Wing Ribbon、工作台页签、Primary、日志下栏与 Footer
+- ✅ 功能列表/功能卡片统一编辑抽屉及未保存变更保护
 
 > 更多功能详情请查看 [需求文档.md](./doc/需求文档.md)
 
@@ -97,7 +105,9 @@ phoenix-function-develop/
 - 📖 **[文档目录索引](./doc/README.md)** - 所有文档的索引和快速链接
 - 🚀 **[项目初始化指南](./doc/INIT.md)** - 新开发者必读
 - 📋 **[主需求文档](./doc/需求文档.md)** - 完整的需求规格说明
-- 🗄️ **[数据库迁移文档](./doc/PostgreSQL数据库迁移需求文档.md)** - 数据库设计方案
+- 🗄️ **[数据库初始化指南](./doc/INIT.md)** - PostgreSQL 本地配置、初始化与运行说明
+- 🧩 **[Wing 界面改造计划](./doc/PfdWing界面改造简要实施计划.md)** - 已完成的工作台改造范围与验收
+- 📝 **[变更记录](./doc/CHANGELOG.md)** - 版本发布与文档更新记录
 
 ### 功能文档
 
