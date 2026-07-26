@@ -1,4 +1,5 @@
 .gantt-wrapper {
+  container-type: inline-size;
   height: 100%;
   display: flex;
   flex-direction: column;
@@ -447,25 +448,61 @@
   color: #606266;
 }
 
-.header-search-toolbar {
+.pfd-pms-filter-bar {
   display: flex;
   align-items: center;
+  flex: 0 0 auto;
   gap: 10px;
-}
-
-.view-type-bar {
-  padding: 10px 16px;
+  padding: 8px 10px;
   background: #f5f7fa;
   border-bottom: 1px solid #e0e0e0;
+}
+
+.pfd-pms-filter-fields {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.5fr) minmax(130px, 0.7fr) minmax(130px, 0.7fr) minmax(260px, 1.4fr);
+  flex: 1 1 auto;
+  gap: 10px;
+  min-width: 0;
+}
+
+.pfd-pms-filter-fields > * {
+  width: 100% !important;
+  min-width: 0;
+}
+
+.pfd-pms-view-controls {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  flex: 0 0 auto;
+  gap: 10px;
 }
 
 .scroll-controls {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+@container (max-width: 1120px) {
+  .pfd-pms-filter-bar {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .pfd-pms-filter-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pfd-pms-view-controls {
+    justify-content: space-between;
+  }
+}
+
+@container (max-width: 620px) {
+  .pfd-pms-filter-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .date-cell-year,

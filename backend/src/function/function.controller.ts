@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Query, Body, HttpStatus, UseGuards, Headers } from '@nestjs/common';
+import { Controller, Get, Post, Query, Body, HttpStatus, UseGuards } from '@nestjs/common';
 import { FunctionService } from './function.service';
 import { DatabaseService } from '../database/database.service';
 import { AuthService } from '../auth/auth.service';
@@ -8,6 +8,8 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { PermissionGuard } from '../auth/guards/permission.guard';
 import { Permissions } from '../auth/decorators/permissions.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { UserEntity } from '../database/entities/user.entity';
 
 @Controller('api/function')
 @UseGuards(AuthGuard) // 所有接口都需要认证
@@ -161,9 +163,12 @@ export class FunctionController {
   @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以删除
   @Permissions('function.delete')
-  async deleteFunction(@Body() body: { id: number; author?: string }) {
+  async deleteFunction(
+    @Body() body: { id: number; author?: string },
+    @CurrentUser() user: UserEntity,
+  ) {
     try {
-      const { id, author } = body;
+      const { id } = body;
       if (!id) {
         return {
           code: 400,
@@ -171,7 +176,7 @@ export class FunctionController {
           data: null,
         };
       }
-      await this.dataService.deleteFunction(id, author);
+      await this.dataService.deleteFunction(id, user.username);
       return {
         code: 200,
         message: '删除成功',
@@ -190,9 +195,12 @@ export class FunctionController {
   @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以批量删除
   @Permissions('function.delete')
-  async batchDeleteFunctions(@Body() body: { ids: number[]; author?: string }) {
+  async batchDeleteFunctions(
+    @Body() body: { ids: number[]; author?: string },
+    @CurrentUser() user: UserEntity,
+  ) {
     try {
-      const { ids, author } = body;
+      const { ids } = body;
       if (!ids || ids.length === 0) {
         return {
           code: 400,
@@ -200,7 +208,7 @@ export class FunctionController {
           data: null,
         };
       }
-      await this.dataService.deleteFunctions(ids, author);
+      await this.dataService.deleteFunctions(ids, user.username);
       return {
         code: 200,
         message: '批量删除成功',
@@ -219,9 +227,12 @@ export class FunctionController {
   @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以创建
   @Permissions('function.create')
-  async createFunction(@Body() body: { data: any; author?: string }) {
+  async createFunction(
+    @Body() body: { data: any; author?: string },
+    @CurrentUser() user: UserEntity,
+  ) {
     try {
-      const { data, author } = body;
+      const { data } = body;
       if (!data) {
         return {
           code: 400,
@@ -229,7 +240,10 @@ export class FunctionController {
           data: null,
         };
       }
-      const created = await this.dataService.createFunction(data, author);
+      const created = await this.dataService.createFunction(
+        data,
+        user.username,
+      );
       return {
         code: 200,
         message: '创建成功',
@@ -248,9 +262,12 @@ export class FunctionController {
   @UseGuards(RolesGuard, PermissionGuard)
   @Roles('admin', 'editor') // 只有 admin 和 editor 可以更新
   @Permissions('function.update')
-  async updateFunction(@Body() body: { id: number; data: any; author?: string }) {
+  async updateFunction(
+    @Body() body: { id: number; data: any; author?: string },
+    @CurrentUser() user: UserEntity,
+  ) {
     try {
-      const { id, data, author } = body;
+      const { id, data } = body;
       if (!id) {
         return {
           code: 400,
@@ -265,7 +282,11 @@ export class FunctionController {
           data: null,
         };
       }
-      const updated = await this.dataService.updateFunction(id, data, author);
+      const updated = await this.dataService.updateFunction(
+        id,
+        data,
+        user.username,
+      );
       
       // 检查是否无变更
       if ((updated as any)?._noChange) {
@@ -290,4 +311,3 @@ export class FunctionController {
     }
   }
 }
-

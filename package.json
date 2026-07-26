@@ -1,12 +1,24 @@
 {
   "name": "phoenix-function-develop",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@10.15.1",
+  "engines": {
+    "node": ">=22.12.0 <23",
+    "pnpm": ">=10.15.1 <11"
+  },
   "scripts": {
     "dev": "concurrently \"pnpm --filter ./backend start:dev\" \"pnpm --filter ./frontend dev\"",
     "dev:backend": "pnpm --filter ./backend start:dev",
     "dev:frontend": "pnpm --filter ./frontend dev",
     "build": "pnpm --filter ./backend build && pnpm --filter ./frontend build",
+    "typecheck": "pnpm run typecheck:backend && pnpm run typecheck:frontend",
+    "typecheck:backend": "pnpm --filter ./backend exec tsc --noEmit --pretty false",
+    "typecheck:frontend": "pnpm --filter ./frontend exec vue-tsc --noEmit --pretty false -p tsconfig.app.json --incremental false",
+    "test": "pnpm --filter ./backend test && pnpm --filter ./frontend test",
+    "test:security": "pnpm --filter ./backend test:security",
+    "check": "pnpm run typecheck && pnpm run test && pnpm run build",
     "install:all": "pnpm install"
   },
   "devDependencies": {
@@ -14,4 +26,3 @@
     "axios": "^1.13.2"
   }
 }
-

@@ -121,17 +121,37 @@ export class AuthController {
         });
       }
 
-      // TODO: 实现飞书 OAuth 登录流程
-      // 1. 使用 code 换取 access_token
-      // 2. 使用 access_token 获取用户信息
-      // 3. 创建或查找用户
-      // 4. 生成 token
+      if (!body.code || !body.code.trim()) {
+        return res.status(HttpStatus.BAD_REQUEST).json({
+          code: 400,
+          message: '授权码不能为空',
+          data: null,
+        });
+      }
 
-      return res.status(HttpStatus.NOT_IMPLEMENTED).json({
-        code: 501,
-        message: '飞书登录功能待实现',
-        data: null,
-      });
+      // 验证飞书登录并获取用户
+      const result = await this.authService.validateFeishuLogin(body.code.trim());
+      
+      if (result.user) {
+        const token = this.authService.generateToken(result.user);
+        // 去除敏感字段
+        const userWithoutSensitive = this.removeSensitiveFields(result.user);
+        return res.json({
+          code: 200,
+          message: '登录成功',
+          data: {
+            token,
+            user: userWithoutSensitive,
+          },
+        });
+      } else {
+        // 验证失败，返回错误
+        return res.status(HttpStatus.UNAUTHORIZED).json({
+          code: 401,
+          message: result.error || '飞书登录失败',
+          data: null,
+        });
+      }
     } catch (error: any) {
       return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
         code: 500,
@@ -171,11 +191,10 @@ export class AuthController {
         }
       }
 
-      // 兼容旧token（没有用户信息）
-      return res.json({
-        code: 200,
-        message: 'Token有效',
-        data: { valid: true },
+      return res.status(HttpStatus.UNAUTHORIZED).json({
+        code: 401,
+        message: 'Token无效或已过期',
+        data: { valid: false },
       });
     } catch (error: any) {
       return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({
@@ -253,4 +272,3 @@ export class AuthController {
     }
   }
 }
-

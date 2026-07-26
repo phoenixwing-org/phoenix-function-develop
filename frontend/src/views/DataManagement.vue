@@ -1,10 +1,9 @@
 <template>
-  <PhoenixPage title="数据管理" :attributes-expanded="attributesExpanded" :attributes-width="320"
+  <PhoenixPage title="数据管理" pfd-primary-id="data" :attributes-expanded="attributesExpanded" :attributes-width="320"
     config-key="data-management" @update:attributes-expanded="attributesExpanded = $event">
     <template #main>
       <div class="data-management">
-        <!-- 操作输出信息 -->
-        <OutputPanel class="output-panel" />
+        <el-empty description="数据操作已移至左侧 Primary，运行记录显示在下方面板" />
       </div>
     </template>
 
@@ -19,7 +18,6 @@
             @click="handleImport"
             size="default"
             class="data-action-button"
-            style="width: 100%; margin-bottom: 10px;"
           >
             <el-icon>
               <Upload />
@@ -34,7 +32,6 @@
             @click="handleExport"
             size="default"
             class="data-action-button"
-            style="width: 100%; margin-bottom: 10px;"
           >
             <el-icon>
               <Download />
@@ -49,7 +46,6 @@
             @click="handleSave"
             size="default"
             class="data-action-button"
-            style="width: 100%; margin-bottom: 10px;"
           >
             <el-icon>
               <Document />
@@ -64,8 +60,8 @@
             @click="handleInitDatabase"
             size="default"
             class="data-action-button"
-            style="width: 100%; margin-bottom: 10px;"
             :disabled="!dbStatus.connected"
+            :title="!dbStatus.connected ? '初始化数据库（需要先连接数据库）' : '初始化数据库'"
           >
             <el-icon>
               <Setting />
@@ -134,7 +130,6 @@ import { dataApi } from '../api/data';
 import { authApi } from '../api/auth';
 import { hasPermission } from '../utils/permission';
 import PhoenixPage from '../components/PhoenixPage.vue';
-import OutputPanel from '../components/OutputPanel.vue';
 
 const functionStore = useFunctionStore();
 const configStore = useConfigStore();
@@ -238,7 +233,7 @@ const handleFileChange = async (e: Event) => {
 
         // 从后端重新加载数据，更新前端缓存
         try {
-          await (functionStore as any).loadFromBackend();
+          await functionStore.loadFromBackend('require-backend');
           updateLastUpdateTime();
           addOutput('前端数据已刷新', 'success');
         } catch (loadError) {
@@ -554,21 +549,25 @@ onMounted(() => {
 .data-actions {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 8px;
 }
 
 .data-action-button {
   width: 100%;
-  padding: 0 !important;
+  min-width: 0;
+  min-height: 34px;
+  margin: 0 !important;
+  overflow: hidden;
+  padding: 6px 10px !important;
+  justify-content: flex-start;
 }
 
-.data-action-button :deep(.el-button__inner) {
-  display: flex !important;
-  align-items: center !important;
-  justify-content: flex-start !important;
-  width: 100% !important;
-  padding: 12px 20px !important;
-  padding-left: 0 !important;
+.data-action-button :deep(> span) {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .data-action-button .el-icon {
@@ -579,8 +578,12 @@ onMounted(() => {
 
 .data-action-button span {
   flex: 1;
+  min-width: 0;
   text-align: left;
   margin-left: 0 !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .data-info {
@@ -593,7 +596,7 @@ onMounted(() => {
 }
 
 .attributes-panel h3 {
-  margin: 0 0 15px 0;
+  margin: 0 0 10px;
   font-size: 14px;
   font-weight: 500;
   color: #303133;
@@ -603,8 +606,8 @@ onMounted(() => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
-  padding: 8px 0;
+  margin-bottom: 2px;
+  padding: 4px 0;
 }
 
 .stat-label {
@@ -613,25 +616,11 @@ onMounted(() => {
 }
 
 .stat-value {
+  min-width: 0;
   font-size: 13px;
   font-weight: 500;
   color: #303133;
-}
-
-.attributes-panel .el-button {
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  padding-left: 0 !important;
-}
-
-.attributes-panel .el-button .el-icon {
-  margin-right: 8px;
-  flex-shrink: 0;
-}
-
-.attributes-panel .el-button span {
-  flex: 1;
-  text-align: left;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 </style>

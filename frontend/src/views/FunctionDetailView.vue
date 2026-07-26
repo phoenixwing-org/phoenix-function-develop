@@ -135,7 +135,7 @@
               :class="{ 'evaluation-item-adopted': functionData?.adoptedEvaluationId === evaluation.id }">
               <div class="evaluation-item-content">
                 <span class="evaluation-index">#{{ index + 1 }}</span>
-                <span class="evaluation-evaluator">{{ evaluation.evaluator }}</span>
+                <span class="evaluation-evaluator">{{ evaluation.evaluatorRealName || evaluation.evaluator || '未知' }}</span>
                 <span class="evaluation-time">{{ formatDateTime(evaluation.evaluatedAt) }}</span>
                 <span v-if="evaluation.personMonths" class="evaluation-value evaluation-value-personMonths">人月：{{
                   evaluation.personMonths }}</span>
@@ -151,7 +151,8 @@
               <div class="evaluation-actions">
                 <el-button
                   v-if="hasPermission('function.update') && functionData?.adoptedEvaluationId !== evaluation.id" link
-                  type="success" size="small" @click="handleAdoptEvaluationWrapper(evaluation)">采纳</el-button>
+                  type="success" size="small" :disabled="pfdAdoptionBusy"
+                  @click="handleAdoptEvaluationWrapper(evaluation)">采纳</el-button>
                 <el-button v-if="hasPermission('evaluation.update') && evaluation.status !== 'archived'" link
                   type="primary" size="small" @click="handleEditEvaluation(evaluation)">编辑</el-button>
                 <el-button v-if="hasPermission('evaluation.update') && evaluation.status !== 'archived'" link
@@ -413,7 +414,7 @@
               <el-tag :type="getActionTypeTag(action.actionType)" size="small">
                 {{ getActionTypeLabel(action.actionType) }}
               </el-tag>
-              <span class="action-author">{{ action.author || '未知' }}</span>
+              <span class="action-author">{{ action.authorRealName || action.author || '未知' }}</span>
               <span class="action-time">{{ formatDateTime(action.createdAt) }}</span>
             </div>
             <div v-if="action.description" class="action-description">{{ action.description }}</div>
@@ -439,7 +440,7 @@
   <el-dialog v-model="evaluationDialogVisible" :title="editingEvaluationId ? '编辑评估' : '进行评估'" width="600px">
     <el-form ref="evaluationFormRef" :model="evaluationForm" :rules="evaluationFormRules" label-width="100px">
       <el-form-item label="评估人" prop="evaluator">
-        <el-input v-model="evaluationForm.evaluator" placeholder="评估人" disabled />
+        <el-input :value="evaluationFormEvaluatorLabel" placeholder="评估人" disabled />
       </el-form-item>
       <el-form-item label="评估时间">
         <el-date-picker v-model="evaluationForm.evaluatedAt" type="datetime" placeholder="选择评估时间（默认当前时间）"
@@ -495,6 +496,7 @@
 <script setup lang="ts">
 import { Edit, Close, Check, Plus, ArrowRight, Delete, Refresh } from '@element-plus/icons-vue';
 import type { FunctionItem } from '../api/data';
+import type { PfdFunctionDetailSaveRequest } from './FunctionDetailView';
 import PhoenixPage from '../components/PhoenixPage.vue';
 import RefreshButton from '../components/RefreshButton.vue';
 import { useFunctionDetailView } from './FunctionDetailView';
@@ -512,9 +514,9 @@ const props = withDefaults(defineProps<Props>(), {
 });
 
 const emit = defineEmits<{
-  save: [data: Partial<FunctionItem>];
-  cancel: [];
+  save: [request: PfdFunctionDetailSaveRequest];
   close: [];
+  'update:dirty': [value: boolean];
   'update:editMode': [value: boolean];
 }>();
 
@@ -539,7 +541,9 @@ const {
   evaluationDialogVisible,
   editingEvaluationId,
   adoptAverageDialogVisible,
+  pfdAdoptionBusy,
   evaluationForm,
+  evaluationFormEvaluatorLabel,
   evaluationFormOutsourceCostWan,
   avgPersonMonths,
   avgOutsourceCost,

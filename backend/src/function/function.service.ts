@@ -11,6 +11,10 @@ import { ActionService } from '../action/action.service';
 import { ActionEntity } from '../database/entities/action.entity';
 import { ConfigEntity } from '../database/entities/config.entity';
 import { LoggerService } from '../common/logger.service';
+import {
+  pfdBuildFunctionChangeSet,
+  pfdFindMismatchedFunctionFields,
+} from './PfdFunctionChangeSet';
 
 @Injectable()
 export class FunctionService {
@@ -1205,8 +1209,8 @@ export class FunctionService {
     }
 
     try {
-      // 使用 actionService 获取操作日志
-      let actions: ActionEntity[];
+      // 使用 actionService 获取操作日志（已包含 authorRealName）
+      let actions: (ActionEntity & { authorRealName?: string })[];
       if (planId) {
         // 如果指定了 planId，获取该计划的日志
         actions = await this.actionService.getActionsByTarget('planSchedule', planId);
@@ -1248,7 +1252,7 @@ export class FunctionService {
           planId: action.targetId,
           planName: action.description?.replace(/^(新增|删除|变更)计划：/, '') || '未命名计划',
           changes: changesArray,
-          changeUser: action.author,
+          changeUser: action.authorRealName || action.author || '未知',
           tag,
           changeTime: action.createdAt?.toISOString(),
           createdAt: action.createdAt?.toISOString(),
@@ -1577,64 +1581,14 @@ export class FunctionService {
     const frontendExisting = this.convertToFrontendFormat(existing);
     const frontendUpdateData = this.convertPartialToFrontendFormat(updateData);
     
-    // 深度比较函数
-    const deepEqual = (a: any, b: any): boolean => {
-      // 处理 null 和 undefined
-      if (a === null || a === undefined) {
-        return b === null || b === undefined || b === '';
-      }
-      if (b === null || b === undefined) {
-        return a === null || a === undefined || a === '';
-      }
-      
-      // 处理空字符串
-      if (a === '' && (b === null || b === undefined)) {
-        return true;
-      }
-      if (b === '' && (a === null || a === undefined)) {
-        return true;
-      }
-      
-      // 处理数字类型（考虑精度问题）
-      if (typeof a === 'number' && typeof b === 'number') {
-        return Math.abs(a - b) < 0.0001;
-      }
-      
-      // 处理字符串
-      if (typeof a === 'string' && typeof b === 'string') {
-        return a.trim() === b.trim();
-      }
-      
-      // 处理布尔值
-      if (typeof a === 'boolean' && typeof b === 'boolean') {
-        return a === b;
-      }
-      
-      // 处理对象和数组
-      if (typeof a === 'object' && typeof b === 'object') {
-        const aStr = JSON.stringify(a, Object.keys(a).sort());
-        const bStr = JSON.stringify(b, Object.keys(b).sort());
-        return aStr === bStr;
-      }
-      
-      // 其他类型直接比较
-      return a === b;
-    };
-    
     // 检查所有要更新的字段是否与现有数据一致
-    let allFieldsMatch = true;
-    const mismatchedFields: string[] = [];
-    
-    for (const [frontendKey, newValue] of Object.entries(frontendUpdateData)) {
-      const oldValue = frontendExisting[frontendKey];
-      if (!deepEqual(oldValue, newValue)) {
-        allFieldsMatch = false;
-        mismatchedFields.push(frontendKey);
-      }
-    }
+    const pfdMismatchedFields = pfdFindMismatchedFunctionFields(
+      frontendExisting,
+      frontendUpdateData,
+    );
     
     // 如果所有字段都一致，返回提示
-    if (allFieldsMatch) {
+    if (pfdMismatchedFields.length === 0) {
       this.log(`ℹ️ ID ${id} 所有字段与数据库一致，无需更新 (${Object.keys(frontendUpdateData).join(', ')})`);
       return {
         ...this.convertToFrontendFormat(existing),
@@ -1642,22 +1596,14 @@ export class FunctionService {
       };
     }
     
-    // 计算变更记录（只记录实际变更的字段）
-    // 注意：frontendExisting、frontendUpdateData 和 deepEqual 已在上面定义，这里直接复用
-    const changes: Record<string, [any | null, any | null]> = {};
-    
     this.log(`🟢 前端现有数据 keys: ${Object.keys(frontendExisting).join(', ')}`);
     this.log(`🟢 前端更新数据 keys: ${Object.keys(frontendUpdateData).join(', ')}`);
     
     // 计算变更记录（只记录实际变更的字段）
-    for (const [frontendKey, newValue] of Object.entries(frontendUpdateData)) {
-      const oldValue = frontendExisting[frontendKey];
-      
-      // 只记录实际变更的字段（使用深度比较）
-      if (!deepEqual(oldValue, newValue)) {
-        changes[frontendKey] = [oldValue ?? null, newValue ?? null];
-      }
-    }
+    const changes = pfdBuildFunctionChangeSet(
+      frontendExisting,
+      frontendUpdateData,
+    );
     
     // 只在有变更时记录统计信息
     if (Object.keys(changes).length > 0) {

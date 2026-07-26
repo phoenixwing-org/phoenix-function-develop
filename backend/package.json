@@ -1,17 +1,18 @@
 {
   "name": "phoenix-function-develop-backend",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "main": "index.js",
   "scripts": {
     "build": "tsc",
     "start": "node dist/main",
     "start:dev": "ts-node src/main.ts",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test -r ts-node/register test/Pfd*.test.ts",
+    "test:security": "node --test -r ts-node/register test/PfdSecurityBaseline.test.ts",
     "test:api": "ts-node ../test/api.test.ts"
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "Apache-2.0",
   "description": "",
   "dependencies": {
     "@nestjs/cli": "^11.0.10",
@@ -23,6 +24,7 @@
     "@types/bcrypt": "^6.0.0",
     "@types/express": "^5.0.5",
     "@types/multer": "^2.0.0",
+    "axios": "^1.13.2",
     "bcrypt": "^6.0.0",
     "exceljs": "^4.4.0",
     "multer": "^2.0.2",

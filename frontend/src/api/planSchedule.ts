@@ -48,11 +48,10 @@ export const planScheduleApi = {
     api.get<{ code: number; message: string; data: PlanScheduleData | null }>('/api/plan/load'),
 
   // 保存变更日志到数据库
-  saveChangeLogs: (logs: PlanChangeLogData[], changeUser?: string) =>
-    api.post<{ code: number; message: string; data: { count: number } }>('/api/plan/save-changes', { logs, changeUser }),
+  saveChangeLogs: (logs: PlanChangeLogData[], _legacyChangeUser?: string) =>
+    api.post<{ code: number; message: string; data: { count: number } }>('/api/plan/save-changes', { logs }),
 
   // 获取变更日志历史记录
   getChangeLogs: (planId?: number) =>
     api.get<{ code: number; message: string; data: PlanChangeLogHistory[] }>('/api/plan/change-logs', { params: planId ? { planId } : {} }),
 };
-

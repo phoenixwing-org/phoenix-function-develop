@@ -1,5 +1,5 @@
 <template>
-  <PhoenixPage title="配置管理" :attributes-expanded="attributesExpanded" :attributes-width="420"
+  <PhoenixPage title="配置管理" pfd-primary-id="config" :attributes-expanded="attributesExpanded" :attributes-width="420"
     config-key="config-management" @update:attributes-expanded="attributesExpanded = $event">
     <template #titleActions>
       <RefreshButton @click="handleRefresh" permission="config.view" text="刷新配置" />

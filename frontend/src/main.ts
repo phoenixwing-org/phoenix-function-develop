@@ -37,23 +37,36 @@ if (!appElement) {
 
 // 抑制 Element Plus 的 el-radio label 废弃警告（已在代码中使用 value 属性）
 // 这个警告可能来自 Element Plus 内部组件或某个第三方库
+// 同时抑制 ECharts 雷达图的 alignTicks 警告（不影响功能）
 if (import.meta.env.DEV) {
   // 拦截所有 console.warn 调用
   console.warn = function(...args: any[]) {
-    // 检查是否是 el-radio 相关的警告
     const firstArg = args[0]
     let shouldIgnore = false
     
+    // 检查是否是 el-radio 相关的警告
     if (typeof firstArg === 'string') {
       shouldIgnore = firstArg.includes('el-radio') && firstArg.includes('label act as value')
+      // 检查是否是 ECharts 雷达图的 alignTicks 警告
+      if (!shouldIgnore) {
+        shouldIgnore = firstArg.includes('[ECharts]') && 
+                       firstArg.includes('The ticks may be not readable') && 
+                       firstArg.includes('alignTicks')
+      }
     } else if (firstArg && typeof firstArg === 'object') {
       // 检查错误对象
       const errorMessage = firstArg.message || firstArg.toString() || String(firstArg)
       shouldIgnore = errorMessage.includes('el-radio') && errorMessage.includes('label act as value')
+      // 检查是否是 ECharts 雷达图的 alignTicks 警告
+      if (!shouldIgnore) {
+        shouldIgnore = errorMessage.includes('[ECharts]') && 
+                       errorMessage.includes('The ticks may be not readable') && 
+                       errorMessage.includes('alignTicks')
+      }
     }
     
     if (shouldIgnore) {
-      // 静默忽略这个警告（已在代码中使用 value 属性，这个警告可能来自 Element Plus 内部）
+      // 静默忽略这些警告（不影响功能）
       return
     }
     

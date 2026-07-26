@@ -2,12 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { EvaluationEntity } from '../database/entities/evaluation.entity';
+import { UserEntity } from '../database/entities/user.entity';
+import { PHOENIX_TABLE } from '../database/constants';
 
 @Injectable()
 export class EvaluationService {
   constructor(
     @InjectRepository(EvaluationEntity)
     private readonly evaluationRepository: Repository<EvaluationEntity>,
+    @InjectRepository(UserEntity)
+    private readonly userRepository: Repository<UserEntity>,
   ) {}
 
   /**
@@ -36,17 +40,49 @@ export class EvaluationService {
   }
 
   /**
-   * 获取某个功能的所有评估记录
+   * 获取某个功能的所有评估记录（联表查询用户真实姓名）
    */
-  async getEvaluationsByFunction(functionId: number): Promise<EvaluationEntity[]> {
-    return await this.evaluationRepository.find({
-      where: {
-        functionId,
-      },
-      order: {
-        evaluatedAt: 'DESC',
-      },
-    });
+  async getEvaluationsByFunction(functionId: number): Promise<(EvaluationEntity & { evaluatorRealName?: string })[]> {
+    const queryRunner = this.evaluationRepository.manager.connection.createQueryRunner();
+    try {
+      const results = await queryRunner.query(
+        `
+        SELECT 
+          e.id,
+          e."functionId" as "functionId",
+          e.evaluator,
+          e."evaluatedAt" as "evaluatedAt",
+          e."personMonths" as "personMonths",
+          e."outsourceCost" as "outsourceCost",
+          e.reason,
+          e.status,
+          e."createdAt" as "createdAt",
+          e."updatedAt" as "updatedAt",
+          u."realName" as "evaluatorRealName"
+        FROM ${PHOENIX_TABLE.EVALUATION} e
+        LEFT JOIN ${PHOENIX_TABLE.USER} u ON u.username = e.evaluator
+        WHERE e."functionId" = $1
+        ORDER BY e."evaluatedAt" DESC
+        `,
+        [functionId],
+      );
+
+      return results.map((row: any) => ({
+        id: row.id,
+        functionId: row.functionId,
+        evaluator: row.evaluator,
+        evaluatedAt: row.evaluatedAt,
+        personMonths: row.personMonths,
+        outsourceCost: row.outsourceCost,
+        reason: row.reason,
+        status: row.status,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        evaluatorRealName: row.evaluatorRealName || null,
+      }));
+    } finally {
+      await queryRunner.release();
+    }
   }
 
   /**
@@ -130,12 +166,54 @@ export class EvaluationService {
   }
 
   /**
-   * 根据 ID 获取评估记录
+   * 根据 ID 获取评估记录（联表查询用户真实姓名）
    */
-  async getEvaluationById(id: number): Promise<EvaluationEntity | null> {
-    return await this.evaluationRepository.findOne({
-      where: { id },
-    });
+  async getEvaluationById(id: number): Promise<(EvaluationEntity & { evaluatorRealName?: string }) | null> {
+    const queryRunner = this.evaluationRepository.manager.connection.createQueryRunner();
+    try {
+      const results = await queryRunner.query(
+        `
+        SELECT 
+          e.id,
+          e."functionId" as "functionId",
+          e.evaluator,
+          e."evaluatedAt" as "evaluatedAt",
+          e."personMonths" as "personMonths",
+          e."outsourceCost" as "outsourceCost",
+          e.reason,
+          e.status,
+          e."createdAt" as "createdAt",
+          e."updatedAt" as "updatedAt",
+          u."realName" as "evaluatorRealName"
+        FROM ${PHOENIX_TABLE.EVALUATION} e
+        LEFT JOIN ${PHOENIX_TABLE.USER} u ON u.username = e.evaluator
+        WHERE e.id = $1
+        LIMIT 1
+        `,
+        [id],
+      );
+
+      if (results.length === 0) {
+        return null;
+      }
+
+      const row = results[0];
+      return {
+        id: row.id,
+        functionId: row.functionId,
+        evaluator: row.evaluator,
+        evaluatedAt: row.evaluatedAt,
+        personMonths: row.personMonths,
+        outsourceCost: row.outsourceCost,
+        reason: row.reason,
+        status: row.status,
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt,
+        evaluatorRealName: row.evaluatorRealName || null,
+      };
+    } finally {
+      await queryRunner.release();
+    }
   }
 }
 

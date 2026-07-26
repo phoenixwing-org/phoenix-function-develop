@@ -1,5 +1,5 @@
 <template>
-  <PhoenixPage title="全景图" :attributes-expanded="attributesExpanded" :attributes-width="260" config-key="panorama-view"
+  <PhoenixPage title="全景图" pfd-primary-id="table" :attributes-expanded="attributesExpanded" :attributes-width="260" config-key="panorama-view"
     @update:attributes-expanded="attributesExpanded = $event">
     <template #titleActions>
       <el-select v-model="rowGroupBy" placeholder="行分类方式" size="small" style="width: 150px; margin-right: 10px;"
@@ -230,11 +230,11 @@
               <span>有 {{ (modificationStore as any).modificationCount }} 条未保存的修改</span>
               <div style="display: flex; gap: 8px;">
                 <el-button v-if="hasPermission('function.update')" type="primary" size="small"
-                  @click="handleSaveAllChanges" style="flex: 1;">
+                  @click="handleSaveAllChanges" :disabled="loading" style="flex: 1;">
                   保存所有修改
                 </el-button>
                 <el-button v-if="hasPermission('function.update')" type="danger" size="small"
-                  @click="handleRevertAllChanges" style="flex: 1;">
+                  @click="handleRevertAllChanges" :disabled="loading" style="flex: 1;">
                   撤销修改
                 </el-button>
               </div>
@@ -371,7 +371,7 @@
     <template #footer>
       <el-button @click="batchEvaluationDialogVisible = false">取消</el-button>
       <el-button v-if="hasPermission('evaluation.create')" type="primary" @click="handleBatchEvaluation"
-        :disabled="!batchEvaluationForm.reason?.trim()">
+        :loading="loading" :disabled="loading || !batchEvaluationForm.reason?.trim()">
         确定并继续保存
       </el-button>
     </template>

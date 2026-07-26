@@ -4,6 +4,7 @@ export interface Evaluation {
   id: number;
   functionId: number;
   evaluator: string;
+  evaluatorRealName?: string; // 评估人真实姓名（通过联表查询获取）
   evaluatedAt: string;
   personMonths?: number;
   outsourceCost?: number;

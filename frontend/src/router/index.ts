@@ -37,6 +37,11 @@ const router = createRouter({
   routes,
 });
 
+// 将router暴露到全局，供authStore使用
+if (typeof window !== 'undefined') {
+  (window as any).__ROUTER__ = router;
+}
+
 // 路由守卫
 router.beforeEach(async (to, _from, next) => {
   try {
@@ -45,7 +50,21 @@ router.beforeEach(async (to, _from, next) => {
     console.log(`[路由守卫] 导航到: ${targetPath}`, { from: _from?.path || '/', requiresAuth: to.meta?.requiresAuth })
     
     const authStore = useAuthStore();
-    const isAuthenticated = !!authStore.token;
+    
+    // 检查token是否过期
+    if (authStore.token) {
+      const isExpired = (authStore as any).checkAndHandleTokenExpired();
+      if (isExpired) {
+        console.log(`[路由守卫] Token已过期，重定向到登录页`)
+        // 如果不在登录页，跳转到登录页
+        if (to.path !== '/login') {
+          next('/login');
+          return;
+        }
+      }
+    }
+    
+    const isAuthenticated = !!authStore.token && !(authStore as any).isTokenExpired();
     
     console.log(`[路由守卫] 认证状态: ${isAuthenticated ? '已登录' : '未登录'}`)
     

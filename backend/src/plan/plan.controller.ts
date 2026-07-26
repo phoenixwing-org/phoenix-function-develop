@@ -1,10 +1,12 @@
-import { Controller, Get, Post, Body, Query, UseGuards, Headers, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Body, Query, UseGuards } from '@nestjs/common';
 import { FunctionService } from '../function/function.service';
 import { AuthGuard } from '../auth/guards/auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
 import { PermissionGuard } from '../auth/guards/permission.guard';
 import { Permissions } from '../auth/decorators/permissions.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import { UserEntity } from '../database/entities/user.entity';
 
 @Controller('api/plan')
 @UseGuards(AuthGuard) // 所有计划排期接口都需要认证
@@ -69,10 +71,10 @@ export class PlanController {
   @Permissions('plan.saveChanges')
   async saveChangeLogs(
     @Body() body: { logs: any[]; changeUser?: string },
-    @Headers('x-username') username?: string,
+    @CurrentUser() user: UserEntity,
   ) {
     try {
-      const { logs, changeUser } = body;
+      const { logs } = body;
       if (!logs || !Array.isArray(logs) || logs.length === 0) {
         return {
           code: 400,
@@ -81,11 +83,11 @@ export class PlanController {
         };
       }
 
-      // 获取变更人（优先使用请求体中的changeUser，其次使用请求头中的username）
-      const user = changeUser || username || '未知用户';
-
       // 保存变更日志到数据库
-      const result = await this.dataService.saveChangeLogs(logs, user);
+      const result = await this.dataService.saveChangeLogs(
+        logs,
+        user.username,
+      );
       return {
         code: 200,
         message: '保存变更日志成功',
@@ -140,5 +142,4 @@ export class PlanController {
     }
   }
 }
-
 

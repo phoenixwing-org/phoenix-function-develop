@@ -2,29 +2,34 @@
  * Markdown 工具函数
  * 使用 marked + highlight.js 实现轻量级 Markdown 渲染
  */
-import { marked } from 'marked';
+import { marked, Renderer, type Tokens } from 'marked';
 import hljs from 'highlight.js';
 import 'highlight.js/styles/github.min.css';
+
+const markdownRenderer = new Renderer();
+
+markdownRenderer.code = ({ text, lang }: Tokens.Code) => {
+  let highlightedCode: string;
+  if (lang && hljs.getLanguage(lang)) {
+    try {
+      highlightedCode = hljs.highlight(text, { language: lang }).value;
+    } catch (error) {
+      console.warn('代码高亮失败:', error);
+      highlightedCode = hljs.highlightAuto(text).value;
+    }
+  } else {
+    highlightedCode = hljs.highlightAuto(text).value;
+  }
+
+  const languageClass = lang ? ` class="language-${lang.replace(/[^\w-]/g, '')}"` : '';
+  return `<pre><code${languageClass}>${highlightedCode}</code></pre>\n`;
+};
 
 // 配置 marked 使用 highlight.js 进行代码高亮
 marked.setOptions({
   breaks: true, // 支持换行
   gfm: true, // 支持 GitHub Flavored Markdown
-  highlight: (code: string, lang: string) => {
-    if (lang && hljs.getLanguage(lang)) {
-      try {
-        return hljs.highlight(code, { language: lang }).value;
-      } catch (err) {
-        console.warn('代码高亮失败:', err);
-      }
-    }
-    // 如果没有指定语言或语言不支持，尝试自动检测
-    try {
-      return hljs.highlightAuto(code).value;
-    } catch (err) {
-      return code;
-    }
-  },
+  renderer: markdownRenderer,
 });
 
 /**
@@ -92,4 +97,3 @@ export const adjustHeadingLevels = (markdown: string): string => {
   
   return markdown; // 最小级别已经 >= 4，不需要调整
 };
-

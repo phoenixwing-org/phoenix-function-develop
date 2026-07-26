@@ -8,14 +8,26 @@ import { PermissionEntity } from '../database/entities/permission.entity';
 import { UserService } from '../user/user.service';
 import { AuthGuard } from './guards/auth.guard';
 import { RolesGuard } from './guards/roles.guard';
+import { PermissionGuard } from './guards/permission.guard';
 import { PermissionSyncService } from './permission-sync.service';
 import { PermissionSyncController } from './permission-sync.controller';
 
 @Module({
   imports: [TypeOrmModule.forFeature([FunctionEntity, UserEntity, PermissionEntity])],
   controllers: [AuthController, PermissionSyncController],
-  providers: [AuthService, UserService, AuthGuard, RolesGuard, PermissionSyncService],
-  exports: [AuthService, AuthGuard, RolesGuard], // 导出供其他模块使用
+  providers: [
+    AuthService,
+    UserService,
+    AuthGuard,
+    RolesGuard,
+    PermissionGuard,
+    PermissionSyncService,
+  ],
+  exports: [
+    AuthService,
+    AuthGuard,
+    RolesGuard,
+    PermissionGuard,
+  ], // 导出供其他模块使用
 })
 export class AuthModule {}
-

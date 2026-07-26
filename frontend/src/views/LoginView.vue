@@ -91,6 +91,8 @@ const loginFormRef = ref<FormInstance>();
 const loading = ref(false);
 const feishuLoading = ref(false);
 const allowedMethods = ref<string[]>(['normal']); // 默认允许普通登录
+// 全局标记：是否正在处理飞书登录（防止同时处理多个不同的授权码）
+const isProcessingFeishuLogin = ref(false);
 
 // 系统标题（使用公司名）
 const systemTitle = computed(() => {
@@ -132,6 +134,51 @@ onMounted(async () => {
   if (loginFormRef.value) {
     loginFormRef.value.clearValidate();
   }
+  
+  // 检查是否是飞书回调（URL中有code参数）
+  const urlParams = new URLSearchParams(window.location.search);
+  const code = urlParams.get('code');
+  if (code && allowFeishuLogin.value) {
+    // 全局检查：如果正在处理其他授权码，等待或跳过
+    if (isProcessingFeishuLogin.value) {
+      console.log('[飞书登录] 正在处理其他授权码，跳过当前code');
+      // 清除URL参数，避免刷新时重复处理
+      window.history.replaceState({}, '', window.location.pathname);
+      return;
+    }
+    
+    // 检查是否已经处理过这个code（避免重复处理）
+    const processedCodeKey = `feishu_code_processed_${code}`;
+    const isProcessed = sessionStorage.getItem(processedCodeKey);
+    
+    if (isProcessed) {
+      // 已经处理过，直接清除URL参数
+      console.log('[飞书登录] 检测到已处理的code，跳过重复处理');
+      window.history.replaceState({}, '', window.location.pathname);
+      return;
+    }
+    
+    // 标记code正在处理
+    sessionStorage.setItem(processedCodeKey, 'true');
+    // 设置过期时间（5分钟后自动清除标记，允许重新使用）
+    setTimeout(() => {
+      sessionStorage.removeItem(processedCodeKey);
+    }, 5 * 60 * 1000);
+    
+    // 设置全局处理标记
+    isProcessingFeishuLogin.value = true;
+    
+    try {
+      // 飞书回调，自动完成登录
+      await handleFeishuCallback(code);
+    } finally {
+      // 清除全局处理标记
+      isProcessingFeishuLogin.value = false;
+    }
+    
+    // 清除URL中的code参数，避免刷新时重复处理
+    window.history.replaceState({}, '', window.location.pathname);
+  }
 });
 
 // 加载允许的登录方式
@@ -163,13 +210,13 @@ const handleLoginSuccess = async (user: any) => {
   (authStore as any).setToken(user.token);
   if (user.user) {
     (authStore as any).setUser(user.user);
-    // 从后端获取权限列表
-    await (authStore as any).fetchPermissions();
+    // 从后端获取权限列表（强制刷新，清除缓存）
+    await (authStore as any).fetchPermissions(true);
   } else {
     // 兼容旧代码
     (authStore as any).setUsername(user.username || loginForm.username.trim());
-    // 如果没有用户信息，也尝试获取权限（可能只有 username）
-    await (authStore as any).fetchPermissions();
+    // 如果没有用户信息，也尝试获取权限（可能只有 username）（强制刷新）
+    await (authStore as any).fetchPermissions(true);
   }
 
   // 根据用户状态跳转
@@ -215,18 +262,111 @@ const handleLogin = async () => {
   });
 };
 
-// 飞书登录
+// 飞书登录 - 跳转到飞书授权页面
 const handleFeishuLogin = async () => {
+  // 防止重复点击：如果正在处理中，直接返回
+  if (feishuLoading.value) {
+    console.log('[飞书登录] 正在处理中，忽略重复点击');
+    return;
+  }
+  
   feishuLoading.value = true;
   try {
-    // TODO: 实现飞书 OAuth 流程
-    // 1. 跳转到飞书授权页面
-    // 2. 获取 code
-    // 3. 调用后端接口
-    message.warning('飞书登录功能待实现');
+    // 获取飞书应用ID（从环境变量或后端配置获取）
+    // 注意：飞书应用ID需要配置在飞书开放平台，这里暂时从环境变量读取
+    // 如果环境变量没有配置，可以从后端获取（需要新增接口）
+    const appId = import.meta.env.VITE_FEISHU_APP_ID;
+    
+    if (!appId) {
+      message.error('飞书应用ID未配置，请联系管理员');
+      feishuLoading.value = false;
+      return;
+    }
+    
+    // 构建回调地址
+    // 如果配置了 VITE_FEISHU_REDIRECT_URI，使用配置的值；否则使用当前页面的完整URL
+    const redirectUri = import.meta.env.VITE_FEISHU_REDIRECT_URI 
+      ? encodeURIComponent(import.meta.env.VITE_FEISHU_REDIRECT_URI)
+      : encodeURIComponent(window.location.origin + window.location.pathname);
+    
+    // 生成随机state用于防止CSRF攻击
+    const state = Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+    sessionStorage.setItem('feishu_oauth_state', state);
+    
+    // 跳转到飞书授权页面
+    const authUrl = `https://open.feishu.cn/open-apis/authen/v1/index?app_id=${appId}&redirect_uri=${redirectUri}&state=${state}`;
+    window.location.href = authUrl;
+    
+    // 注意：这里不会执行到 finally，因为页面会跳转
+    // 但如果跳转失败，会在 catch 中处理
   } catch (error: any) {
     const errorMessage = error.response?.data?.message || error.message || '飞书登录失败';
     message.error(errorMessage);
+    feishuLoading.value = false;
+  }
+};
+
+// 处理飞书回调（从URL参数中获取code并完成登录）
+const handleFeishuCallback = async (code: string) => {
+  // 防止重复处理：如果正在处理中，直接返回
+  if (feishuLoading.value) {
+    console.log('[飞书登录] 回调处理中，忽略重复调用');
+    return;
+  }
+  
+  feishuLoading.value = true;
+  try {
+    // 验证state（防止CSRF攻击）
+    const urlParams = new URLSearchParams(window.location.search);
+    const state = urlParams.get('state');
+    const savedState = sessionStorage.getItem('feishu_oauth_state');
+    
+    if (state && savedState && state !== savedState) {
+      message.error('授权验证失败，请重试');
+      sessionStorage.removeItem('feishu_oauth_state');
+      // 清除URL中的code参数
+      window.history.replaceState({}, '', window.location.pathname);
+      feishuLoading.value = false;
+      return;
+    }
+    
+    // 清除state
+    sessionStorage.removeItem('feishu_oauth_state');
+    
+    // 调用后端接口完成登录
+    const res = await authApi.feishuLogin(code);
+    if (res.data.code === 200 && res.data.data) {
+      await handleLoginSuccess({
+        token: res.data.data.token,
+        user: res.data.data.user,
+      });
+      // 清除URL中的code参数（成功时）
+      window.history.replaceState({}, '', window.location.pathname);
+    } else {
+      const errorMsg = res.data.message || '飞书登录失败';
+      // 检查是否是授权码过期
+      if (errorMsg.includes('过期') || errorMsg.includes('expired') || errorMsg.includes('invalid') || errorMsg.includes('无效')) {
+        message.error('授权码已过期，请重新点击飞书登录');
+      } else {
+        message.error(errorMsg);
+      }
+      // 清除URL中的code参数（失败时也要清除，避免重复使用）
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  } catch (error: any) {
+    const errorMessage = error.response?.data?.message || error.message || '飞书登录失败';
+    
+    // 检查是否是授权码过期或网络错误
+    if (errorMessage.includes('过期') || errorMessage.includes('expired') || errorMessage.includes('invalid') || errorMessage.includes('无效')) {
+      message.error('授权码已过期，请重新点击飞书登录');
+    } else if (errorMessage.includes('网络') || errorMessage.includes('timeout') || errorMessage.includes('网络连接异常')) {
+      message.error('网络连接异常，请稍后重试');
+    } else {
+      message.error(errorMessage);
+    }
+    
+    // 清除URL中的code参数（失败时也要清除，避免重复使用）
+    window.history.replaceState({}, '', window.location.pathname);
   } finally {
     feishuLoading.value = false;
   }

@@ -1,28 +1,10 @@
 <template>
-  <PhoenixPage title="PMS - 项目排期管理" :attributes-expanded="attributesExpanded" :attributes-width="320"
+  <PhoenixPage title="PMS - 项目排期管理" pfd-primary-id="pms" :attributes-expanded="attributesExpanded" :attributes-width="320"
     config-key="pms-view" @update:attributes-expanded="attributesExpanded = $event">
-
-    <template #titleCenter>
-      <div class="header-search-toolbar">
-        <el-input v-model="searchKeyword" placeholder="搜索功能名称" style="width: 300px; margin-right: 10px;" clearable
-          @input="loadGanttData" />
-        <el-select v-model="filters.developGroup" placeholder="开发分组" clearable style="width: 150px; margin-right: 10px;"
-          @change="loadGanttData">
-          <el-option v-for="item in developGroupOptions" :key="item" :label="item" :value="item" />
-        </el-select>
-        <el-select v-model="filters.targetYears" multiple placeholder="年份" clearable
-          style="width: 150px; margin-right: 10px;" @change="handleFilterChange">
-          <el-option v-for="year in targetYearOptions" :key="year" :label="`${year}年`" :value="year" />
-        </el-select>
-        <el-date-picker v-model="dateRange" type="daterange" range-separator="至" start-placeholder="开始日期"
-          end-placeholder="结束日期" format="YYYY-MM-DD" value-format="YYYY-MM-DD" @change="handleDateRangeChange"
-          style="width: 300px;" />
-      </div>
-    </template>
 
     <template #titleActions>
       <RefreshButton @click="handleRefresh" permission="plan.view" />
-      <el-button v-if="hasPermission('excel.export')" type="primary" @click="exportGanttData">
+      <el-button v-if="hasPermission('excel.export')" size="small" type="primary" @click="exportGanttData">
         <el-icon>
           <Download />
         </el-icon>
@@ -31,16 +13,30 @@
     </template>
 
     <template #main>
-      <!-- 视图切换按钮行 -->
       <div class="gantt-wrapper">
-        <div class="view-type-bar">
-          <el-radio-group v-model="viewType" size="small" @change="handleViewTypeChange">
-            <el-radio-button label="month">月视图</el-radio-button>
-            <el-radio-button label="year">年视图</el-radio-button>
-          </el-radio-group>
-          <div class="scroll-controls">
-            <el-button type="default" size="small" :icon="ArrowLeft" @click="scrollLeft" title="向左滚动" />
-            <el-button type="default" size="small" :icon="ArrowRight" @click="scrollRight" title="向右滚动" />
+        <div class="pfd-pms-filter-bar" aria-label="项目排期筛选与视图控制">
+          <div class="pfd-pms-filter-fields">
+            <el-input v-model="searchKeyword" class="pfd-pms-filter-search" placeholder="搜索功能名称" clearable
+              @input="loadGanttData" />
+            <el-select v-model="filters.developGroup" placeholder="开发分组" clearable @change="loadGanttData">
+              <el-option v-for="item in developGroupOptions" :key="item" :label="item" :value="item" />
+            </el-select>
+            <el-select v-model="filters.targetYears" multiple placeholder="年份" clearable @change="handleFilterChange">
+              <el-option v-for="year in targetYearOptions" :key="year" :label="`${year}年`" :value="year" />
+            </el-select>
+            <el-date-picker v-model="dateRange" type="daterange" range-separator="至" start-placeholder="开始日期"
+              end-placeholder="结束日期" format="YYYY-MM-DD" value-format="YYYY-MM-DD"
+              @change="handleDateRangeChange" />
+          </div>
+          <div class="pfd-pms-view-controls">
+            <el-radio-group v-model="viewType" size="small" @change="handleViewTypeChange">
+              <el-radio-button label="month">月视图</el-radio-button>
+              <el-radio-button label="year">年视图</el-radio-button>
+            </el-radio-group>
+            <div class="scroll-controls">
+              <el-button type="default" size="small" :icon="ArrowLeft" @click="scrollLeft" title="向左滚动" />
+              <el-button type="default" size="small" :icon="ArrowRight" @click="scrollRight" title="向右滚动" />
+            </div>
           </div>
         </div>
         <div class="gantt-container">
