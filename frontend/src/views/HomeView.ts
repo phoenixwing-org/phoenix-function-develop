@@ -1,5 +1,12 @@
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue';
 import { ElMessageBox } from 'element-plus';
+import type {
+  PnwNavigationNode,
+  PnwBottomPanelTab,
+  PnwViewBlockComponentContributions,
+} from 'phoenix-wing';
+import PfdPrimaryPanel from '../components/PfdPrimaryPanel.vue';
+import PfdBottomPanel from '../components/PfdBottomPanel.vue';
 import { useFunctionStore } from '../stores/functionStore';
 import { useConfigStore } from '../stores/configStore';
 import { useTabStore } from '../stores/tabStore';
@@ -27,12 +34,16 @@ export function useHomeView() {
   const outputStore = useOutputStore();
   const router = useRouter();
   const {
+    pfdLayoutState,
+    pfdPresentation,
+    pfdRibbonAppearance,
+    pfdTreeCollapsed,
+    pfdTreeAppearance,
+    pfdColorScheme,
+    pfdTabBarPlacement,
+    pfdDisplaySettingsPositions,
+    pfdExpandedNodeIds,
     pfdPrimaryOpen,
-    pfdBottomOpen,
-    pfdPrimaryWidth,
-    pfdBottomHeight,
-    pfdTogglePrimary,
-    pfdToggleBottom,
   } = usePfdWorkbenchLayout();
 
   const canAccessTab = (tab?: PfdWorkbenchPageDefinition) => {
@@ -72,6 +83,48 @@ export function useHomeView() {
     })),
   );
 
+  const pfdNavigationNodes = computed<readonly PnwNavigationNode[]>(() =>
+    pfdRibbonTabs.value.map((ribbonTab, ribbonIndex) => ({
+      id: ribbonTab.id,
+      label: ribbonTab.label,
+      shortLabel: ribbonTab.label,
+      order: ribbonIndex,
+      children: pfdAccessiblePages.value
+        .filter((page) => page.ribbonTab === ribbonTab.id)
+        .map((page, pageIndex) => ({
+          id: page.id,
+          label: page.label,
+          icon: page.icon,
+          order: pageIndex,
+        })),
+    })),
+  );
+
+  const pfdActiveBottomTabId = ref('output');
+  const pfdBottomTabs = computed<readonly PnwBottomPanelTab[]>(() => [{
+    id: 'output',
+    label: '运行日志',
+    count: outputStore.outputLines.length,
+  }]);
+
+  /**
+   * Wing 由动态组件贡献自动解析 Block 可用性与 Bottom 页签；页面切换不会
+   * 重建全局日志组件，因而底栏显隐和日志状态始终属于整个 Function 会话。
+   */
+  const pfdWorkbenchViewBlocks = computed<PnwViewBlockComponentContributions>(() => ({
+    primary: {
+      component: PfdPrimaryPanel,
+      props: {
+        pages: pfdPrimaryPages.value,
+        activePageId: activeTab.value,
+      },
+    },
+    bottom: {
+      component: PfdBottomPanel,
+      tabs: pfdBottomTabs.value,
+    },
+  }));
+
   const systemTitle = computed(() => {
     let companyName = '';
     try {
@@ -94,27 +147,15 @@ export function useHomeView() {
 
   const activeTab = computed(() => tabStore.activeTab);
 
-  const pfdRibbonGroups = computed(() => {
-    const grouped = new Map<string, PfdWorkbenchPageDefinition[]>();
-    for (const page of pfdAccessiblePages.value) {
-      if (page.ribbonTab !== activeRibbonTab.value) continue;
-      const items = grouped.get(page.ribbonGroup) ?? [];
-      items.push(page);
-      grouped.set(page.ribbonGroup, items);
-    }
-
-    return [...grouped.entries()].map(([label, items], index) => ({
-      id: `${activeRibbonTab.value}-${index + 1}`,
-      label,
-      items: items.map((page) => ({
-        pageId: page.id,
-        label: page.label,
-        icon: page.icon,
-        active: activeTab.value === page.id,
-        disabled: false,
-        title: page.label,
-      })),
-    }));
+  /**
+   * Shell 的模块标签和 Ribbon 都使用同一棵 Wing Navigation Tree。
+   * 切换模块但尚未打开该模块页面时，保持已打开页面不变，仅切换 Ribbon 内容。
+   */
+  const pfdActiveNavigationNodeId = computed(() => {
+    const activePage = PfdWorkbenchPageMap.get(activeTab.value);
+    return activePage?.ribbonTab === activeRibbonTab.value
+      ? activeTab.value
+      : activeRibbonTab.value;
   });
 
   const pfdWorkbenchTabs = computed(() =>
@@ -181,6 +222,12 @@ export function useHomeView() {
 
     activeRibbonTab.value = tabConfig.ribbonTab;
     tabStore.showTab(tabName);
+  };
+
+  const handleRibbonModuleSelect = (moduleId: string) => {
+    if (pfdRibbonTabs.value.some((tab) => tab.id === moduleId)) {
+      activeRibbonTab.value = moduleId as PfdRibbonTabId;
+    }
   };
 
   const handleTabRemove = async (tabName: string) => {
@@ -286,8 +333,6 @@ export function useHomeView() {
   return {
     // 状态
     authStore,
-    pfdRibbonTabs,
-    pfdRibbonGroups,
     pfdWorkbenchTabs,
     pfdVisiblePages,
     pfdUserLabel,
@@ -297,19 +342,27 @@ export function useHomeView() {
     pfdLogCount,
     pfdModificationCount,
     pfdPrimaryOpen,
-    pfdBottomOpen,
-    pfdPrimaryWidth,
-    pfdBottomHeight,
+    pfdLayoutState,
+    pfdPresentation,
+    pfdRibbonAppearance,
+    pfdTreeCollapsed,
+    pfdTreeAppearance,
+    pfdColorScheme,
+    pfdTabBarPlacement,
+    pfdDisplaySettingsPositions,
+    pfdExpandedNodeIds,
+    pfdNavigationNodes,
+    pfdActiveNavigationNodeId,
+    pfdWorkbenchViewBlocks,
+    pfdActiveBottomTabId,
     systemTitle,
     activeTab,
-    activeRibbonTab,
 
     // 方法
     handleTabClick,
     handleHeaderTabClose,
     handleCloseAllTabs,
     handleLogout,
-    pfdTogglePrimary,
-    pfdToggleBottom,
+    handleRibbonModuleSelect,
   };
 }

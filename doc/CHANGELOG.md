@@ -1,5 +1,19 @@
 # 变更记录
 
+## 0.2.1 - 2026-07-31
+
+### Wing 0.6.0 工作台 Layout
+
+- 升级 `phoenix-wing` 至 `0.6.0`，使用公开根入口的 `PnwWorkbenchShell` 和受控 `layoutState` 管理 Primary、Bottom、Footer 及尺寸边界。
+- 移除 Function 对 Primary/Bottom 的手写显隐、伸缩容器和局部 Footer 开关；Wing 外壳负责面板尺寸、窄屏与 Footer 控件。
+- Bottom 作为 Function 工作台级全局区域登记：任意页面均共用同一个开闭状态，页面切换不会重置或关闭日志。
+- 保留既有 Ribbon、权限过滤、页签状态、`PhoenixPage` Primary Teleport、业务接口和 PostgreSQL 数据结构。
+
+### 版本与验证
+
+- 根目录、前端和后端 manifest 统一升级至 `0.2.1`；前端锁文件精确解析 `phoenix-wing@0.6.0`。
+- 已完成前端类型检查、回归测试和生产构建；交互浏览器回归应覆盖 Footer Bottom 开关、切页保持性及窄屏布局。
+
 ## 0.2.0 - 2026-07-26
 
 ### 工作台与界面

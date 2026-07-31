@@ -1,37 +1,46 @@
 <template>
-  <div class="home-view">
-    <PfdAppToolbar
-      v-model:active-ribbon-tab="activeRibbonTab"
-      :title="systemTitle"
-      :ribbon-tabs="pfdRibbonTabs"
-      :workbench-tabs="pfdWorkbenchTabs"
-      :active-workbench-tab="activeTab"
-      :user-label="pfdUserLabel"
-      :primary-open="pfdPrimaryOpen"
-      @select-workbench-tab="handleTabClick"
-      @close-workbench-tab="handleHeaderTabClose"
-      @close-all-workbench-tabs="handleCloseAllTabs"
-      @toggle-primary="pfdTogglePrimary"
-      @logout="handleLogout"
-    />
+  <PnwWorkbenchShell
+    v-model:layout-state="pfdLayoutState"
+    v-model:active-bottom-tab-id="pfdActiveBottomTabId"
+    v-model:presentation="pfdPresentation"
+    v-model:ribbon-appearance="pfdRibbonAppearance"
+    v-model:tree-collapsed="pfdTreeCollapsed"
+    v-model:tree-appearance="pfdTreeAppearance"
+    v-model:color-scheme="pfdColorScheme"
+    v-model:tab-bar-placement="pfdTabBarPlacement"
+    v-model:display-settings-positions="pfdDisplaySettingsPositions"
+    v-model:expanded-node-ids="pfdExpandedNodeIds"
+    class="home-view"
+    :class="{ dark: pfdColorScheme === 'dark' }"
+    :nodes="pfdNavigationNodes"
+    :active-node-id="pfdActiveNavigationNodeId"
+    :view-blocks="pfdWorkbenchViewBlocks"
+    :tabs="pfdWorkbenchTabs"
+    :active-tab-id="activeTab"
+    :can-close-all-tabs="pfdWorkbenchTabs.length > 0"
+    :brand-title="systemTitle"
+    header-aria-label="Function 工作台页眉"
+    activity-aria-label="Function Ribbon"
+    @select-module="handleRibbonModuleSelect"
+    @activate="handleTabClick"
+    @select-tab="handleTabClick"
+    @close-tab="handleHeaderTabClose"
+    @close-all-tabs="handleCloseAllTabs"
+  >
+    <template #header-actions>
+      <div class="pfd-workbench-account">
+        <span class="pfd-workbench-user" :title="pfdUserLabel">
+          <el-icon><User /></el-icon>
+          <span>{{ pfdUserLabel }}</span>
+        </span>
+        <el-button text size="small" type="danger" title="退出登录" @click="handleLogout">
+          <el-icon><SwitchButton /></el-icon>
+          <span>退出</span>
+        </el-button>
+      </div>
+    </template>
 
-    <PfdRibbonPanel
-      v-if="(authStore as any).isActive"
-      :groups="pfdRibbonGroups"
-      @open="handleTabClick"
-    />
-
-    <div class="pfd-workbench-shell">
-      <PfdPrimaryPanel
-        v-model:width="pfdPrimaryWidth"
-        :open="pfdPrimaryOpen"
-        :pages="pfdPrimaryPages"
-        :active-page-id="activeTab"
-      />
-
-      <div class="pfd-workbench-main">
-        <el-container class="pfd-home-content">
-          <el-main>
+    <div class="pfd-home-content">
         <!-- 待审批用户提示 -->
         <div v-if="(authStore as any).isPending" class="pending-warning">
           <el-alert title="账号待审批" type="warning" :closable="false" show-icon>
@@ -71,43 +80,36 @@
             />
           </el-tab-pane>
         </el-tabs>
-          </el-main>
-        </el-container>
-
-        <PfdBottomPanel
-          v-model:height="pfdBottomHeight"
-          :open="pfdBottomOpen"
-          @close="pfdToggleBottom"
-        />
-      </div>
     </div>
 
-    <PfdStatusBar
-      :page-label="pfdActivePageLabel"
-      :primary-open="pfdPrimaryOpen"
-      :bottom-open="pfdBottomOpen"
-      :log-count="pfdLogCount"
-      :modification-count="pfdModificationCount"
-      @toggle-primary="pfdTogglePrimary"
-      @toggle-bottom="pfdToggleBottom"
-    />
-  </div>
+    <!-- Primary 关闭时保留 Teleport 宿主；重新打开后页面会绑定到 Wing 新建的 Primary Block。 -->
+    <div v-show="!pfdPrimaryOpen" class="pfd-primary-fallback-host" aria-hidden="true">
+      <div
+        v-for="page in pfdPrimaryPages"
+        :id="`pfd-primary-${page.id}`"
+        :key="page.id"
+      />
+    </div>
+
+    <template #footer>
+      <PfdStatusBar
+        :page-label="pfdActivePageLabel"
+        :log-count="pfdLogCount"
+        :modification-count="pfdModificationCount"
+      />
+    </template>
+  </PnwWorkbenchShell>
 </template>
 
 <script setup lang="ts">
-import { Document } from '@element-plus/icons-vue';
-import PfdAppToolbar from '../components/PfdAppToolbar.vue';
-import PfdRibbonPanel from '../components/PfdRibbonPanel.vue';
-import PfdPrimaryPanel from '../components/PfdPrimaryPanel.vue';
-import PfdBottomPanel from '../components/PfdBottomPanel.vue';
+import { Document, SwitchButton, User } from '@element-plus/icons-vue';
+import { PnwWorkbenchShell } from 'phoenix-wing';
 import PfdStatusBar from '../components/PfdStatusBar.vue';
 import { pfdResolveWorkbenchComponent } from '../config/PfdWorkbenchBindings';
 import { useHomeView } from './HomeView';
 
 const {
   authStore,
-  pfdRibbonTabs,
-  pfdRibbonGroups,
   pfdWorkbenchTabs,
   pfdVisiblePages,
   pfdUserLabel,
@@ -116,19 +118,27 @@ const {
   pfdLogCount,
   pfdModificationCount,
   pfdPrimaryOpen,
-  pfdBottomOpen,
-  pfdPrimaryWidth,
-  pfdBottomHeight,
+  pfdLayoutState,
+  pfdPresentation,
+  pfdRibbonAppearance,
+  pfdTreeCollapsed,
+  pfdTreeAppearance,
+  pfdColorScheme,
+  pfdTabBarPlacement,
+  pfdDisplaySettingsPositions,
+  pfdExpandedNodeIds,
+  pfdNavigationNodes,
+  pfdActiveNavigationNodeId,
+  pfdWorkbenchViewBlocks,
+  pfdActiveBottomTabId,
   systemTitle,
   activeTab,
-  activeRibbonTab,
   pfdGetPageProps,
   handleTabClick,
   handleHeaderTabClose,
   handleCloseAllTabs,
   handleLogout,
-  pfdTogglePrimary,
-  pfdToggleBottom,
+  handleRibbonModuleSelect,
 } = useHomeView();
 
 </script>

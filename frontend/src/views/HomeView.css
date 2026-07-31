@@ -1,53 +1,46 @@
 .home-view {
-  display: flex;
-  flex-direction: column;
   width: 100%;
   height: 100vh;
   margin: 0;
   padding: 0;
   overflow: hidden;
-  background: #f4f7fb;
-}
-
-.pfd-workbench-shell {
-  display: flex;
-  flex: 1 1 auto;
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.pfd-workbench-main {
-  display: flex;
-  flex: 1 1 auto;
-  flex-direction: column;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  background: #ffffff;
 }
 
 .pfd-home-content {
-  flex: 1 1 auto;
-  width: 100%;
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-}
-
-.home-view :deep(.el-main) {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   width: 100%;
   min-width: 0;
   min-height: 0;
-  height: 100%;
-  max-height: 100%;
-  padding: 0;
   overflow: hidden;
-  background: #ffffff;
+}
+
+.pfd-primary-fallback-host {
+  display: none;
+}
+
+.pfd-workbench-account {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 10px;
+  color: var(--pfd-workbench-muted, #64748b);
+}
+
+.pfd-workbench-user {
+  display: flex;
+  align-items: center;
+  max-width: 150px;
+  gap: 5px;
+  padding: 4px 7px;
+  font-size: 12px;
+}
+
+.pfd-workbench-user > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .home-view :deep(.el-tabs) {
@@ -106,5 +99,5 @@
   padding: 40px;
   background:
     radial-gradient(circle at 50% 15%, rgba(37, 99, 235, 0.08), transparent 34%),
-    #f8faff;
+    var(--pfd-workbench-bg, #f8faff);
 }

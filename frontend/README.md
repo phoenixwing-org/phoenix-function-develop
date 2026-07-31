@@ -1,8 +1,8 @@
 # Phoenix Function Develop Frontend
 
-当前版本：`0.2.0`
+当前版本：`0.2.1`
 
-Vue 3 + TypeScript 前端。界面工作台基于 `phoenix-wing@0.5.1`：Ribbon 提供功能入口，Workbench 管理打开页签，页面属性进入左侧 Primary，运行记录位于下方，编辑功能使用 Wing 抽屉宿主。
+Vue 3 + TypeScript 前端。界面工作台基于 `phoenix-wing@0.6.0`：Wing 的受控 Layout 管理 Ribbon、页签、Primary、Bottom 和 Footer；Bottom 状态属于整个 Function 工作台，切换页面不会改变其开闭状态。编辑功能继续使用 Wing 抽屉宿主。
 
 ## 开发与验证
 

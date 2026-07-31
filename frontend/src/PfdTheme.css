@@ -1,0 +1,256 @@
+/* SPDX-FileCopyrightText: 2026 The Phoenix Contributors */
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/*
+ * Wing owns the workbench colour tokens.  Element Plus uses the `.dark`
+ * ancestor for its variable palette, so HomeView adds that class only when
+ * the persisted Wing colour scheme is explicitly dark.
+ */
+.pnw-workbench-layout {
+  --pfd-workbench-bg: var(--pnw-workbench-bg, var(--pnw-workbench-default-bg));
+  --pfd-workbench-surface: var(--pnw-workbench-surface, var(--pnw-workbench-default-surface));
+  --pfd-workbench-text: var(--pnw-workbench-text, var(--pnw-workbench-default-text));
+  --pfd-workbench-muted: var(--pnw-workbench-muted, var(--pnw-workbench-default-muted));
+  --pfd-workbench-border: var(--pnw-workbench-border, var(--pnw-workbench-default-border));
+}
+
+.pnw-workbench-layout.dark {
+  --el-bg-color-page: var(--pfd-workbench-bg);
+  --el-bg-color: var(--pfd-workbench-surface);
+  --el-bg-color-overlay: var(--pfd-workbench-surface);
+  --el-fill-color-blank: var(--pfd-workbench-surface);
+  --el-border-color: var(--pfd-workbench-border);
+  --el-border-color-light: var(--pfd-workbench-border);
+  --el-text-color-primary: var(--pfd-workbench-text);
+  --el-text-color-regular: var(--pfd-workbench-text);
+  --el-text-color-secondary: var(--pfd-workbench-muted);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] .el-table,
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] .el-table__inner-wrapper,
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] .el-table tr,
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] .el-table th.el-table__cell,
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] .el-table td.el-table__cell {
+  background: var(--pfd-workbench-surface);
+}
+
+/* Shared legacy page primitives.  Keep these scoped to the dark workbench so
+ * the established light presentation remains unchanged. */
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] .pagination-container,
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] .remark-content,
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] .requirement-detail-readonly :is(.el-textarea__inner),
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] .requirement-detail-preview :is(pre, table th, table tr:nth-child(2n)),
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] .requirement-detail-preview code {
+  background-color: var(--pfd-workbench-bg);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .section-title,
+  .section-header h3,
+  .attributes-panel h3,
+  .stat-value,
+  .requirement-detail-preview
+) {
+  color: var(--pfd-workbench-text);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .card-id,
+  .section-hint,
+  .section-content,
+  .collapse-icon,
+  .stat-label,
+  .filter-label,
+  .filter-control-label,
+  .hint-text,
+  .requirement-detail-preview blockquote
+) {
+  color: var(--pfd-workbench-muted);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .requirement-detail-preview h1,
+  .requirement-detail-preview h2,
+  .requirement-detail-preview table th,
+  .requirement-detail-preview table td
+) {
+  border-color: var(--pfd-workbench-border);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .section-header:hover,
+  .column-header-draggable:hover
+) {
+  background-color: color-mix(in srgb, var(--pfd-workbench-surface) 80%, var(--pfd-workbench-muted) 20%);
+}
+
+/* Panorama is a business canvas rather than an Element Plus table. */
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .table-wrapper,
+  .group-table,
+  .group-table th,
+  .group-table td
+) {
+  border-color: var(--pfd-workbench-border);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .group-table,
+  .cell,
+  .modified-item
+) {
+  background-color: var(--pfd-workbench-surface);
+  color: var(--pfd-workbench-text);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .legend,
+  .sticky-header,
+  .col-header,
+  .sticky-corner,
+  .modified-items-list
+) {
+  background-color: var(--pfd-workbench-bg);
+  color: var(--pfd-workbench-text);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .first-column-header,
+  .first-column-cell,
+  .group-table tbody tr:hover .sticky-left
+) {
+  background-color: color-mix(in srgb, var(--pfd-workbench-bg) 78%, #3b82f6 22%) !important;
+  color: var(--pfd-workbench-text);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .config-label,
+  .legend-title,
+  .setting-label,
+  .field-change,
+  .empty-cell
+) {
+  color: var(--pfd-workbench-muted);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] .el-alert--info.is-light {
+  background-color: color-mix(in srgb, var(--pfd-workbench-surface) 82%, #60a5fa 18%);
+  color: var(--pfd-workbench-text);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] .el-alert--info.is-light :is(
+  .el-alert__title,
+  .el-alert__description,
+  .el-alert__content
+) {
+  color: var(--pfd-workbench-text);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] .stat-item {
+  border-color: var(--pfd-workbench-border);
+}
+
+/* Annual plan timeline and history cards are custom business surfaces. */
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .timeline-header,
+  .plan-name-header,
+  .timeline-header-cell,
+  .month-label,
+  .sticky-header,
+  .col-header,
+  .sticky-corner
+) {
+  background-color: var(--pfd-workbench-bg);
+  color: var(--pfd-workbench-text);
+  border-color: var(--pfd-workbench-border);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .plan-name-cell,
+  .period-cell,
+  .change-log-item
+) {
+  background-color: var(--pfd-workbench-surface);
+  color: var(--pfd-workbench-text);
+  border-color: var(--pfd-workbench-border);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .timeline-month,
+  .month-label,
+  .month-periods,
+  .plan-row,
+  .plan-name-cell,
+  .period-grid-month,
+  .period-grid-line,
+  .resize-handle::after
+) {
+  border-color: var(--pfd-workbench-border);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .plan-name,
+  .change-log-title
+) {
+  color: var(--pfd-workbench-text);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .change-time,
+  .field-name,
+  .old-value,
+  .record-count
+) {
+  color: var(--pfd-workbench-muted);
+}
+
+/* PMS owns a virtual Gantt canvas, so it does not inherit Element Plus table
+ * variables by itself. */
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .gantt-container,
+  .date-cell,
+  .task-name
+) {
+  background: var(--pfd-workbench-surface);
+  color: var(--pfd-workbench-text);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .gantt-header,
+  .task-name-header,
+  .pfd-pms-filter-bar,
+  .date-cell.weekend,
+  .timeline .date-cell.weekend
+) {
+  background: var(--pfd-workbench-bg);
+  color: var(--pfd-workbench-text);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .gantt-header,
+  .task-name-header,
+  .date-cell,
+  .gantt-row,
+  .task-name,
+  .timeline .date-cell
+) {
+  border-color: var(--pfd-workbench-border);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .date-week,
+  .date-year-small,
+  .date-month-small,
+  .legend-label
+) {
+  color: var(--pfd-workbench-muted);
+}
+
+.pnw-workbench-layout[data-pnw-color-scheme='dark'] :is(
+  .gantt-row:hover,
+  .gantt-row:hover .task-name,
+  .date-cell-year:hover,
+  .date-cell-month:hover
+) {
+  background-color: color-mix(in srgb, var(--pfd-workbench-surface) 80%, #60a5fa 20%) !important;
+}
