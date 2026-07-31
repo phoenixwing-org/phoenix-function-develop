@@ -1,12 +1,12 @@
 # Phoenix软件开发评估系统
 
-当前版本：`0.2.0`（2026-07-26）
+当前版本：`0.2.1`（2026-07-31）
 
 ## 项目概述
 
 本项目用于管理和展示软件开发评估系统的数据，支持从Excel文件导入数据，前端进行增删改查操作，并以多种视图方式展示。
 
-`0.2.0` 完成 Phoenix Wing 工作台集成：Ribbon、页签工作台、左侧 Primary、下方运行日志、Footer 与编辑抽屉统一到同一外壳；业务 API、权限、PostgreSQL 表结构和数据格式保持兼容。
+`0.2.1` 升级至 Phoenix Wing `0.6.0` 的受控工作台 Layout：Ribbon、页签、Primary、下方运行日志和 Footer 由同一外壳编排；Bottom 是全局工作台状态，切换页面不会改变其开闭状态。业务 API、权限、PostgreSQL 表结构和数据格式保持兼容。
 
 > 📖 **详细需求请查看**: [需求文档.md](./doc/需求文档.md)
 
@@ -14,7 +14,7 @@
 
 - **后端**: NestJS + TypeScript
 - **前端**: Vue 3 + TypeScript + Element Plus
-- **工作台**: Phoenix Wing `0.5.1`（Ribbon、Workbench、Primary、日志与编辑抽屉宿主）
+- **工作台**: Phoenix Wing `0.6.0`（受控 Workbench Layout、Ribbon、Primary、全局日志 Bottom 与编辑抽屉宿主）
 - **状态管理**: Pinia（支持持久化）
 - **数据格式**: Excel (xlsx) ↔ JSON
 - **数据库**: PostgreSQL（`pg` + TypeORM）
@@ -47,6 +47,10 @@ pnpm dev
 pnpm dev:backend  # 后端（端口：9201）
 pnpm dev:frontend # 前端（端口：9202）
 ```
+
+默认启动仅输出后端服务地址、警告和错误，避免 Nest 的模块/路由枚举淹没终端。排障时在 `backend/.env` 设置 `PFD_DEBUG_LOGS=true`，重启后会显示 Nest 详细启动日志及受控业务日志；旧 `BACKEND_LOG` 暂时兼容，但不再建议新增使用。
+
+当前终端必须使用 Node 22；若看到 `Unsupported engine`（例如 Node 20），请先执行 `nvm use 22` 或安装 Node 22 后再运行 `pnpm dev`。
 
 ### 提交前质量门禁
 

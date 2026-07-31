@@ -6,7 +6,8 @@ import { ConfigService } from '@nestjs/config';
  * 支持通过环境变量控制日志输出
  * 
  * 环境变量：
- * - BACKEND_LOG: 控制普通日志输出（'true' 或 '1' 时启用）
+ * - PFD_DEBUG_LOGS: 控制普通日志输出（'true' 或 '1' 时启用）
+ * - BACKEND_LOG: 旧配置兼容项；新配置应使用 PFD_DEBUG_LOGS
  * - 默认情况下，error 和 warn 始终输出，log 需要启用
  */
 @Injectable()
@@ -15,8 +16,9 @@ export class LoggerService {
 
   constructor(private readonly configService: ConfigService) {
     // 读取日志控制环境变量
-    const logEnabled = this.configService.get<string>('BACKEND_LOG');
-    this.enableLog = logEnabled === 'true' || logEnabled === '1';
+    const logEnabled = this.configService.get<string>('PFD_DEBUG_LOGS')
+      ?? this.configService.get<string>('BACKEND_LOG');
+    this.enableLog = ['1', 'true', 'yes', 'on'].includes((logEnabled || '').toLowerCase());
   }
 
   /**
@@ -72,4 +74,3 @@ export class LoggerService {
     return this.enableLog;
   }
 }
-

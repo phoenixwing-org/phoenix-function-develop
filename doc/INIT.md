@@ -69,8 +69,8 @@ LOGIN_PASSWORD=your_login_password_here
 # 数据导入权限控制（可选，仅在安装时需要）
 # CAN_IMPORT_DATA=true  # 设置为 true 允许导入数据，安装完成后建议设置为 false 或删除
 
-# DataService 日志控制（可选，用于调试）
-# BACKEND_LOG=true  # 设置为 true 启用后端详细日志输出（所有服务），默认 false
+# 后端详细日志控制（可选，用于排障）
+# PFD_DEBUG_LOGS=true  # 同时启用 Nest 模块/路由启动日志和受控业务日志；默认仅输出 warn/error 与服务地址
 
 # 环境配置
 NODE_ENV=development
@@ -82,6 +82,7 @@ PORT=9201
 **重要说明**：
 - `LOGIN_PASSWORD`：登录密码，**必填**。如果为空，系统将不允许登录。
 - `CAN_IMPORT_DATA`：数据导入权限控制，仅在安装时需要设置为 `true`。安装完成后建议设置为 `false` 或删除该配置项，以禁用数据导入功能。
+- `PFD_DEBUG_LOGS`：默认关闭详细启动日志；排查模块加载、路由注册或业务日志时临时设为 `true`，重启后生效。旧 `BACKEND_LOG` 仅作兼容。
 
 #### 2.2 如果 .env 不存在，从模板创建
 

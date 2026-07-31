@@ -20,7 +20,11 @@
         <slot name="main"></slot>
       </div>
 
-      <Teleport v-if="pfdPrimaryReady && $slots.attributes" :to="pfdPrimaryTarget">
+      <Teleport
+        v-if="pfdPrimaryReady && $slots.attributes"
+        :key="pfdPrimaryHostRevision"
+        :to="pfdPrimaryTarget"
+      >
         <div class="pfd-page-primary-content">
           <slot name="attributes" :toggleSection="toggleSection" :isSectionExpanded="isSectionExpanded"></slot>
         </div>
@@ -55,7 +59,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch, onMounted, computed, nextTick } from 'vue';
+import { ref, watch, onMounted, onBeforeUnmount, computed, nextTick } from 'vue';
 import { ArrowLeft, ArrowRight } from '@element-plus/icons-vue';
 
 interface Props {
@@ -78,14 +82,21 @@ const emit = defineEmits<{
 
 const attributesExpanded = ref(props.attributesExpanded);
 const pfdPrimaryReady = ref(false);
+const pfdPrimaryHostRevision = ref(0);
 
 const pfdPrimaryTarget = computed(() => `#pfd-primary-${props.pfdPrimaryId || ''}`);
+let pfdPrimaryHostElement: Element | null = null;
+let pfdPrimaryHostObserver: MutationObserver | undefined;
 
 const pfdSyncPrimaryHost = async () => {
   await nextTick();
-  pfdPrimaryReady.value = Boolean(
-    props.pfdPrimaryId && document.querySelector(pfdPrimaryTarget.value),
-  );
+  const nextHost = props.pfdPrimaryId
+    ? document.querySelector(pfdPrimaryTarget.value)
+    : null;
+  if (nextHost === pfdPrimaryHostElement) return;
+  pfdPrimaryHostElement = nextHost;
+  pfdPrimaryReady.value = Boolean(nextHost);
+  pfdPrimaryHostRevision.value += 1;
 };
 
 // 区块展开/折叠状态（内部管理）
@@ -173,6 +184,16 @@ watch(() => props.attributesWidth, () => {
 onMounted(() => {
   restoreState();
   void pfdSyncPrimaryHost();
+  if (typeof MutationObserver !== 'undefined' && document.body) {
+    pfdPrimaryHostObserver = new MutationObserver(() => {
+      void pfdSyncPrimaryHost();
+    });
+    pfdPrimaryHostObserver.observe(document.body, { childList: true, subtree: true });
+  }
+});
+
+onBeforeUnmount(() => {
+  pfdPrimaryHostObserver?.disconnect();
 });
 </script>
 
@@ -184,15 +205,16 @@ onMounted(() => {
   padding: 0;
   display: flex;
   flex-direction: column;
-  background-color: #fff;
+  background-color: var(--pfd-workbench-surface, var(--el-bg-color, #fff));
+  color: var(--pfd-workbench-text, var(--el-text-color-primary, #303133));
   overflow: hidden;
 }
 
 /* 顶部标题栏样式 */
 .phoenix-header {
   height: 48px;
-  background-color: #f5f7fa;
-  border-bottom: 1px solid #e0e0e0;
+  background-color: var(--pfd-workbench-bg, var(--el-fill-color-light, #f5f7fa));
+  border-bottom: 1px solid var(--pfd-workbench-border, var(--el-border-color, #e0e0e0));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -211,7 +233,7 @@ onMounted(() => {
   margin: 0;
   font-size: 16px;
   font-weight: 500;
-  color: #303133;
+  color: var(--pfd-workbench-text, var(--el-text-color-primary, #303133));
   white-space: nowrap;
 }
 
@@ -255,7 +277,7 @@ onMounted(() => {
   padding: 20px;
   overflow-y: auto;
   overflow-x: hidden;
-  background-color: #fff;
+  background-color: var(--pfd-workbench-surface, var(--el-bg-color, #fff));
   box-sizing: border-box;
 }
 
@@ -270,8 +292,8 @@ onMounted(() => {
 /* 右侧属性面板样式 */
 .phoenix-attributes {
   position: relative;
-  background-color: #f5f5f5;
-  border-left: 1px solid #e0e0e0;
+  background-color: var(--pfd-workbench-bg, var(--el-fill-color-light, #f5f5f5));
+  border-left: 1px solid var(--pfd-workbench-border, var(--el-border-color, #e0e0e0));
   transition: width 0.3s ease, --el-aside-width 0.3s ease;
   overflow: hidden;
   flex-shrink: 0 !important; /* 防止被压缩 */
@@ -300,14 +322,14 @@ onMounted(() => {
   margin: 0 0 20px 0;
   font-size: 18px;
   font-weight: 500;
-  color: #303133;
+  color: var(--pfd-workbench-text, var(--el-text-color-primary, #303133));
 }
 
 .attributes-content h3 {
   margin: 0 0 10px 0;
   font-size: 14px;
   font-weight: 500;
-  color: #303133;
+  color: var(--pfd-workbench-text, var(--el-text-color-primary, #303133));
 }
 
 .pfd-page-primary-content {
@@ -331,8 +353,8 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  background-color: #fff;
-  border: 1px solid #e0e0e0;
+  background-color: var(--pfd-workbench-surface, var(--el-bg-color, #fff));
+  border: 1px solid var(--pfd-workbench-border, var(--el-border-color, #e0e0e0));
   border-left: none;
   border-radius: 0 4px 4px 0;
   z-index: 100;
@@ -341,7 +363,7 @@ onMounted(() => {
 }
 
 .attributes-toggle:hover {
-  background-color: #f0f0f0;
+  background-color: var(--el-fill-color, #f0f0f0);
   border-color: #409eff;
 }
 

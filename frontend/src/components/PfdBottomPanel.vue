@@ -3,20 +3,7 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import PnwShellLogPanel from 'phoenix-wing/layout/PnwShellLogPanel.vue';
 import { useOutputStore } from '../stores/outputStore';
-
-const props = withDefaults(defineProps<{
-  open: boolean;
-  height?: number;
-}>(), {
-  height: 184,
-});
-
-const emit = defineEmits<{
-  close: [];
-  'update:height': [height: number];
-}>();
 
 const pfdOutputStore = useOutputStore();
 
@@ -26,94 +13,85 @@ const pfdLogText = computed(() =>
     .join('\n'),
 );
 
-const pfdSourceLabel = computed(() =>
-  `全局 · ${pfdOutputStore.outputLines.length} 条`,
-);
-
-const pfdStartBottomResize = (event: PointerEvent) => {
-  event.preventDefault();
-  const pfdStartY = event.clientY;
-  const pfdStartHeight = props.height;
-
-  const pfdHandleBottomResize = (moveEvent: PointerEvent) => {
-    const pfdNextHeight = Math.min(360, Math.max(120, pfdStartHeight + pfdStartY - moveEvent.clientY));
-    emit('update:height', Math.round(pfdNextHeight));
-  };
-
-  const pfdStopBottomResize = () => {
-    window.removeEventListener('pointermove', pfdHandleBottomResize);
-    window.removeEventListener('pointerup', pfdStopBottomResize);
-  };
-
-  window.addEventListener('pointermove', pfdHandleBottomResize);
-  window.addEventListener('pointerup', pfdStopBottomResize, { once: true });
-};
 </script>
 
 <template>
-  <section
-    v-show="open"
-    class="pfd-bottom-panel"
-    :style="{ height: `${props.height}px`, flexBasis: `${props.height}px` }"
-    aria-label="全局下方面板"
-  >
-    <div
-      class="pfd-bottom-resizer"
-      title="拖动调节下方面板高度"
-      aria-hidden="true"
-      @pointerdown="pfdStartBottomResize"
-    />
-    <PnwShellLogPanel
-      :log-text="pfdLogText"
-      :source-label="pfdSourceLabel"
-      empty-text="尚无运行日志。操作提示、成功、警告和错误会集中显示在这里。"
-      @clear="pfdOutputStore.clearOutput()"
-      @close="emit('close')"
-    />
+  <section class="pfd-bottom-panel" aria-label="全局下方面板">
+    <div class="pfd-bottom-panel-actions">
+      <span>全局 · {{ pfdOutputStore.outputLines.length }} 条</span>
+      <button type="button" :disabled="pfdOutputStore.outputLines.length === 0" @click="pfdOutputStore.clearOutput()">
+        清空日志
+      </button>
+    </div>
+    <pre v-if="pfdLogText" class="pfd-bottom-panel-log">{{ pfdLogText }}</pre>
+    <p v-else class="pfd-bottom-panel-empty">尚无运行日志。操作提示、成功、警告和错误会集中显示在这里。</p>
   </section>
 </template>
 
 <style scoped>
 .pfd-bottom-panel {
-  --sidebar-bg: #fbfcfe;
-  --panel-head-bg: #f1f5f9;
-  --border: #d7deea;
-  --muted: #64748b;
-  --text: #253047;
+  --sidebar-bg: var(--pfd-workbench-surface, #fbfcfe);
+  --border: var(--pfd-workbench-border, #d7deea);
+  --muted: var(--pfd-workbench-muted, #64748b);
+  --text: var(--pfd-workbench-text, #253047);
   display: flex;
-  flex: 0 0 auto;
-  min-height: 120px;
-  max-height: 360px;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
   overflow: hidden;
   background: var(--sidebar-bg);
-  border-top: 1px solid var(--border);
-  position: relative;
 }
 
-.pfd-bottom-panel :deep(.pnw-log-panel) {
-  width: 100%;
-  height: 100%;
-  border-top: 0;
+.pfd-bottom-panel-actions {
+  display: flex;
+  flex: 0 0 30px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 12px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  font-size: 11px;
 }
 
-.pfd-bottom-panel :deep(.pnw-log-btn) {
+.pfd-bottom-panel-actions button {
   box-sizing: border-box;
   margin: 0;
+  padding: 3px 7px;
+  color: var(--text);
+  background: var(--pfd-workbench-bg, #fff);
+  border: 1px solid var(--border);
+  border-radius: 4px;
   font-family: inherit;
+  font-size: 11px;
   line-height: 1.2;
+  cursor: pointer;
 }
 
-.pfd-bottom-resizer {
-  position: absolute;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 6px;
-  cursor: row-resize;
-  z-index: 5;
+.pfd-bottom-panel-actions button:disabled {
+  cursor: default;
+  opacity: .45;
 }
 
-.pfd-bottom-resizer:hover {
-  background: rgba(37, 99, 235, 0.24);
+.pfd-bottom-panel-log {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 12px;
+  overflow: auto;
+  color: var(--text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
+.pfd-bottom-panel-empty {
+  margin: 0;
+  padding: 16px 12px;
+  color: var(--muted);
+  font-size: 12px;
 }
 </style>

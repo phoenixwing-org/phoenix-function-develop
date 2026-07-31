@@ -3,7 +3,6 @@
 
 <script setup lang="ts">
 import { computed } from 'vue';
-import PnwSidebarBlock from 'phoenix-wing/layout/PnwSidebarBlock.vue';
 
 export type PfdPrimaryPage = {
   id: string;
@@ -11,17 +10,9 @@ export type PfdPrimaryPage = {
 };
 
 const props = withDefaults(defineProps<{
-  open: boolean;
   pages: PfdPrimaryPage[];
   activePageId: string;
-  width?: number;
-}>(), {
-  width: 286,
-});
-
-const emit = defineEmits<{
-  'update:width': [width: number];
-}>();
+}>(), {});
 
 const pfdActivePage = computed(() =>
   props.pages.find((page) => page.id === props.activePageId),
@@ -31,40 +22,16 @@ const pfdPrimaryTitle = computed(() =>
   pfdActivePage.value ? `${pfdActivePage.value.label} Primary` : 'Primary',
 );
 
-const pfdStartPrimaryResize = (event: PointerEvent) => {
-  event.preventDefault();
-  const pfdStartX = event.clientX;
-  const pfdStartWidth = props.width;
-
-  const pfdHandlePrimaryResize = (moveEvent: PointerEvent) => {
-    const pfdNextWidth = Math.min(480, Math.max(240, pfdStartWidth + moveEvent.clientX - pfdStartX));
-    emit('update:width', Math.round(pfdNextWidth));
-  };
-
-  const pfdStopPrimaryResize = () => {
-    window.removeEventListener('pointermove', pfdHandlePrimaryResize);
-    window.removeEventListener('pointerup', pfdStopPrimaryResize);
-  };
-
-  window.addEventListener('pointermove', pfdHandlePrimaryResize);
-  window.addEventListener('pointerup', pfdStopPrimaryResize, { once: true });
-};
 </script>
 
 <template>
-  <aside
+  <section
     id="pfd-primary-panel"
-    v-show="open"
     class="pfd-primary-panel"
-    :style="{ width: `${width}px`, flexBasis: `${width}px` }"
     aria-label="当前页面 Primary"
   >
-    <PnwSidebarBlock
-      :title="pfdPrimaryTitle"
-      :collapsible="false"
-      body-scroll
-      class="pfd-primary-block"
-    >
+    <header class="pfd-primary-head">{{ pfdPrimaryTitle }}</header>
+    <div class="pfd-primary-content">
       <div
         v-if="!activePageId"
         class="pfd-primary-empty"
@@ -79,38 +46,47 @@ const pfdStartPrimaryResize = (event: PointerEvent) => {
         class="pfd-primary-target"
         :data-empty-text="`${page.label} 暂无可常驻的 Primary 内容`"
       />
-    </PnwSidebarBlock>
-    <div
-      class="pfd-primary-resizer"
-      title="拖动调节 Primary 宽度"
-      aria-hidden="true"
-      @pointerdown="pfdStartPrimaryResize"
-    />
-  </aside>
+    </div>
+  </section>
 </template>
 
 <style scoped>
 .pfd-primary-panel {
-  --sidebar-bg: #f8fafc;
-  --panel-head-bg: #f1f5f9;
-  --border: #d7deea;
-  --border-strong: #c5cfdd;
-  --muted: #64748b;
-  --text: #253047;
+  --sidebar-bg: var(--pfd-workbench-bg, #f8fafc);
+  --panel-head-bg: var(--pfd-workbench-surface, #f1f5f9);
+  --border: var(--pfd-workbench-border, #d7deea);
+  --border-strong: var(--pfd-workbench-border, #c5cfdd);
+  --muted: var(--pfd-workbench-muted, #64748b);
+  --text: var(--pfd-workbench-text, #253047);
   box-sizing: border-box;
   display: flex;
-  flex: 0 0 auto;
-  min-width: 240px;
-  max-width: 480px;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
   min-height: 0;
   overflow: hidden;
   background: var(--sidebar-bg);
-  border-right: 1px solid var(--border);
-  position: relative;
 }
 
-.pfd-primary-block {
-  width: 100%;
+.pfd-primary-head {
+  display: flex;
+  flex: 0 0 36px;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 0 12px;
+  color: var(--text);
+  background: var(--panel-head-bg);
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.pfd-primary-content {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
 }
 
 .pfd-primary-target {
@@ -118,7 +94,7 @@ const pfdStartPrimaryResize = (event: PointerEvent) => {
   flex-direction: column;
   min-width: 0;
   min-height: 100%;
-  color: #334155;
+  color: var(--text);
   font-size: 13px;
 }
 
@@ -173,7 +149,7 @@ const pfdStartPrimaryResize = (event: PointerEvent) => {
   min-height: 180px;
   padding: 20px;
   place-items: center;
-  color: #94a3b8;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.6;
   text-align: center;
@@ -185,22 +161,9 @@ const pfdStartPrimaryResize = (event: PointerEvent) => {
 
 .pfd-primary-target :deep(h3) {
   margin: 0 0 10px;
-  color: #253047;
+  color: var(--text);
   font-size: 13px;
   font-weight: 650;
 }
 
-.pfd-primary-resizer {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 6px;
-  cursor: col-resize;
-  z-index: 5;
-}
-
-.pfd-primary-resizer:hover {
-  background: rgba(37, 99, 235, 0.24);
-}
 </style>
