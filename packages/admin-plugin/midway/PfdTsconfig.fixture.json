@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "strict": true,
+    "strictPropertyInitialization": false,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "baseUrl": "../../../../phoenix-admin-node",
+    "paths": {
+      "@cool-midway/core": ["node_modules/@cool-midway/core"],
+      "@midwayjs/core": ["node_modules/@midwayjs/core"],
+      "@midwayjs/typeorm": ["node_modules/@midwayjs/typeorm"],
+      "typeorm": ["node_modules/typeorm"]
+    },
+    "skipLibCheck": true
+  },
+  "include": ["phoenix-function-develop/**/*.ts"]
+}

@@ -1,0 +1,25 @@
+{
+  "name": "@phoenix-function-develop/admin-plugin",
+  "version": "0.2.1-admin.2",
+  "private": true,
+  "type": "module",
+  "description": "Phoenix Admin / COOL 双端 Function 业务插件源码包",
+  "files": [
+    "README.md",
+    "manifest.json",
+    "midway/phoenix-function-develop",
+    "vue/phoenix-function-develop"
+  ],
+  "scripts": {
+    "test:catalog": "node --test test/PfdFunctionQuery.test.ts"
+  },
+  "peerDependencies": {
+    "@cool-midway/core": ">=8.0.7 <9",
+    "@midwayjs/core": ">=3.20.3 <4",
+    "@midwayjs/koa": ">=3.20.3 <4",
+    "@midwayjs/typeorm": ">=3.20.3 <4",
+    "element-plus": ">=2.10.0 <3",
+    "phoenix-wing": ">=0.6.0 <0.7.0",
+    "vue": ">=3.5.0 <4"
+  }
+}

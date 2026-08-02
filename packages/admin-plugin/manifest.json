@@ -1,0 +1,92 @@
+{
+  "formatVersion": 2,
+  "moduleId": "phoenix-function-develop",
+  "name": "Phoenix Function Develop",
+  "version": "0.2.1-admin.2",
+  "publisher": "Phoenix Contributors",
+  "license": "Apache-2.0",
+  "hostCompatibility": ">=0.1.0 <0.2.0",
+  "wingCompatibility": ">=0.6.0 <0.7.0",
+  "activationMode": "restart",
+  "routePrefix": "/function-develop",
+  "entrypoints": {
+    "web": "vue/phoenix-function-develop/config.ts",
+    "node": "midway/phoenix-function-develop/config.ts"
+  },
+  "routes": [
+    {
+      "id": "phoenix-function-develop-catalog",
+      "path": "/function-develop/catalog",
+      "title": "功能列表",
+      "icon": "pnw:document",
+      "moduleId": "phoenix-function-develop-catalog",
+      "capability": "phoenix-function-develop:function:read",
+      "viewPath": "modules/phoenix-function-develop/views/FunctionList.vue"
+    }
+  ],
+  "navigation": {
+    "preferredGroupId": "pah-group-business",
+    "preferredGroupLabel": "业务",
+    "modules": [
+      {
+        "id": "phoenix-function-develop-catalog",
+        "label": "软件开发评估",
+        "icon": "pnw:folder",
+        "routeIds": ["phoenix-function-develop-catalog"]
+      }
+    ]
+  },
+  "apiPrefix": "/admin/phoenix-function-develop/",
+  "capabilities": [
+    {
+      "id": "phoenix-function-develop:function:read",
+      "description": "查看软件开发评估功能列表",
+      "risk": "read"
+    },
+    {
+      "id": "phoenix-function-develop:function:create",
+      "description": "创建软件开发评估功能基础资料",
+      "risk": "write"
+    },
+    {
+      "id": "phoenix-function-develop:function:update",
+      "description": "更新软件开发评估功能基础资料",
+      "risk": "write"
+    },
+    {
+      "id": "phoenix-function-develop:data:purge",
+      "description": "永久清除 Function 插件业务数据",
+      "risk": "admin"
+    }
+  ],
+  "resourcePolicies": ["phoenix-function-develop:function-read"],
+  "auditCategories": [
+    {
+      "id": "phoenix-function-develop.function",
+      "description": "功能列表读取与后续变更"
+    }
+  ],
+  "migrations": [
+    {
+      "id": "phoenix-function-develop-catalog-bootstrap",
+      "version": 1,
+      "checksum": "sha256:44aa661a97d1525c18af460e064d1074d64156fa8370dfc60709480f3dcc5184",
+      "description": "建立功能基础资料所需的 PostgreSQL 基础表与索引",
+      "artifact": {
+        "format": "sql",
+        "path": "migrations/0001-pfd-catalog-bootstrap.sql"
+      }
+    }
+  ],
+  "healthChecks": [],
+  "hostReuse": ["identity", "users", "roles", "menus", "audit", "backup"],
+  "dataOwnership": {
+    "tables": ["phoenix_function", "phoenix_config"],
+    "retainedOnUninstall": true
+  },
+  "uninstall": {
+    "retainDataByDefault": true,
+    "requiresBackup": true,
+    "purgeCapability": "phoenix-function-develop:data:purge"
+  }
+}
