@@ -18,14 +18,19 @@ test('Pfd 页面目录：9 个业务页分母固定，用户与权限明确复�
   assert.match(catalog, /PermissionManagementView\.vue'.*Pah capabilities \/ roles/);
 });
 
-test('Pfd 页面目录：计划页只冻结契约，未物化页面不能抢占 Pah manifest 菜单或 capability', () => {
+test('Pfd 导航原型：9 个业务页都已物化 route，但 planned 页面不计入完整迁移分子', () => {
   const activeRoute = manifest.routes.map(route => route.path);
-  assert.deepEqual(activeRoute, ['/function-develop/catalog']);
+  assert.deepEqual(activeRoute, [
+    '/function-develop/catalog',
+    '/function-develop/cards', '/function-develop/panorama', '/function-develop/analysis',
+    '/function-develop/annual-plan', '/function-develop/project-schedule', '/function-develop/work-hours',
+    '/function-develop/data', '/function-develop/config',
+  ]);
   for (const plannedRoute of [
     '/function-develop/cards', '/function-develop/panorama', '/function-develop/analysis',
     '/function-develop/annual-plan', '/function-develop/project-schedule', '/function-develop/work-hours',
     '/function-develop/data', '/function-develop/config',
-  ]) assert.ok(!activeRoute.includes(plannedRoute), `${plannedRoute} 不应在 1:1 页面迁入前暴露`);
+  ]) assert.ok(activeRoute.includes(plannedRoute), `${plannedRoute} 应有可点击的导航原型入口`);
   assert.match(catalog, /state: 'planned'/);
 });
 

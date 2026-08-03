@@ -1,6 +1,6 @@
 {
   "name": "@phoenix-function-develop/admin-plugin",
-  "version": "0.2.1-admin.2",
+  "version": "0.2.1-admin.6",
   "private": true,
   "type": "module",
   "description": "Phoenix Admin / COOL 双端 Function 业务插件源码包",
@@ -13,13 +13,34 @@
   "scripts": {
     "test:catalog": "node --test test/PfdFunctionQuery.test.ts"
   },
+  "dependencies": {
+    "axios": "1.13.2",
+    "echarts": "6.0.0",
+    "exceljs": "4.4.0",
+    "highlight.js": "11.11.1",
+    "html2canvas": "1.4.1",
+    "marked": "17.0.1"
+  },
   "peerDependencies": {
     "@cool-midway/core": ">=8.0.7 <9",
     "@midwayjs/core": ">=3.20.3 <4",
     "@midwayjs/koa": ">=3.20.3 <4",
     "@midwayjs/typeorm": ">=3.20.3 <4",
     "element-plus": ">=2.10.0 <3",
+    "pinia": ">=2.0.0 <4",
     "phoenix-wing": ">=0.6.0 <0.7.0",
-    "vue": ">=3.5.0 <4"
+    "vue": ">=3.5.0 <4",
+    "vue-router": ">=4.0.0 <5"
+  },
+  "peerDependenciesMeta": {
+    "@cool-midway/core": { "optional": true },
+    "@midwayjs/core": { "optional": true },
+    "@midwayjs/koa": { "optional": true },
+    "@midwayjs/typeorm": { "optional": true },
+    "element-plus": { "optional": true },
+    "pinia": { "optional": true },
+    "phoenix-wing": { "optional": true },
+    "vue": { "optional": true },
+    "vue-router": { "optional": true }
   }
 }

@@ -73,7 +73,7 @@ export const PFD_PAGE_CATALOG: readonly PfdPageDefinition[] = [
   {
     id: 'annual-plan', label: '年度计划', route: '/function-develop/annual-plan', icon: 'pnw:list', ribbonGroup: '计划与分析', legacyView: 'frontend/src/views/PlanSchedule.vue', state: 'planned',
     actions: [
-      { id: 'read', label: '读取计划', capability: pfdCapability('plan', 'read'), controllerPath: pfdControllerPath('/plan/read'), state: 'planned' },
+      { id: 'read', label: '读取计划', capability: pfdCapability('plan', 'read'), controllerPath: pfdControllerPath('/plan/read'), state: 'active' },
       { id: 'save', label: '保存计划', capability: pfdCapability('plan', 'save'), controllerPath: pfdControllerPath('/plan/save'), state: 'planned' },
       { id: 'save-changes', label: '保存变更', capability: pfdCapability('plan', 'save-changes'), controllerPath: pfdControllerPath('/plan/save-changes'), state: 'planned' },
     ],
@@ -81,7 +81,7 @@ export const PFD_PAGE_CATALOG: readonly PfdPageDefinition[] = [
   {
     id: 'project-schedule', label: '项目排期管理', route: '/function-develop/project-schedule', icon: 'pnw:history', ribbonGroup: '计划与分析', legacyView: 'frontend/src/views/PMSView.vue', state: 'planned',
     actions: [
-      { id: 'read', label: '读取排期', capability: pfdCapability('plan', 'read'), controllerPath: pfdControllerPath('/plan/read'), state: 'planned' },
+      { id: 'read', label: '读取排期', capability: pfdCapability('plan', 'read'), controllerPath: pfdControllerPath('/plan/read'), state: 'active' },
       { id: 'save', label: '保存排期', capability: pfdCapability('plan', 'save'), controllerPath: pfdControllerPath('/plan/save'), state: 'planned' },
       { id: 'export', label: '导出甘特图', capability: pfdCapability('excel', 'export'), controllerPath: pfdControllerPath('/excel/export'), state: 'planned' },
     ],
@@ -96,7 +96,7 @@ export const PFD_PAGE_CATALOG: readonly PfdPageDefinition[] = [
   {
     id: 'data', label: '数据管理', route: '/function-develop/data', icon: 'pnw:folder', ribbonGroup: '管理', legacyView: 'frontend/src/views/DataManagement.vue', state: 'planned',
     actions: [
-      { id: 'import', label: '导入数据', capability: pfdCapability('function', 'import'), controllerPath: pfdControllerPath('/function/import'), state: 'planned' },
+      { id: 'import', label: '导入数据', capability: pfdCapability('function', 'import'), controllerPath: pfdControllerPath('/function/import'), state: 'active' },
       { id: 'export', label: '导出数据', capability: pfdCapability('excel', 'export'), controllerPath: pfdControllerPath('/excel/export'), state: 'planned' },
       { id: 'database-status', label: '查看数据库状态', capability: pfdCapability('data', 'status'), controllerPath: pfdControllerPath('/data/status'), state: 'planned' },
     ],

@@ -2,7 +2,7 @@
   "formatVersion": 2,
   "moduleId": "phoenix-function-develop",
   "name": "Phoenix Function Develop",
-  "version": "0.2.1-admin.2",
+  "version": "0.2.1-admin.6",
   "publisher": "Phoenix Contributors",
   "license": "Apache-2.0",
   "hostCompatibility": ">=0.1.0 <0.2.0",
@@ -22,6 +22,78 @@
       "moduleId": "phoenix-function-develop-catalog",
       "capability": "phoenix-function-develop:function:read",
       "viewPath": "modules/phoenix-function-develop/views/FunctionList.vue"
+    },
+    {
+      "id": "phoenix-function-develop-cards",
+      "path": "/function-develop/cards",
+      "title": "功能卡片",
+      "icon": "pnw:dashboard",
+      "moduleId": "phoenix-function-develop-function-evaluation",
+      "capability": "phoenix-function-develop:function:read",
+      "viewPath": "modules/phoenix-function-develop/views/PfdFunctionCardsMigration.vue"
+    },
+    {
+      "id": "phoenix-function-develop-panorama",
+      "path": "/function-develop/panorama",
+      "title": "全景图",
+      "icon": "pnw:dashboard",
+      "moduleId": "phoenix-function-develop-function-evaluation",
+      "capability": "phoenix-function-develop:function:read",
+      "viewPath": "modules/phoenix-function-develop/views/PfdPanoramaMigration.vue"
+    },
+    {
+      "id": "phoenix-function-develop-analysis",
+      "path": "/function-develop/analysis",
+      "title": "人员需求分析",
+      "icon": "pnw:report",
+      "moduleId": "phoenix-function-develop-function-evaluation",
+      "capability": "phoenix-function-develop:function:read",
+      "viewPath": "modules/phoenix-function-develop/views/PfdFunctionAnalysisMigration.vue"
+    },
+    {
+      "id": "phoenix-function-develop-annual-plan",
+      "path": "/function-develop/annual-plan",
+      "title": "年度计划",
+      "icon": "pnw:list",
+      "moduleId": "phoenix-function-develop-planning-analysis",
+      "capability": "phoenix-function-develop:plan:read",
+      "viewPath": "modules/phoenix-function-develop/views/PfdAnnualPlanMigration.vue"
+    },
+    {
+      "id": "phoenix-function-develop-project-schedule",
+      "path": "/function-develop/project-schedule",
+      "title": "项目排期管理",
+      "icon": "pnw:history",
+      "moduleId": "phoenix-function-develop-planning-analysis",
+      "capability": "phoenix-function-develop:plan:read",
+      "viewPath": "modules/phoenix-function-develop/views/PfdProjectScheduleMigration.vue"
+    },
+    {
+      "id": "phoenix-function-develop-work-hours",
+      "path": "/function-develop/work-hours",
+      "title": "工时分析",
+      "icon": "pnw:report",
+      "moduleId": "phoenix-function-develop-planning-analysis",
+      "capability": "phoenix-function-develop:function:read",
+      "viewPath": "modules/phoenix-function-develop/views/PfdWorkHoursMigration.vue"
+    },
+    {
+      "id": "phoenix-function-develop-data",
+      "path": "/function-develop/data",
+      "title": "数据管理",
+      "icon": "pnw:folder",
+      "moduleId": "phoenix-function-develop-management",
+      "capability": "phoenix-function-develop:function:read",
+      "viewPath": "modules/phoenix-function-develop/views/PfdDataManagementMigration.vue"
+    },
+    {
+      "id": "phoenix-function-develop-config",
+      "path": "/function-develop/config",
+      "title": "配置管理",
+      "icon": "pnw:settings",
+      "moduleId": "phoenix-function-develop-management",
+      "capability": "phoenix-function-develop:function:read",
+      "viewPath": "modules/phoenix-function-develop/views/PfdConfigManagementMigration.vue"
     }
   ],
   "navigation": {
@@ -29,10 +101,34 @@
     "preferredGroupLabel": "业务",
     "modules": [
       {
-        "id": "phoenix-function-develop-catalog",
-        "label": "软件开发评估",
+        "id": "phoenix-function-develop-function-evaluation",
+        "label": "功能与评估",
         "icon": "pnw:folder",
-        "routeIds": ["phoenix-function-develop-catalog"]
+        "routeIds": [
+          "phoenix-function-develop-catalog",
+          "phoenix-function-develop-cards",
+          "phoenix-function-develop-panorama",
+          "phoenix-function-develop-analysis"
+        ]
+      },
+      {
+        "id": "phoenix-function-develop-planning-analysis",
+        "label": "计划与分析",
+        "icon": "pnw:folder",
+        "routeIds": [
+          "phoenix-function-develop-annual-plan",
+          "phoenix-function-develop-project-schedule",
+          "phoenix-function-develop-work-hours"
+        ]
+      },
+      {
+        "id": "phoenix-function-develop-management",
+        "label": "管理",
+        "icon": "pnw:folder",
+        "routeIds": [
+          "phoenix-function-develop-data",
+          "phoenix-function-develop-config"
+        ]
       }
     ]
   },
@@ -52,6 +148,26 @@
       "id": "phoenix-function-develop:function:update",
       "description": "更新软件开发评估功能基础资料",
       "risk": "write"
+    },
+    {
+      "id": "phoenix-function-develop:function:import",
+      "description": "向空库导入软件开发评估功能资料",
+      "risk": "write"
+    },
+    {
+      "id": "phoenix-function-develop:function:backup:preview",
+      "description": "预览 Function 版本化备份包",
+      "risk": "read"
+    },
+    {
+      "id": "phoenix-function-develop:function:backup:restore",
+      "description": "向空库恢复 Function 版本化备份包",
+      "risk": "write"
+    },
+    {
+      "id": "phoenix-function-develop:plan:read",
+      "description": "查看年度计划与项目排期",
+      "risk": "read"
     },
     {
       "id": "phoenix-function-develop:data:purge",
@@ -76,12 +192,22 @@
         "format": "sql",
         "path": "migrations/0001-pfd-catalog-bootstrap.sql"
       }
+    },
+    {
+      "id": "phoenix-function-develop-plan-readonly",
+      "version": 2,
+      "checksum": "sha256:c0aebde197487aad851324a8f7f5587a143866b890f604ef33e2cd560488bf5f",
+      "description": "建立年度计划与项目排期所需的 PostgreSQL 只读表与索引",
+      "artifact": {
+        "format": "sql",
+        "path": "migrations/0002-pfd-plan-readonly.sql"
+      }
     }
   ],
   "healthChecks": [],
   "hostReuse": ["identity", "users", "roles", "menus", "audit", "backup"],
   "dataOwnership": {
-    "tables": ["phoenix_function", "phoenix_config"],
+    "tables": ["phoenix_function", "phoenix_config", "phoenix_plan"],
     "retainedOnUninstall": true
   },
   "uninstall": {

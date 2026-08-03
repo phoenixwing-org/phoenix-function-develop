@@ -6,6 +6,20 @@ import { PfdFunctionEntity } from '../entity/PfdFunctionEntity';
 import {
   pfdFindMismatchedFunctionFields,
 } from '../domain/PfdFunctionChangeSet';
+import {
+  pfdBuildFunctionImportPreview,
+  type PfdFunctionImportItem,
+} from '../domain/PfdFunctionImport';
+import {
+  pfdBuildLegacyFunctionBackupPreview,
+  type PfdLegacyFunctionBackupPreview,
+} from '../domain/PfdLegacyFunctionBackup';
+
+type PfdFunctionImportFile = { data: Buffer; filename?: string };
+type PfdFunctionImportRuntime = {
+  pfdBuildFunctionFileImportPreview(file: PfdFunctionImportFile): Promise<ReturnType<typeof pfdBuildFunctionImportPreview>>;
+};
+const pfdFunctionImportRuntime = require('../runtime/PfdFunctionImportExcelRuntime.cjs') as PfdFunctionImportRuntime;
 
 export type PfdFunctionMutationInput = Partial<{
   function: string;
@@ -46,6 +60,21 @@ type PfdCatalogItem = {
   adoptedEvaluationId: number;
   updatedAt: string | null;
   deletedAt: string | null;
+};
+
+type PfdLegacyFunctionBackupImportPreview = {
+  dryRun: true;
+  total: number;
+  ids: number[];
+  canCommit: boolean;
+  existingCount: number;
+  sample: PfdFunctionImportItem[];
+  source: PfdLegacyFunctionBackupPreview['source'];
+  schemaVersion: number | null;
+  producer: PfdLegacyFunctionBackupPreview['producer'];
+  createdAt: string | null;
+  integrity: PfdLegacyFunctionBackupPreview['normalizedIntegrity'];
+  corrections: PfdLegacyFunctionBackupPreview['corrections'];
 };
 
 const pfdCurrentYear = () => new Date().getFullYear();
@@ -178,5 +207,83 @@ export class PfdFunctionCatalogService {
     Object.assign(existing, patch, { updatedAt: new Date() });
     const saved = await this.pfdFunctionEntity.save(existing);
     return this.pfdToCatalogItem(saved);
+  }
+
+  async previewFunctionImport(input: unknown, file?: PfdFunctionImportFile) {
+    const preview = file ? await pfdFunctionImportRuntime.pfdBuildFunctionFileImportPreview(file) : pfdBuildFunctionImportPreview(input);
+    const existingCount = await this.pfdFunctionEntity.count();
+    return {
+      dryRun: true,
+      total: preview.total,
+      ids: preview.ids,
+      canCommit: existingCount === 0,
+      existingCount,
+      sample: preview.items.slice(0, 20),
+    };
+  }
+
+  /**
+   * 保持 Legacy 的安全导入语义：仅空库、保留源 ID、同一事务内全量插入。
+   * 不提供覆盖/合并模式；旧库迁移应由受控运维流程先生成 JSON/XLSX，再走此入口。
+   */
+  async importFunctions(input: unknown, file?: PfdFunctionImportFile) {
+    const preview = file ? await pfdFunctionImportRuntime.pfdBuildFunctionFileImportPreview(file) : pfdBuildFunctionImportPreview(input);
+    return this.pfdImportFunctionItems(preview.items, preview.total, preview.ids);
+  }
+
+  /**
+   * 版本化备份包的只读预览。仅 functions 数据集可通过领域层白名单；
+   * 不接收 plan/config/evaluation/action/user/permission，也不写入数据库。
+   */
+  async previewLegacyFunctionBackup(input: unknown): Promise<PfdLegacyFunctionBackupImportPreview> {
+    const preview = pfdBuildLegacyFunctionBackupPreview(input);
+    const existingCount = await this.pfdFunctionEntity.count();
+    return {
+      dryRun: true,
+      total: preview.total,
+      ids: preview.ids,
+      canCommit: existingCount === 0,
+      existingCount,
+      sample: preview.items.slice(0, 20),
+      source: preview.source,
+      schemaVersion: preview.schemaVersion,
+      producer: preview.producer,
+      createdAt: preview.createdAt,
+      integrity: preview.normalizedIntegrity,
+      corrections: preview.corrections,
+    };
+  }
+
+  /**
+   * 仅向空库恢复已预览的 functions-only 备份包；调用方 capability 由 Pah
+   * 强制，领域校验和数据库空表检查分别在事务前、事务内重复执行。
+   */
+  async restoreLegacyFunctionBackup(input: unknown) {
+    const preview = pfdBuildLegacyFunctionBackupPreview(input);
+    return this.pfdImportFunctionItems(preview.items, preview.total, preview.ids);
+  }
+
+  private async pfdImportFunctionItems(
+    items: readonly PfdFunctionImportItem[],
+    total: number,
+    ids: number[],
+  ) {
+    return this.pfdFunctionEntity.manager.transaction(async manager => {
+      const repository = manager.getRepository(PfdFunctionEntity);
+      const existingCount = await repository.count();
+      if (existingCount > 0) throw new Error(`数据库已有 ${existingCount} 条功能资料；仅允许向空库导入`);
+
+      const now = new Date();
+      const entities = items.map(item => Object.assign(new PfdFunctionEntity(), {
+        id: item.id,
+        ...this.pfdCreateEntity(item),
+        updatedAt: now,
+      }));
+      await repository.save(entities);
+      await manager.query(
+        "SELECT setval(pg_get_serial_sequence('phoenix_function', 'id'), COALESCE((SELECT MAX(id) FROM phoenix_function), 1), true)",
+      );
+      return { total, inserted: total, updated: 0, ids };
+    });
   }
 }

@@ -1,4 +1,4 @@
-import { Body, Get, Inject, Post, Provide } from '@midwayjs/core';
+import { Body, Files, Get, Inject, Post, Provide } from '@midwayjs/core';
 import { BaseController, CoolController } from '@cool-midway/core';
 import { PfdFunctionCatalogService, type PfdFunctionMutationInput } from '../../service/PfdFunctionCatalogService';
 
@@ -27,5 +27,31 @@ export class PfdFunctionCatalogController extends BaseController {
   @Post('/function/update', { summary: '更新软件开发评估功能' })
   async updateFunction(@Body('id') id: number, @Body('data') data: PfdFunctionMutationInput) {
     return this.ok(await this.pfdFunctionCatalogService.updateFunction(Number(id), data));
+  }
+
+  /** manifest capability: phoenix-function-develop:function:import。 */
+  @Post('/function/import', { summary: '预览或向空库导入软件开发评估功能资料' })
+  async importFunctions(
+    @Body('data') data: unknown,
+    @Body('mode') mode: string | undefined,
+    @Files() files: Array<{ data: Buffer; filename?: string }> = [],
+  ) {
+    if (files.length > 1) throw new Error('一次只能导入一个文件');
+    const file = files[0];
+    if (mode === 'preview') return this.ok(await this.pfdFunctionCatalogService.previewFunctionImport(data, file));
+    if (mode !== 'commit') throw new Error('导入操作必须先预览，再明确提交');
+    return this.ok(await this.pfdFunctionCatalogService.importFunctions(data, file));
+  }
+
+  /** manifest capability: phoenix-function-develop:function:backup:preview。 */
+  @Post('/function/backup/preview', { summary: '只读预览 Function 版本化备份包' })
+  async previewLegacyFunctionBackup(@Body('data') data: unknown) {
+    return this.ok(await this.pfdFunctionCatalogService.previewLegacyFunctionBackup(data));
+  }
+
+  /** manifest capability: phoenix-function-develop:function:backup:restore。 */
+  @Post('/function/backup/restore', { summary: '向空库恢复 Function 版本化备份包' })
+  async restoreLegacyFunctionBackup(@Body('data') data: unknown) {
+    return this.ok(await this.pfdFunctionCatalogService.restoreLegacyFunctionBackup(data));
   }
 }

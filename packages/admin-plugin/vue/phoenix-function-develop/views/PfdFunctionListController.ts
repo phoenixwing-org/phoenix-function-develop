@@ -1,4 +1,4 @@
-import { computed, reactive, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import {
   pfdCollectFunctionFilterOptions,
@@ -62,7 +62,15 @@ const pfdFormatDateTime = (value: string | null | undefined) => value || '-';
  * Host API 适配仅在此文件发生：View template/style 与 PfdFunctionQuery 保持 Legacy 语义。
  */
 export function useFunctionList() {
-  const attributesExpanded = ref(true);
+  // Primary 展开状态归消费者持有，并按真实插件 route ID 隔离；Wing 不保存业务页状态。
+  const pfdPrimaryStateByView = reactive({
+    'phoenix-function-develop-catalog': {
+      filters: true,
+      stats: true,
+      columns: true,
+    },
+  });
+  const primarySections = pfdPrimaryStateByView['phoenix-function-develop-catalog'];
   const loading = ref(false);
   const searchKeyword = ref('');
   const selectedIds = ref<number[]>([]);
@@ -231,8 +239,9 @@ export function useFunctionList() {
     drawerVisible.value = false;
   }
   function handleDetailDirtyChange(value: boolean) { drawerDirty.value = value; }
+  onMounted(() => { void loadData(); });
   return {
-    attributesExpanded, loading, searchKeyword, selectedIds, drawerVisible, drawerEditMode, drawerIsNew,
+    primarySections, loading, searchKeyword, selectedIds, drawerVisible, drawerEditMode, drawerIsNew,
     drawerDirty, drawerBusy, currentFunction, drawerSize, filters, pagination, draggedColumnIndex,
     dragOverColumnIndex, canFunctionView, canFunctionCreate, canFunctionUpdate,
     tableHeight, sortConfig, visibleColumnConfigs, tableData, clientGroupOptions, competitorOptions,

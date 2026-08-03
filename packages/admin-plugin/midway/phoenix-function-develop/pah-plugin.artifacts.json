@@ -1,5 +1,15 @@
 {
   "formatVersion": 1,
   "moduleId": "phoenix-function-develop",
-  "version": "0.2.1-admin.2"
+  "version": "0.2.1-admin.6",
+  "runtimeArtifacts": [
+    {
+      "id": "pfd-excel-import-runtime",
+      "runtime": "node",
+      "format": "commonjs",
+      "path": "runtime/PfdFunctionImportExcelRuntime.cjs",
+      "size": 2006827,
+      "sha256": "a31a134312516076413f6db956af13a87faa8176642d0bbbe165afce9f3e70c5"
+    }
+  ]
 }
