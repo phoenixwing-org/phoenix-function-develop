@@ -42,7 +42,7 @@ importers:
         specifier: 17.0.1
         version: 17.0.1
       phoenix-wing:
-        specifier: '>=0.6.0 <0.7.0'
+        specifier: '>=0.6.2 <0.7.0'
         version: 0.6.1(element-plus@2.14.3(vue@3.5.40))(pinia@3.0.4(vue@3.5.40))(vue@3.5.40)
       pinia:
         specifier: '>=2.0.0 <4'

@@ -129,6 +129,7 @@ export function useFunctionList() {
   const tagOptions = computed(() => pfdFilterOptions.value.tags);
   const phaseOptions = computed(() => pfdFilterOptions.value.phases);
   const developGroupOptions = computed(() => pfdFilterOptions.value.developGroups);
+  const evaluatorOptions = computed(() => pfdFilterOptions.value.evaluators);
 
   async function loadData() {
     loading.value = true;
@@ -177,6 +178,8 @@ export function useFunctionList() {
   function handleOutsourceFilterChange(values: Array<boolean | string | number>) { filters.value.hasOutsource = pfdNormalizeBooleanSelection(values as boolean[]); handleFilterChange(); }
   function handleEvaluatedFilterChange(values: Array<boolean | string | number>) { filters.value.hasEvaluated = pfdNormalizeBooleanSelection(values as boolean[]); handleFilterChange(); }
   function handleRequirementFilterChange(values: Array<boolean | string | number>) { filters.value.hasRequirement = pfdNormalizeBooleanSelection(values as boolean[]); handleFilterChange(); }
+  function handleSortFieldChange(prop: string | null) { sortConfig.value = { ...sortConfig.value, prop: prop || null }; handleFilterChange(); }
+  function handleSortOrderChange(order: PfdFunctionSortConfig['order']) { sortConfig.value = { ...sortConfig.value, order }; handleFilterChange(); }
   async function handleDrawerCloseGuard() {
     if (!drawerDirty.value) return true;
     try {
@@ -245,11 +248,11 @@ export function useFunctionList() {
     drawerDirty, drawerBusy, currentFunction, drawerSize, filters, pagination, draggedColumnIndex,
     dragOverColumnIndex, canFunctionView, canFunctionCreate, canFunctionUpdate,
     tableHeight, sortConfig, visibleColumnConfigs, tableData, clientGroupOptions, competitorOptions,
-    yearOptions, tagOptions, phaseOptions, developGroupOptions, hasActiveFilters, functionStore,
+    yearOptions, tagOptions, phaseOptions, developGroupOptions, evaluatorOptions, hasActiveFilters, functionStore,
     loadData, handleRefresh, handleAdd, handleEdit, handleViewDetail, handleSelectionChange,
     handleColumnSort, handleColumnDragStart, handleColumnDragOver, handleColumnDrop, handleColumnDragEnd,
     handleColumnDragLeave, isColumnDragging, handleFilterChange, handleOutsourceFilterChange,
-    handleEvaluatedFilterChange, handleRequirementFilterChange, handleDrawerCloseGuard, handleDetailSave,
+    handleEvaluatedFilterChange, handleRequirementFilterChange, handleSortFieldChange, handleSortOrderChange, handleDrawerCloseGuard, handleDetailSave,
     handleDetailClose, handleDetailDirtyChange, formatOutsourceCost: pfdFormatOutsourceCost,
     formatDateTime: pfdFormatDateTime, hasPermission, refresh,
   };

@@ -2,14 +2,16 @@ import { readFile } from 'node:fs/promises';
 
 const pfdLegacy = new URL('../frontend/src/views/FunctionCards.vue', import.meta.url);
 const pfdPlugin = new URL('../packages/admin-plugin/vue/phoenix-function-develop/views/PfdFunctionCardsMigration.vue', import.meta.url);
-const [legacy, plugin] = await Promise.all([readFile(pfdLegacy, 'utf8'), readFile(pfdPlugin, 'utf8')]);
+const pfdPrimary = new URL('../packages/admin-plugin/vue/phoenix-function-develop/components/PfdFunctionCardsPrimary.vue', import.meta.url);
+const [legacy, plugin, primary] = await Promise.all([readFile(pfdLegacy, 'utf8'), readFile(pfdPlugin, 'utf8'), readFile(pfdPrimary, 'utf8')]);
+const pfdSurface = `${plugin}\n${primary}`;
 const pfdAnchors = [
   '搜索功能名称', '自定义分组', '对标软件', '功能卡片', '暂无数据',
   '需求详情', 'Markdown 格式', '源码', '预览', '评估ID:',
-  'filters.clientGroup', 'filters.competitor', 'pagination.page',
+  'filters.clientGroup', 'filters.competitor', 'filters.hasOutsource', 'filters.hasEvaluated', 'filters.hasRequirement', 'filters.evaluators', '排序设置', 'pagination.page',
   'handleViewDetail(row)', 'handleAdd', 'handleRefresh', 'v-html',
 ];
-const pfdMissing = pfdAnchors.filter(anchor => !legacy.includes(anchor) || !plugin.includes(anchor));
+const pfdMissing = pfdAnchors.filter(anchor => !legacy.includes(anchor) || !pfdSurface.includes(anchor));
 if (pfdMissing.length) {
   console.error(`FunctionCards UI 保真锚点缺失：${pfdMissing.join(', ')}`);
   process.exitCode = 1;

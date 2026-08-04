@@ -14,7 +14,7 @@ function pfdCollectPnwIconIds(value, found = new Set()) {
 }
 
 if (wingPackage.version !== '0.6.1') {
-  throw new Error(`Function 图标门禁冻结在 Phoenix Wing 0.6.1，当前为 ${wingPackage.version}`);
+  throw new Error(`Function 图标语义基线为已安装 Phoenix Wing 0.6.1，当前为 ${wingPackage.version}`);
 }
 
 const invalid = [...pfdCollectPnwIconIds(manifest)]
@@ -23,4 +23,4 @@ if (invalid.length) {
   throw new Error(`Function manifest 含不存在的 Wing 图标：${invalid.join(', ')}`);
 }
 
-console.log(`Function 插件图标通过：Phoenix Wing ${wingPackage.version} catalog 已确认 ${[...pfdCollectPnwIconIds(manifest)].join(', ')}。`);
+console.log(`Function 插件图标语义通过：Phoenix Wing ${wingPackage.version} catalog 已确认 ${[...pfdCollectPnwIconIds(manifest)].join(', ')}。此检查不代表 0.6.2 正式发布兼容性。`);

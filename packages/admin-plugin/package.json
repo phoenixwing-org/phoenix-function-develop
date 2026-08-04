@@ -1,6 +1,6 @@
 {
   "name": "@phoenix-function-develop/admin-plugin",
-  "version": "0.2.1-admin.6",
+  "version": "0.2.1-admin.7",
   "private": true,
   "type": "module",
   "description": "Phoenix Admin / COOL 双端 Function 业务插件源码包",
@@ -28,7 +28,7 @@
     "@midwayjs/typeorm": ">=3.20.3 <4",
     "element-plus": ">=2.10.0 <3",
     "pinia": ">=2.0.0 <4",
-    "phoenix-wing": ">=0.6.0 <0.7.0",
+    "phoenix-wing": ">=0.6.2 <0.7.0",
     "vue": ">=3.5.0 <4",
     "vue-router": ">=4.0.0 <5"
   },

@@ -3,11 +3,6 @@
 <template>
   <PnwPageLayout title="功能卡片">
     <template #actions>
-      <div class="header-search-toolbar">
-        <el-input v-model="searchKeyword" placeholder="搜索功能名称" class="pfd-search-input" clearable @input="handleFilterChange" />
-        <el-select v-model="filters.clientGroup" placeholder="自定义分组" clearable class="pfd-filter-select" @change="handleFilterChange"><el-option v-for="item in clientGroupOptions" :key="item" :label="item" :value="item" /></el-select>
-        <el-select v-model="filters.competitor" placeholder="对标软件" clearable class="pfd-filter-select" @change="handleFilterChange"><el-option v-for="item in competitorOptions" :key="item" :label="item" :value="item" /></el-select>
-      </div>
       <PfdRefreshButton :loading="loading" @click="handleRefresh" />
       <el-button v-if="canFunctionCreate" type="primary" @click="handleAdd">添加</el-button>
     </template>
@@ -58,28 +53,35 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { reactive, ref } from 'vue';
 import { marked } from 'marked';
 import { PnwPageLayout } from 'phoenix-wing';
 import PfdEditorDrawerHost from '../components/PfdEditorDrawerHost.vue';
+import PfdFunctionCardsPrimary from '../components/PfdFunctionCardsPrimary.vue';
 import PfdFunctionDetailEditor from '../components/PfdFunctionDetailEditor.vue';
 import PfdRefreshButton from '../components/PfdRefreshButton.vue';
+import { usePfdPagePrimaryContribution } from '../shell/PfdPrimaryContributions';
 import { useFunctionList } from './PfdFunctionListController';
 
 const requirementDetailViewModes = ref<Record<number, 'source' | 'preview'>>({});
 const pfdMarkdownToHtml = (value: string) => String(marked.parse(value));
+const pfdCardsPrimarySections = reactive({ filters: true, stats: true, view: true, sort: true });
 const {
   loading, searchKeyword, drawerVisible, drawerEditMode, drawerIsNew, drawerDirty, drawerBusy, currentFunction, drawerSize,
-  filters, pagination, canFunctionView, canFunctionCreate, canFunctionUpdate, tableData, clientGroupOptions, competitorOptions,
-  handleRefresh, handleAdd, handleViewDetail, handleFilterChange, handleDrawerCloseGuard, handleDetailSave, handleDetailClose,
+  filters, pagination, sortConfig, canFunctionView, canFunctionCreate, canFunctionUpdate, tableData, clientGroupOptions, competitorOptions, yearOptions, tagOptions, phaseOptions, developGroupOptions, evaluatorOptions, hasActiveFilters,
+  handleRefresh, handleAdd, handleViewDetail, handleFilterChange, handleOutsourceFilterChange, handleEvaluatedFilterChange, handleRequirementFilterChange, handleSortFieldChange, handleSortOrderChange, handleDrawerCloseGuard, handleDetailSave, handleDetailClose,
   handleDetailDirtyChange, formatOutsourceCost,
 } = useFunctionList();
+
+usePfdPagePrimaryContribution('/function-develop/cards', {
+  component: PfdFunctionCardsPrimary,
+  props: { model: { sections: pfdCardsPrimarySections, searchKeyword, filters, pagination, sortConfig, tableData, clientGroupOptions, competitorOptions, yearOptions, tagOptions, phaseOptions, developGroupOptions, evaluatorOptions, hasActiveFilters, handleFilterChange, handleOutsourceFilterChange, handleEvaluatedFilterChange, handleRequirementFilterChange, handleSortFieldChange, handleSortOrderChange } },
+});
 </script>
 
 <style scoped>
 .function-cards-container { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
-.header-search-toolbar,.card-header-left,.card-meta,.info-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.pfd-search-input { width: 300px; }.pfd-filter-select { width: 150px; }
+.card-header-left,.card-meta,.info-tags { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .pagination-container { flex-shrink: 0; padding: 12px 0; display: flex; justify-content: flex-end; }
 .cards-scroll-container { flex: 1; min-height: 0; overflow: auto; padding: 8px 0; }
 .function-card-item { margin-bottom: 16px; }.function-card-item:last-child { margin-bottom: 0; }
@@ -91,5 +93,5 @@ const {
 .section-content { font-size: 13px; line-height: 1.6; color: var(--el-text-color-regular); }.remark-content { max-height: 100px; overflow: auto; padding: 8px; background: var(--el-fill-color-light); border-radius: 4px; }
 .requirement-detail-preview { padding: 16px; line-height: 1.6; color: var(--el-text-color-primary); background: var(--el-fill-color-lighter); }.requirement-detail-preview :deep(pre) { overflow: auto; padding: 16px; background: var(--el-fill-color-light); }.requirement-detail-preview :deep(table) { width: 100%; border-collapse: collapse; }.requirement-detail-preview :deep(th),.requirement-detail-preview :deep(td) { padding: 6px 13px; border: 1px solid var(--el-border-color); }
 .empty-cards { min-height: 200px; }
-@media (max-width: 720px) { .pfd-search-input,.pfd-filter-select { width: 100%; }.header-search-toolbar { width: 100%; }.card-header-top { align-items: stretch; }.card-meta { width: 100%; } }
+@media (max-width: 720px) { .card-header-top { align-items: stretch; }.card-meta { width: 100%; } }
 </style>

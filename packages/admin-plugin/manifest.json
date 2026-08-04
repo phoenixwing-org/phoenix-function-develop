@@ -2,11 +2,11 @@
   "formatVersion": 2,
   "moduleId": "phoenix-function-develop",
   "name": "Phoenix Function Develop",
-  "version": "0.2.1-admin.6",
+  "version": "0.2.1-admin.7",
   "publisher": "Phoenix Contributors",
   "license": "Apache-2.0",
   "hostCompatibility": ">=0.1.0 <0.2.0",
-  "wingCompatibility": ">=0.6.0 <0.7.0",
+  "wingCompatibility": ">=0.6.2 <0.7.0",
   "activationMode": "restart",
   "routePrefix": "/function-develop",
   "entrypoints": {

@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "noEmit": true,
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "skipLibCheck": true,
+    "jsx": "preserve",
+    "baseUrl": ".",
+    "paths": {
+      "/@/pah/PahViewContributions": ["./PfdPahHostFixture.ts"],
+      "@element-plus/icons-vue": ["../../../../phoenix-admin-vue/node_modules/@element-plus/icons-vue"],
+      "element-plus": ["../../../../phoenix-admin-vue/node_modules/element-plus"],
+      "phoenix-wing": ["../../../../phoenix-wing/dist/index.d.ts"],
+      "vue": ["../../../../phoenix-admin-vue/node_modules/vue"]
+    }
+  },
+  "include": [
+    "phoenix-function-develop/views/PfdProjectScheduleMigration.vue",
+    "phoenix-function-develop/components/PfdProjectSchedulePrimary.vue",
+    "phoenix-function-develop/shell/PfdPrimaryContributions.ts",
+    "phoenix-function-develop/domain/PfdPmsGanttDateAxis.ts",
+    "PfdPahHostFixture.ts"
+  ]
+}

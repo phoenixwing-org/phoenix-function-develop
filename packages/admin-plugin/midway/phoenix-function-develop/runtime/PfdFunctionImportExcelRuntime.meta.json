@@ -3,7 +3,7 @@
   "runtime": "node",
   "path": "runtime/PfdFunctionImportExcelRuntime.cjs",
   "size": 2006827,
-  "gzipSize": 350183,
+  "gzipSize": 351460,
   "sha256": "a31a134312516076413f6db956af13a87faa8176642d0bbbe165afce9f3e70c5",
   "inputCount": 442,
   "externalImports": []

@@ -2,25 +2,18 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <template>
   <PnwPageLayout title="数据管理">
-    <template #actions>
-      <el-button :disabled="busy || !canChooseFile" @click="chooseFile">选择数据文件</el-button>
-      <el-button type="primary" :loading="busy" :disabled="!preview?.canCommit || !canCommit" @click="commitImport">
-        {{ isVersionedBackup ? '确认恢复（仅空库）' : '确认导入（仅空库）' }}
-      </el-button>
-      <input ref="fileInput" class="pfd-import-input" type="file" accept=".json,.xlsx" @change="previewFile" />
-    </template>
-
     <main class="pfd-data-management">
+      <input ref="fileInput" class="pfd-import-input" type="file" accept=".json,.xlsx" @change="previewFile" />
       <el-alert
         title="功能资料导入"
         type="info"
         :closable="false"
-        description="支持 Legacy JSON、v1 functions-only 版本化备份包与 XLSX；服务端先校验预览，只有 phoenix_function 完全为空时才会在单一事务中保留源 ID 导入。"
+        description="推荐选择 backend/data/functions_CAD_example.json。Legacy 裸 JSON 与 XLSX 走“导入”流程；仅带 v1 备份格式标识的 functions-only 包走“恢复”流程。服务端先校验预览，只有 phoenix_function 完全为空时才会在单一事务中保留源 ID 写入。"
       />
 
       <section class="pfd-data-section">
         <h2>导入文件</h2>
-        <p v-if="!selectedFile" class="pfd-muted">请选择 example/functions_CAD_example.json 或同列结构的 .xlsx 文件。</p>
+        <p v-if="!selectedFile" class="pfd-muted">请选择 backend/data/functions_CAD_example.json（推荐）或同列结构的 .xlsx 文件。example/ 下的同名样例与它内容相同，仅供测试使用。</p>
         <el-descriptions v-else :column="2" border>
           <el-descriptions-item label="文件名">{{ selectedFile.name }}</el-descriptions-item>
           <el-descriptions-item label="文件大小">{{ formatBytes(selectedFile.size) }}</el-descriptions-item>
@@ -64,9 +57,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { PnwPageLayout } from 'phoenix-wing';
+import PfdDataManagementPrimary from '../components/PfdDataManagementPrimary.vue';
+import { usePfdPagePrimaryContribution } from '../shell/PfdPrimaryContributions';
 import { storage } from '/@/cool';
 import {
   pfdImportFunctions,
@@ -84,6 +79,7 @@ const backupPreview = ref<PfdLegacyFunctionBackupPreview>();
 const backupPayload = ref<unknown>();
 const busy = ref(false);
 const isVersionedBackup = computed(() => Boolean(backupPayload.value));
+const PFD_FUNCTION_BACKUP_FORMAT = 'phoenix-function-develop/function-backup';
 const permissions = computed(() => {
   const values = storage.get('base.menuPerms');
   return Array.isArray(values) ? values.map(value => String(value).replace(/:/g, '/')) : [];
@@ -94,9 +90,30 @@ const canBackupPreview = computed(() => hasPermission('backup/preview'));
 const canBackupRestore = computed(() => hasPermission('backup/restore'));
 const canChooseFile = computed(() => canImport.value || canBackupPreview.value);
 const canCommit = computed(() => isVersionedBackup.value ? canBackupRestore.value : canImport.value);
+const primarySections = reactive({ actions: true, stats: true, boundary: true });
 /* Host capability 是唯一真源；不要在插件维护第二套用户或角色状态。 */
 
+usePfdPagePrimaryContribution('/function-develop/data', {
+  component: PfdDataManagementPrimary,
+  props: { model: { sections: primarySections, busy, selectedFile, preview, isVersionedBackup, canChooseFile, canCommit, chooseFile, commitImport } },
+});
+
 const formatBytes = (value: number) => `${(value / 1024).toFixed(value < 1024 * 1024 ? 1 : 2)} ${value < 1024 * 1024 ? 'KB' : 'MB'}`;
+
+function importErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof Error && error.message) return error.message;
+  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string' && error.message) {
+    return error.message;
+  }
+  return fallback;
+}
+
+/** 裸数组是 Legacy 导入，不得因为文件扩展名为 JSON 而误走备份恢复契约。 */
+function isVersionedFunctionBackup(payload: unknown): boolean {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) return false;
+  const record = payload as Record<string, unknown>;
+  return record.format === PFD_FUNCTION_BACKUP_FORMAT && record.schemaVersion === 1;
+}
 
 function chooseFile() {
   if (!canChooseFile.value) {
@@ -115,10 +132,13 @@ async function previewFile(event: Event) {
   backupPayload.value = undefined;
   busy.value = true;
   try {
-    if (file.name.toLowerCase().endsWith('.json') && canBackupPreview.value) {
-      const payload = JSON.parse(await file.text()) as unknown;
-      const result = await pfdPreviewLegacyFunctionBackup(payload);
-      backupPayload.value = payload;
+    const jsonPayload = file.name.toLowerCase().endsWith('.json')
+      ? JSON.parse(await file.text()) as unknown
+      : undefined;
+    if (isVersionedFunctionBackup(jsonPayload)) {
+      if (!canBackupPreview.value) throw new Error('当前账号没有 Function 备份预览权限');
+      const result = await pfdPreviewLegacyFunctionBackup(jsonPayload);
+      backupPayload.value = jsonPayload;
       backupPreview.value = result;
       preview.value = result;
     } else {
@@ -128,7 +148,7 @@ async function previewFile(event: Event) {
     ElMessage.success(`已完成 ${preview.value.total} 条资料的只读预览`);
   } catch (error) {
     selectedFile.value = undefined;
-    ElMessage.error(error instanceof Error ? error.message : '导入文件预览失败');
+    ElMessage.error(importErrorMessage(error, '导入文件预览失败'));
   } finally {
     busy.value = false;
     (event.target as HTMLInputElement).value = '';
@@ -154,7 +174,7 @@ async function commitImport() {
     ElMessage.success(`已新增 ${result.inserted} 条功能资料`);
     preview.value = { ...preview.value, canCommit: false, existingCount: result.inserted };
   } catch (error) {
-    ElMessage.error(error instanceof Error ? error.message : '导入失败');
+    ElMessage.error(importErrorMessage(error, '导入失败'));
   } finally {
     busy.value = false;
   }

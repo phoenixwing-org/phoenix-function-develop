@@ -12,4 +12,12 @@
 
 Pah v2 的受控发布制品位于 `midway/phoenix-function-develop`：Host 固定要求的 `pah-plugin.artifacts.json` 与小写安全 `migrations/` 路径是该协议的文件名例外；其余新增业务适配文件继续使用 `Pfd` 前缀。SQL 仅在通过 dry-run、可信备份证明和隔离恢复演练后由 Host 编译期发布编排执行；插件与 Vue 页面都不提供 DDL 执行入口。
 
+## 不可变业务模块与发布门禁
+
+`pnpm admin-plugin:build:business-module -- --output /private/tmp/function.pah.cool` 从干净 Git 工作树生成 `pah-business-module`：先构建 runtime、同步 descriptor、校验 Pah 制品与源码包，再把 Node/Vue payload、`plugin.json` 和逐文件 SHA-256 写入固定时间戳的 ZIP。发布采用硬链接 no-replace，已存在输出或发布窗口内新出现的同名输出都会失败，不会覆盖文件。
+
+模块默认卸载保留 `phoenix_function`、`phoenix_config`、`phoenix_plan`、migration/repair ledger 与管理员 assignment；重装必须保留这些已保留数据。`pnpm admin-plugin:assemble:business-module` 仅接受干净的 Node/Vue Host Git 快照、已校验模块和受控 registry evidence，生成独立装配目录；它不复制产品源码进 Host。
+
+本插件正式要求 `phoenix-wing >=0.6.2 <0.7.0`。2026-08-04 registry 的 `phoenix-wing` 和 `@phoenix-wing/db-node` 的 `latest` 仍为 `0.6.1`，因此当前只能生成候选模块，不能宣称正式兼容或执行生产装配。`pnpm admin-plugin:verify:release-availability -- --registry-evidence <受控证据.json>` 会在两个已发布 `latest` 都达到 0.6.2 前 fail-closed；本地源码、`file:`、`link:`、`workspace:` 与 override 均不能替代该证据。
+
 路由同样由已安装并启用的 Pah manifest 物化。`config.ts` 只负责 COOL 编译期发现和父级重定向；不能为了在 `verified` 状态显示页面而再写一份静态业务路由或菜单。

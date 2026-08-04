@@ -10,13 +10,15 @@ const [legacyView, legacyController, pluginView, pluginController] = await Promi
 ]);
 
 const pfdLegacyViewAnchors = ['全景图宽度(px)', '截图', '分类', '全景图', '行分类方式', '列分类方式', 'rows', 'columns', 'getCellData', 'showLegend', '数据统计'];
-const pfdPluginViewAnchors = ['全景图宽度(px)', '截图（迁移中）', '分类', '功能全景图', 'rowGroupBy', 'colGroupBy', 'rows', 'columns', 'cellData', '共 {{ items.length }} 条记录'];
+const pfdPluginViewAnchors = ['全景图宽度(px)', '截图（迁移中）', '分类', '功能全景图', 'rowGroupBy', 'colGroupBy', 'rows', 'columns', 'cellData', '共 {{ items.length }} 条记录', '年份颜色对应关系：', '标签图标说明：', '其他标识说明：', 'showLegend', 'showPersonMonths', 'showOnlyOutsource', 'showAllPersonMonths'];
 const pfdControllerAnchors = ['pfdBuildPanoramaGroupValues', 'pfdBuildPanoramaCellDataMap', 'pfdGetPanoramaCellData', 'pfdFormatPanoramaAxisValue', 'pfdGetPanoramaGroupLabel'];
+const pfdPluginControllerAnchors = ['pfdIsPanoramaYearVisible', 'PFD_YEAR_COLOR_CONFIG', 'PFD_TAG_ICONS'];
 const pfdAdapterAnchors = ['pfdFetchFunctionCatalog'];
 const pfdMissing = [
   ...pfdLegacyViewAnchors.filter(anchor => !legacyView.includes(anchor)),
   ...pfdPluginViewAnchors.filter(anchor => !pluginView.includes(anchor)),
   ...pfdControllerAnchors.filter(anchor => !legacyController.includes(anchor) || !pluginController.includes(anchor)),
+  ...pfdPluginControllerAnchors.filter(anchor => !pluginController.includes(anchor)),
   ...pfdAdapterAnchors.filter(anchor => !pluginController.includes(anchor)),
 ];
 if (pfdMissing.length) {

@@ -17,8 +17,8 @@ function toggle() {
 <style scoped>
 .pfd-sortable-table-header { display: flex; justify-content: center; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 4px; user-select: none; cursor: move; }
 .pfd-sortable-table-header.sortable { cursor: pointer; }
-.pfd-sortable-table-header.sortable:hover { background: #ecf5ff; }
-.pfd-sortable-table-header.drag-over { border: 2px dashed #409eff; background: #e3f2fd; }
+.pfd-sortable-table-header.sortable:hover { background: var(--el-color-primary-light-9); }
+.pfd-sortable-table-header.drag-over { border: 2px dashed var(--el-color-primary); background: var(--el-fill-color-light); }
 .pfd-sortable-table-header.dragging { opacity: .5; }
-.indicator { color: #409eff; }
+.indicator { color: var(--el-color-primary); }
 </style>

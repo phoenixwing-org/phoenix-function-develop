@@ -81,15 +81,24 @@
 </template>
 
 <script setup lang="ts">
+import { reactive } from 'vue';
 import { PnwPageLayout } from 'phoenix-wing';
+import PfdFunctionAnalysisPrimary from '../components/PfdFunctionAnalysisPrimary.vue';
 import PfdRefreshButton from '../components/PfdRefreshButton.vue';
+import { usePfdPagePrimaryContribution } from '../shell/PfdPrimaryContributions';
 import { usePfdFunctionAnalysis } from './PfdFunctionAnalysisController';
 
+const pfdAnalysisPrimarySections = reactive({ summary: true, develop: true, charts: true });
 const {
   loading, barChartRef, pieChartRef, developGroupChartRef, costChartRef,
   selectedYear, chartDisplayType, barChartUnit, barChartMode, barChartShowLabel, costChartType,
-  yearStatistics, availableYears, developGroupStatistics, formatPercentage, handleRefresh,
+  yearStatistics, totalPersonMonths, functionCountWithData, yearCount, averagePerYear, availableYears, developGroupStatistics, formatPercentage, handleRefresh,
 } = usePfdFunctionAnalysis();
+
+usePfdPagePrimaryContribution('/function-develop/analysis', {
+  component: PfdFunctionAnalysisPrimary,
+  props: { model: { sections: pfdAnalysisPrimarySections, selectedYear, availableYears, chartDisplayType, barChartUnit, barChartMode, barChartShowLabel, costChartType, totalPersonMonths, functionCountWithData, yearCount, averagePerYear } },
+});
 </script>
 
 <style scoped>

@@ -1,13 +1,13 @@
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
-import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const PFD_LEGACY_COMMIT = 'eeb1fdece00a0bc43127b0834ef516ccf2c40a75';
+// 用户指定的旧站演示与后续 1:1 对照金样本；不随当前插件主线移动。
+const PFD_LEGACY_COMMIT = '446eba3791a5be4031a98f610be80514ec640c36';
 const PFD_PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PFD_DEFAULT_LEGACY_SOURCE_ROOT = path.resolve(PFD_PROJECT_ROOT, '../phoenix-function-develop/frontend/src');
 const PFD_HOST_VUE_ROOT = path.resolve(PFD_PROJECT_ROOT, '../phoenix-admin-vue');
+const PFD_LEGACY_SOURCE_PREFIX = 'frontend/src';
 
 export const PFD_LEGACY_UI_ENTRIES = Object.freeze([
   { id: 'cards', cluster: '功能数据+评估', source: 'views/FunctionCards.vue' },
@@ -20,8 +20,8 @@ export const PFD_LEGACY_UI_ENTRIES = Object.freeze([
   { id: 'config', cluster: '数据+配置', source: 'views/ConfigManagement.vue' },
 ]);
 
-function pfdLoadLegacyCompilers(sourceRoot) {
-  const legacyRequire = createRequire(path.join(sourceRoot, '../package.json'));
+function pfdLoadLegacyCompilers() {
+  const legacyRequire = createRequire(path.join(PFD_PROJECT_ROOT, 'frontend/package.json'));
   const hostVueRequire = createRequire(path.join(PFD_HOST_VUE_ROOT, 'package.json'));
   return {
     typescript: legacyRequire('typescript'),
@@ -31,18 +31,32 @@ function pfdLoadLegacyCompilers(sourceRoot) {
   };
 }
 
-function pfdResolveRelativeSource(sourceRoot, sourceFile, specifier) {
+function pfdReadLegacySource(relativePath) {
+  return execFileSync('git', ['-C', PFD_PROJECT_ROOT, 'show', `${PFD_LEGACY_COMMIT}:${PFD_LEGACY_SOURCE_PREFIX}/${relativePath}`], { encoding: 'utf8' });
+}
+
+function pfdLegacySourceExists(relativePath) {
+  try {
+    execFileSync('git', ['-C', PFD_PROJECT_ROOT, 'cat-file', '-e', `${PFD_LEGACY_COMMIT}:${PFD_LEGACY_SOURCE_PREFIX}/${relativePath}`], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function pfdResolveRelativeSource(sourceFile, specifier) {
   if (!specifier.startsWith('.')) return null;
-  const base = path.resolve(path.dirname(sourceFile), specifier);
+  const base = path.posix.normalize(path.posix.join(path.posix.dirname(sourceFile), specifier));
+  if (base.startsWith('../')) return null;
   const candidates = [
     base,
     `${base}.ts`,
     `${base}.vue`,
     `${base}.css`,
     `${base}.js`,
-    path.join(base, 'index.ts'),
+    path.posix.join(base, 'index.ts'),
   ];
-  return candidates.find(candidate => existsSync(candidate)) ?? null;
+  return candidates.find(pfdLegacySourceExists) ?? null;
 }
 
 function pfdCollectImports(sourceFile, content, typescript, parseSfc) {
@@ -78,33 +92,26 @@ function pfdLegacyCategory(relativePath) {
   return relativePath.split('/')[0];
 }
 
-export function pfdCollectLegacyUiClosure({ sourceRoot = process.env.PFD_LEGACY_SOURCE_ROOT ?? PFD_DEFAULT_LEGACY_SOURCE_ROOT } = {}) {
-  const absoluteSourceRoot = path.resolve(sourceRoot);
-  const repositoryRoot = path.resolve(absoluteSourceRoot, '../..');
-  const actualCommit = execFileSync('git', ['-C', repositoryRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-  if (actualCommit !== PFD_LEGACY_COMMIT) {
-    throw new Error(`Legacy 金样本必须是 ${PFD_LEGACY_COMMIT}，当前为 ${actualCommit}`);
-  }
-  const { typescript, parseSfc } = pfdLoadLegacyCompilers(absoluteSourceRoot);
-  const queue = PFD_LEGACY_UI_ENTRIES.map(entry => ({ ...entry, source: path.resolve(absoluteSourceRoot, entry.source) }));
+export function pfdCollectLegacyUiClosure() {
+  const { typescript, parseSfc } = pfdLoadLegacyCompilers();
+  const queue = PFD_LEGACY_UI_ENTRIES.map(entry => ({ ...entry, source: entry.source }));
   const records = new Map();
   while (queue.length) {
     const current = queue.shift();
-    const relative = path.relative(absoluteSourceRoot, current.source).split(path.sep).join('/');
+    const relative = current.source;
     const prior = records.get(relative);
     if (prior) {
       prior.entries.add(current.id);
       prior.clusters.add(current.cluster);
       continue;
     }
-    const content = readFileSync(current.source, 'utf8');
+    const content = pfdReadLegacySource(current.source);
     const imports = pfdCollectImports(current.source, content, typescript, parseSfc);
     const relativeImports = [];
     for (const specifier of imports) {
-      const resolved = pfdResolveRelativeSource(absoluteSourceRoot, current.source, specifier);
+      const resolved = pfdResolveRelativeSource(current.source, specifier);
       if (!resolved) continue;
-      const importedRelative = path.relative(absoluteSourceRoot, resolved).split(path.sep).join('/');
-      relativeImports.push(importedRelative);
+      relativeImports.push(resolved);
       queue.push({ id: current.id, cluster: current.cluster, source: resolved });
     }
     records.set(relative, {
@@ -124,8 +131,8 @@ export function pfdCollectLegacyUiClosure({ sourceRoot = process.env.PFD_LEGACY_
       .map(category => [category, files.filter(file => file.category === category).length]),
   );
   return {
-    legacyCommit: actualCommit,
-    sourceRoot: absoluteSourceRoot,
+    legacyCommit: PFD_LEGACY_COMMIT,
+    sourceRoot: `git:${PFD_LEGACY_COMMIT}:${PFD_LEGACY_SOURCE_PREFIX}`,
     totalFiles: files.length,
     categories,
     entries: PFD_LEGACY_UI_ENTRIES,

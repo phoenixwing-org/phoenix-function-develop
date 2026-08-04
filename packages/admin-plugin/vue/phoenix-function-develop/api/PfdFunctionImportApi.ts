@@ -31,6 +31,7 @@ export type PfdLegacyFunctionBackupPreview = PfdFunctionImportPreview & {
 const pfdImportForm = (file: File, mode: 'preview' | 'commit') => {
   const form = new FormData();
   form.append('mode', mode);
+  // Cool Admin 的标准上传字段名；Midway 的 @Files() 会统一收集该字段。
   form.append('file', file);
   return form;
 };
@@ -41,6 +42,7 @@ export async function pfdPreviewFunctionImport(file: File): Promise<PfdFunctionI
     url: `${PFD_MODULE_API_PREFIX}/function/import`,
     method: 'POST',
     data: pfdImportForm(file, 'preview'),
+    headers: { 'Content-Type': 'multipart/form-data' },
   }) as Promise<PfdFunctionImportPreview>;
 }
 
@@ -49,6 +51,7 @@ export async function pfdImportFunctions(file: File): Promise<PfdFunctionImportR
     url: `${PFD_MODULE_API_PREFIX}/function/import`,
     method: 'POST',
     data: pfdImportForm(file, 'commit'),
+    headers: { 'Content-Type': 'multipart/form-data' },
   }) as Promise<PfdFunctionImportResult>;
 }
 

@@ -4,8 +4,8 @@
 
 ## 金样本
 
-- Legacy 分支与提交：`develop` / `eeb1fdece00a0bc43127b0834ef516ccf2c40a75`
-- Legacy worktree：`/Users/kathy/phoenix/phoenix-function-develop`
+- Legacy 分支与提交：`develop` / `446eba3791a5be4031a98f610be80514ec640c36`
+- Legacy worktree：`/Users/kathy/phoenix/phoenix-function-develop-legacy`（旧站演示与只读对照）
 - 迁移分支：`codex/pah-function-list-readonly`
 - 迁移 worktree：`/Users/kathy/phoenix/phoenix-function-develop-pah-migration`
 - Function 金样本当前为唯一写入方；本迁移阶段尚未启用插件。

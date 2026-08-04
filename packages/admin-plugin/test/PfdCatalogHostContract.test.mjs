@@ -9,6 +9,7 @@ const planApi = await readFile(new URL('../vue/phoenix-function-develop/api/PfdP
 const controller = await readFile(new URL('../midway/phoenix-function-develop/controller/admin/PfdFunctionCatalogController.ts', import.meta.url), 'utf8');
 const planController = await readFile(new URL('../midway/phoenix-function-develop/controller/admin/PfdPlanScheduleController.ts', import.meta.url), 'utf8');
 const importController = await readFile(new URL('../midway/phoenix-function-develop/controller/admin/PfdFunctionCatalogController.ts', import.meta.url), 'utf8');
+const editorDrawerHost = await readFile(new URL('../vue/phoenix-function-develop/components/PfdEditorDrawerHost.vue', import.meta.url), 'utf8');
 const listController = await readFile(new URL('../vue/phoenix-function-develop/views/PfdFunctionListController.ts', import.meta.url), 'utf8');
 
 test('Pfd catalog：Host capability、API facade 和 Node controller 使用同一读取资源路径', () => {
@@ -45,6 +46,15 @@ test('Pfd import：导入 capability 与 Node action 绑定，并强制 preview 
   assert.match(importController, /mode === 'preview'/);
   assert.match(importController, /mode !== 'commit'/);
   assert.match(importController, /pfdFunctionCatalogService\.importFunctions\(data, file\)/);
+});
+
+test('Pfd editor drawer：只把 Wing 遗留 token 映射到 Host 语义 token，不维护第二套主题', () => {
+  assert.match(editorDrawerHost, /class="pfd-editor-drawer-host"/);
+  assert.match(editorDrawerHost, /--page-bg: var\(--el-bg-color\)/);
+  assert.match(editorDrawerHost, /--panel-head-bg: var\(--el-fill-color-light\)/);
+  assert.match(editorDrawerHost, /--border: var\(--el-border-color\)/);
+  assert.match(editorDrawerHost, /--text: var\(--el-text-color-primary\)/);
+  assert.doesNotMatch(editorDrawerHost, /#(?:[0-9a-f]{3}|[0-9a-f]{6})\b/i);
 });
 
 test('Pfd legacy backup：版本化备份预览与空库恢复使用独立 capability 和控制器路径', () => {

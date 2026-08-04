@@ -1,5 +1,6 @@
-import { Body, Files, Get, Inject, Post, Provide } from '@midwayjs/core';
+import { Body, Fields, Files, Get, Inject, Post, Provide } from '@midwayjs/core';
 import { BaseController, CoolController } from '@cool-midway/core';
+import { pfdReadSingleUploadedFunctionFile, type PfdUploadedFunctionFile } from '../../domain/PfdFunctionUploadFile';
 import { PfdFunctionCatalogService, type PfdFunctionMutationInput } from '../../service/PfdFunctionCatalogService';
 
 @Provide()
@@ -32,12 +33,12 @@ export class PfdFunctionCatalogController extends BaseController {
   /** manifest capability: phoenix-function-develop:function:import。 */
   @Post('/function/import', { summary: '预览或向空库导入软件开发评估功能资料' })
   async importFunctions(
-    @Body('data') data: unknown,
-    @Body('mode') mode: string | undefined,
-    @Files() files: Array<{ data: Buffer; filename?: string }> = [],
+    @Body() body: { data?: unknown; mode?: string } = {},
+    @Fields() fields: { data?: unknown; mode?: string } = {},
+    @Files() files: PfdUploadedFunctionFile[] = [],
   ) {
-    if (files.length > 1) throw new Error('一次只能导入一个文件');
-    const file = files[0];
+    const { data, mode } = Object.keys(fields).length > 0 ? fields : body;
+    const file = pfdReadSingleUploadedFunctionFile(files);
     if (mode === 'preview') return this.ok(await this.pfdFunctionCatalogService.previewFunctionImport(data, file));
     if (mode !== 'commit') throw new Error('导入操作必须先预览，再明确提交');
     return this.ok(await this.pfdFunctionCatalogService.importFunctions(data, file));
