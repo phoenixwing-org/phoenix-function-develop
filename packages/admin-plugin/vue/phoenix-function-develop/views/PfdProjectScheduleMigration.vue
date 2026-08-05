@@ -3,14 +3,15 @@
 <template>
   <PnwPageLayout title="PMS - 项目排期管理">
     <template #actions>
-      <el-tooltip content="排期只读接口迁移中"><el-button :icon="Refresh" disabled>刷新</el-button></el-tooltip>
-      <el-tooltip content="甘特导出迁移中"><el-button type="primary" :icon="Download" disabled>导出</el-button></el-tooltip>
+      <el-button :icon="Refresh" :loading="loading" @click="loadSchedule">刷新</el-button>
+      <el-button type="primary" :icon="Download" :loading="exporting" :disabled="loading || !ganttData.length" @click="exportGanttData">导出</el-button>
     </template>
 
-    <main class="pfd-project-schedule">
+    <main v-loading="loading" class="pfd-project-schedule">
+      <el-alert v-if="loadError" class="pfd-pms-error" :title="loadError" type="warning" :closable="false" />
       <section class="pfd-pms-filter-bar" aria-label="项目排期筛选与视图控制">
         <div class="pfd-pms-view-controls">
-          <el-radio-group v-model="viewType" size="small" aria-label="甘特视图类型"><el-radio-button value="month">月视图</el-radio-button><el-radio-button value="year">年视图</el-radio-button></el-radio-group>
+          <el-radio-group v-model="viewType" size="small" aria-label="甘特视图类型" @change="handleViewTypeChange"><el-radio-button value="month">月视图</el-radio-button><el-radio-button value="year">年视图</el-radio-button></el-radio-group>
           <el-button-group><el-button :icon="ArrowLeft" title="向左滚动" @click="scrollTimeline(-1)" /><el-button :icon="ArrowRight" title="向右滚动" @click="scrollTimeline(1)" /></el-button-group>
         </div>
       </section>
@@ -30,11 +31,11 @@
             </div>
           </div>
           <div v-if="ganttData.length" class="pfd-gantt-body"><div v-for="task in ganttData" :key="task.id" class="pfd-gantt-row"><div class="pfd-task-name">{{ task.name }}</div><div class="pfd-timeline"><div v-for="date in dateRangeArray" :key="date.dateString" class="pfd-date-cell" :class="{ [task.status]: doesTaskOverlapDate(task, date) }" :title="date.dateString"></div></div></div></div>
-          <el-empty v-else class="pfd-no-data" description="暂无排期数据，项目排期读取接口迁移中" />
+          <el-empty v-else class="pfd-no-data" :description="loadError ? '排期读取失败' : '暂无排期数据'" />
         </div>
       </section>
 
-      <footer class="pfd-pms-boundary"><el-tag type="info">当前恢复甘特布局、年月切换与滚动；读取、保存与导出均未接通</el-tag><span>未使用 Legacy Store、Excel 导出或未定义 API</span></footer>
+      <footer class="pfd-pms-boundary"><el-tag type="info">当前读取 `plan:read`；Excel 由浏览器本地下载</el-tag><span>Legacy PMS 本身为只读甘特，不包含任务编辑或保存动作</span></footer>
     </main>
   </PnwPageLayout>
 </template>
@@ -47,21 +48,27 @@ import PfdProjectSchedulePrimary from '../components/PfdProjectSchedulePrimary.v
 import { usePfdPagePrimaryContribution } from '../shell/PfdPrimaryContributions';
 import { pfdBuildPmsGanttDateAxis } from '../domain/PfdPmsGanttDateAxis';
 import { pfdDoesPmsGanttTaskOverlapDateCell } from '../domain/PfdPmsGanttDateRange';
+import { usePfdProjectSchedule, type PfdPmsTask } from './PfdProjectScheduleController';
 
-type PfdPmsViewType = 'month' | 'year';
-type PfdPmsTask = { id: string; name: string; status: 'not_started' | 'in_progress' | 'completed' | 'delayed'; start: string; end: string };
-
-const currentYear = new Date().getFullYear();
-const searchKeyword = ref('');
-const dateRange = ref<[string, string]>([`${currentYear}-01-01`, `${currentYear}-12-31`]);
-const viewType = ref<PfdPmsViewType>('month');
 const ganttScrollRef = ref<HTMLElement>();
-const ganttData = ref<readonly PfdPmsTask[]>([]);
-const filters = ref({ developGroup: '', developGroups: [] as string[], targetYears: [] as number[], status: [] as string[] });
-const primarySections = ref({ filters: true, stats: true, legend: true });
-const developGroupOptions = computed<string[]>(() => []);
-const targetYearOptions = computed<number[]>(() => []);
 const expandedYears = ref(new Set<number>());
+const {
+  loading,
+  exporting,
+  loadError,
+  searchKeyword,
+  dateRange,
+  viewType,
+  ganttData,
+  filters,
+  primarySections,
+  developGroupOptions,
+  developGroupSource,
+  targetYearOptions,
+  stats,
+  loadSchedule,
+  exportGanttData,
+} = usePfdProjectSchedule();
 
 const dateRangeArray = computed(() => pfdBuildPmsGanttDateAxis(
   new Date(dateRange.value[0]),
@@ -69,30 +76,25 @@ const dateRangeArray = computed(() => pfdBuildPmsGanttDateAxis(
   viewType.value,
   year => expandedYears.value.has(year),
 ));
-const stats = computed(() => ({
-  total: ganttData.value.length,
-  not_started: ganttData.value.filter(task => task.status === 'not_started').length,
-  in_progress: ganttData.value.filter(task => task.status === 'in_progress').length,
-  completed: ganttData.value.filter(task => task.status === 'completed').length,
-  delayed: ganttData.value.filter(task => task.status === 'delayed').length,
-}));
 
 function toggleYearExpand(year: number) {
   const next = new Set(expandedYears.value);
   if (next.has(year)) next.delete(year); else next.add(year);
   expandedYears.value = next;
 }
+/** Legacy 切换年月视图会折叠既有展开项，避免跨视图遗留无效展开状态。 */
+function handleViewTypeChange() { expandedYears.value = new Set(); }
 function scrollTimeline(direction: -1 | 1) { ganttScrollRef.value?.scrollBy({ left: direction * 320, behavior: 'smooth' }); }
 function doesTaskOverlapDate(task: PfdPmsTask, date: (typeof dateRangeArray.value)[number]) { return pfdDoesPmsGanttTaskOverlapDateCell(date, task); }
 
 usePfdPagePrimaryContribution('/function-develop/project-schedule', {
   component: PfdProjectSchedulePrimary,
-  props: { model: { filters, primarySections, developGroupOptions, targetYearOptions, stats, searchKeyword, dateRange } },
+  props: { model: { filters, primarySections, developGroupOptions, developGroupSource, targetYearOptions, stats, searchKeyword, dateRange, loading, loadError, loadSchedule } },
 });
 </script>
 
 <style scoped>
-.pfd-project-schedule { display: flex; flex-direction: column; min-height: 100%; overflow: hidden; }
+.pfd-project-schedule { display: flex; flex-direction: column; min-height: 100%; overflow: hidden; }.pfd-pms-error { margin-bottom: 12px; }
 .pfd-pms-filter-bar { display: flex; justify-content: flex-end; padding: 0 0 12px; }
 .pfd-pms-view-controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .pfd-gantt-container { min-height: 0; flex: 1; border: 1px solid var(--el-border-color); background: var(--el-bg-color); }.pfd-custom-gantt { min-height: 400px; height: 100%; overflow: auto; }

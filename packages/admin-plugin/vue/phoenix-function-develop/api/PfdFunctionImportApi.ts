@@ -28,6 +28,16 @@ export type PfdLegacyFunctionBackupPreview = PfdFunctionImportPreview & {
   corrections: Array<{ row: number; field: string; action: string; message: string }>;
 };
 
+export type PfdLegacyFunctionBackupExport = {
+  fileName: string;
+  content: string;
+  total: number;
+  format: 'phoenix-function-develop/function-backup';
+  schemaVersion: 1;
+  createdAt: string;
+  integrity: { algorithm: 'sha256'; payloadSha256: string; payloadByteLength: number };
+};
+
 const pfdImportForm = (file: File, mode: 'preview' | 'commit') => {
   const form = new FormData();
   form.append('mode', mode);
@@ -62,6 +72,14 @@ export async function pfdPreviewLegacyFunctionBackup(data: unknown): Promise<Pfd
     method: 'POST',
     data: { data },
   }) as Promise<PfdLegacyFunctionBackupPreview>;
+}
+
+/** 由服务端以当前可见资料生成 functions-only v1 包；浏览器只负责下载字节。 */
+export async function pfdExportLegacyFunctionBackup(): Promise<PfdLegacyFunctionBackupExport> {
+  return service.request({
+    url: `${PFD_MODULE_API_PREFIX}/function/backup/export`,
+    method: 'GET',
+  }) as Promise<PfdLegacyFunctionBackupExport>;
 }
 
 export async function pfdRestoreLegacyFunctionBackup(data: unknown): Promise<PfdFunctionImportResult> {

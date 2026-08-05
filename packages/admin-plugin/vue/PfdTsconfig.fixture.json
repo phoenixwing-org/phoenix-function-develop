@@ -10,6 +10,7 @@
     "baseUrl": ".",
     "paths": {
       "/@/cool": ["./PfdHostCoolFixture.ts"],
+      "/$/dict": ["./PfdHostDictFixture.ts"],
       "/@/pah/PahViewContributions": ["./PfdPahHostFixture.ts"],
       "@element-plus/icons-vue": ["../../../../phoenix-admin-vue/node_modules/@element-plus/icons-vue"],
       "element-plus": ["../../../../phoenix-admin-vue/node_modules/element-plus"],
@@ -17,6 +18,6 @@
       "vue": ["../../../../phoenix-admin-vue/node_modules/vue"]
     }
   },
-  "include": ["phoenix-function-develop/**/*.ts", "phoenix-function-develop/**/*.vue", "PfdHostCoolFixture.ts", "PfdPahHostFixture.ts"],
+  "include": ["phoenix-function-develop/**/*.ts", "phoenix-function-develop/**/*.vue", "PfdHostCoolFixture.ts", "PfdHostDictFixture.ts", "PfdPahHostFixture.ts"],
   "exclude": ["phoenix-function-develop/test/**"]
 }

@@ -18,6 +18,7 @@ export type PfdFunctionCatalogItem = {
   remark?: string;
   requirementDetail?: string;
   adoptedEvaluationId?: number;
+  adoptedEvaluator?: string;
   deletedAt?: string | null;
   updatedAt?: string | null;
 };
@@ -64,4 +65,13 @@ export async function pfdUpdateFunction(
     method: 'POST',
     data: { id, data },
   }) as Promise<PfdFunctionCatalogItem & { _noChange?: boolean }>;
+}
+
+/** 旧产品的删除仍为软删除；调用者在 UI 侧完成明确确认。 */
+export async function pfdDeleteFunctions(ids: readonly number[]): Promise<{ ids: number[]; deleted: number; deletedAt: string }> {
+  return service.request({
+    url: `${PFD_MODULE_API_PREFIX}/function/delete`,
+    method: 'POST',
+    data: { ids },
+  }) as Promise<{ ids: number[]; deleted: number; deletedAt: string }>;
 }

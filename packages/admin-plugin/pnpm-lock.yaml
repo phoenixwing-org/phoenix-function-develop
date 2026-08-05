@@ -43,7 +43,7 @@ importers:
         version: 17.0.1
       phoenix-wing:
         specifier: '>=0.6.2 <0.7.0'
-        version: 0.6.1(element-plus@2.14.3(vue@3.5.40))(pinia@3.0.4(vue@3.5.40))(vue@3.5.40)
+        version: 0.6.2(element-plus@2.14.3(vue@3.5.40))(pinia@3.0.4(vue@3.5.40))(vue@3.5.40)
       pinia:
         specifier: '>=2.0.0 <4'
         version: 3.0.4(vue@3.5.40)
@@ -167,11 +167,11 @@ packages:
     engines: {node: '>=12'}
     hasBin: true
 
-  '@phoenix-wing/code-core@0.6.1':
-    resolution: {integrity: sha512-4HH+XSx5ifGrdpi9N7hlwr2JghiJ7uywwQvgDoI3wh8vyBLLNCqYHn/LeNJKLDTa7vORqp3FYycAx1JDRtlWfA==}
+  '@phoenix-wing/code-core@0.6.2':
+    resolution: {integrity: sha512-FGITJFHZrBbuzfeVKglIwxZOTJyFJnCp8rU+I3UqiS5WK9lkfQLpxpUUOB+V2CGeeKXKZPOgGK3uF+IrxXNlZQ==}
 
-  '@phoenix-wing/db-node@0.6.1':
-    resolution: {integrity: sha512-yprZjZXb8EFeswIfwbUZKikHvNbgpyvjHHkixU2vIxQ9ep3JsUk50FYjHp0B3YyfjNmKy/S9GacFxBrJL2U94w==}
+  '@phoenix-wing/db-node@0.6.2':
+    resolution: {integrity: sha512-OXgYlYT9ceyUnuV+z7X6YovFKJ8Ry25vv71kBdBWNpCMIylELY/nGoHm+cDVbvLtK8Qzte7Lzceg+mu0mMZYcw==}
 
   '@pm2/agent@2.0.4':
     resolution: {integrity: sha512-n7WYvvTJhHLS2oBb1PjOtgLpMhgImOq8sXkPBw6smeg9LJBWZjiEgPKOpR8mn9UJZsB5P3W4V/MyvNnp31LKeA==}
@@ -1544,8 +1544,8 @@ packages:
   mute-stream@0.0.8:
     resolution: {integrity: sha512-nnbWWOkoWyUsTjKrhgD0dcz22mdkSnpYqbEjIm2nhwhuxlSkpywJmBo8h0ZqJdkp73mb90SssHkN4rsRaBAfAA==}
 
-  nanoid@3.3.16:
-    resolution: {integrity: sha512-bzlKTyNJ7+LdGIIwy8ijFpIqEQIvafahV7eYykJ8Cvh42EdJeODoJ6gUJXpQJvej1BddH8OqTXZNE/KfbWAu8Q==}
+  nanoid@3.3.17:
+    resolution: {integrity: sha512-xQLf0A3HOMlgHq0n247/LRuAOYmB7dXJ/DvAxGvsSBij45XtBSmQycu+F8ODbHwns/XyFZagyL1+J0Offw1E0g==}
     engines: {node: ^10 || ^12 || ^13.7 || ^14 || >=15.0.1}
     hasBin: true
 
@@ -1679,8 +1679,8 @@ packages:
   perfect-debounce@1.0.0:
     resolution: {integrity: sha512-xCy9V055GLEqoFaHoC1SoLIaLmWctgCUaBaWxDZ7/Zx4CTyX7cJQLJOok/orfjZAh9kEYpjJa4d0KcJmCbctZA==}
 
-  phoenix-wing@0.6.1:
-    resolution: {integrity: sha512-qkQO8nLnR1cKNghStV/WH4W84MwyQtoLSV8fki5hOQ8mxTQzWBr7F90g1KBObGVyCRy2y5KU8jLw1svXKTot9g==}
+  phoenix-wing@0.6.2:
+    resolution: {integrity: sha512-sPNU/+erS5gaHTCOpSCRrwiG6b7blQ98XskzFTUfXLmFwxgciUiRfwyZxhsQOsjC/xBbjWgrAojpTX9tofl1mQ==}
     peerDependencies:
       element-plus: ^2.0.0
       pinia: ^2.0.0 || ^3.0.0
@@ -2234,8 +2234,8 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.21.1:
-    resolution: {integrity: sha512-+0NTnW77fFN/DjQi6k/Sq/Yvk4Sgajw7urW8V+asjXnRgDs9gyGkdb7EzgfhA4goXsRIZKE28fzIXBHEzhuiWw==}
+  ws@8.21.2:
+    resolution: {integrity: sha512-54dMVAo4WIe6SKy3vBgN+9bJZqqQ8IMRevAkOLQALhi49qkkQDQfWdAZ8KQlXiEabw88ARXXdUrlvtbKQX+aKw==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -2305,7 +2305,7 @@ snapshots:
       pm2: 5.4.3
       sqlstring: 2.3.3
       uuid: 11.1.1
-      ws: 8.21.1
+      ws: 8.21.2
     transitivePeerDependencies:
       - bufferutil
       - debug
@@ -2429,9 +2429,9 @@ snapshots:
 
   '@midwayjs/typeorm@3.20.24': {}
 
-  '@phoenix-wing/code-core@0.6.1': {}
+  '@phoenix-wing/code-core@0.6.2': {}
 
-  '@phoenix-wing/db-node@0.6.1':
+  '@phoenix-wing/db-node@0.6.2':
     dependencies:
       node-sqlite3-wasm: 0.8.60
 
@@ -2474,7 +2474,7 @@ snapshots:
       debug: 4.3.7
       eventemitter2: 6.4.9
       extrareqp2: 1.0.0(debug@4.3.7)
-      ws: 8.21.1
+      ws: 8.21.2
     transitivePeerDependencies:
       - bufferutil
       - supports-color
@@ -3956,7 +3956,7 @@ snapshots:
 
   mute-stream@0.0.8: {}
 
-  nanoid@3.3.16: {}
+  nanoid@3.3.17: {}
 
   needle@2.4.0:
     dependencies:
@@ -4083,10 +4083,10 @@ snapshots:
 
   perfect-debounce@1.0.0: {}
 
-  phoenix-wing@0.6.1(element-plus@2.14.3(vue@3.5.40))(pinia@3.0.4(vue@3.5.40))(vue@3.5.40):
+  phoenix-wing@0.6.2(element-plus@2.14.3(vue@3.5.40))(pinia@3.0.4(vue@3.5.40))(vue@3.5.40):
     dependencies:
-      '@phoenix-wing/code-core': 0.6.1
-      '@phoenix-wing/db-node': 0.6.1
+      '@phoenix-wing/code-core': 0.6.2
+      '@phoenix-wing/db-node': 0.6.2
     optionalDependencies:
       element-plus: 2.14.3(vue@3.5.40)
       node-sqlite3-wasm: 0.8.60
@@ -4202,7 +4202,7 @@ snapshots:
 
   postcss@8.5.25:
     dependencies:
-      nanoid: 3.3.16
+      nanoid: 3.3.17
       picocolors: 1.1.1
       source-map-js: 1.2.1
 
@@ -4668,7 +4668,7 @@ snapshots:
 
   ws@7.5.13: {}
 
-  ws@8.21.1: {}
+  ws@8.21.2: {}
 
   xmlchars@2.2.0: {}
 

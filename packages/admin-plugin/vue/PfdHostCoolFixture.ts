@@ -11,4 +11,5 @@ export const service = {
 
 export const storage = {
   get: <T = unknown>(_key: string): T | undefined => undefined,
+  set: (_key: string, _value: unknown, _expires?: number): void => {},
 };

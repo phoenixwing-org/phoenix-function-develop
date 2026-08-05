@@ -30,6 +30,12 @@ export class PfdFunctionCatalogController extends BaseController {
     return this.ok(await this.pfdFunctionCatalogService.updateFunction(Number(id), data));
   }
 
+  /** manifest capability: phoenix-function-develop:function:delete。 */
+  @Post('/function/delete', { summary: '软删除一条或多条软件开发评估功能' })
+  async deleteFunctions(@Body('ids') ids: number[] = []) {
+    return this.ok(await this.pfdFunctionCatalogService.deleteFunctions(ids));
+  }
+
   /** manifest capability: phoenix-function-develop:function:import。 */
   @Post('/function/import', { summary: '预览或向空库导入软件开发评估功能资料' })
   async importFunctions(
@@ -48,6 +54,12 @@ export class PfdFunctionCatalogController extends BaseController {
   @Post('/function/backup/preview', { summary: '只读预览 Function 版本化备份包' })
   async previewLegacyFunctionBackup(@Body('data') data: unknown) {
     return this.ok(await this.pfdFunctionCatalogService.previewLegacyFunctionBackup(data));
+  }
+
+  /** manifest capability: phoenix-function-develop:function:backup:export。 */
+  @Get('/function/backup/export', { summary: '下载 Function functions-only 版本化备份包' })
+  async exportLegacyFunctionBackup() {
+    return this.ok(await this.pfdFunctionCatalogService.exportLegacyFunctionBackup());
   }
 
   /** manifest capability: phoenix-function-develop:function:backup:restore。 */

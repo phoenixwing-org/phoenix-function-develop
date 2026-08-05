@@ -4,6 +4,7 @@
   <PnwPageLayout title="功能卡片">
     <template #actions>
       <PfdRefreshButton :loading="loading" @click="handleRefresh" />
+      <el-button v-if="canFunctionView" @click="handleExportCardsMarkdown">导出 MD</el-button>
       <el-button v-if="canFunctionCreate" type="primary" @click="handleAdd">添加</el-button>
     </template>
 
@@ -20,19 +21,21 @@
                   <span class="card-id">ID: {{ row.id }}</span>
                   <el-button v-if="canFunctionView" link type="primary" class="card-function-name" @click="handleViewDetail(row)">{{ row.function }}</el-button>
                   <span v-else class="card-function-name">{{ row.function }}</span>
-                  <el-tag v-if="row.tag" size="small" type="info">{{ row.tag }}</el-tag>
+                  <span v-if="getTagIcon(row.tag)" class="tag-icon" aria-hidden="true">{{ getTagIcon(row.tag) }}</span>
+                  <el-tag v-if="row.tag" size="small" type="info">{{ formatBusinessDictionaryValue('tag', row.tag) }}</el-tag>
                 </div>
                 <div class="card-meta">
                   <el-tag size="small" type="primary">{{ row.targetYear }}年</el-tag>
-                  <el-tag v-if="row.developGroup" size="small" type="success">{{ row.developGroup }}</el-tag>
+                  <el-tag v-if="row.developGroup" size="small" type="success">{{ formatBusinessDictionaryValue('developGroup', row.developGroup) }}</el-tag>
                   <el-tag v-if="row.personMonths" size="small" type="warning">{{ row.personMonths }}月</el-tag>
                   <el-tag v-if="row.outsourceCost && row.outsourceCost > 0" size="small" type="danger">{{ formatOutsourceCost(row.outsourceCost) }}</el-tag>
-                  <el-tag v-if="row.adoptedEvaluationId && row.adoptedEvaluationId > 0" size="small">评估ID: {{ row.adoptedEvaluationId }}</el-tag>
+                  <el-tag v-if="row.adoptedEvaluator" size="small" type="info">评估人: {{ row.adoptedEvaluator }}</el-tag>
+                  <el-tag v-else-if="row.adoptedEvaluationId && row.adoptedEvaluationId > 0" size="small">评估ID: {{ row.adoptedEvaluationId }}</el-tag>
                 </div>
               </div>
             </template>
             <div class="card-body">
-              <div v-if="row.competitor || row.clientGroup || row.phase" class="card-section"><div class="info-tags"><el-tag v-if="row.competitor" size="small" type="info">对标：{{ row.competitor }}</el-tag><el-tag v-if="row.clientGroup" size="small" type="success">分组：{{ row.clientGroup }}</el-tag><el-tag v-if="row.phase" size="small" type="warning">阶段：{{ row.phase }}</el-tag></div></div>
+              <div v-if="row.competitor || row.clientGroup || row.phase" class="card-section"><div class="info-tags"><el-tag v-if="row.competitor" size="small" type="info">对标：{{ formatBusinessDictionaryValue('competitor', row.competitor) }}</el-tag><el-tag v-if="row.clientGroup" size="small" type="success">分组：{{ formatBusinessDictionaryValue('clientGroup', row.clientGroup) }}</el-tag><el-tag v-if="row.phase" size="small" type="warning">阶段：{{ formatBusinessDictionaryValue('phase', row.phase) }}</el-tag></div></div>
               <div v-if="row.remark" class="card-section"><div class="section-title">备注</div><div class="section-content remark-content">{{ row.remark }}</div></div>
               <div v-if="row.requirementDetail && row.id" class="card-section">
                 <div class="section-title">需求详情<span class="section-hint">（Markdown 格式）</span><el-radio-group v-model="requirementDetailViewModes[row.id]" size="small" class="pfd-source-toggle"><el-radio-button value="source">源码</el-radio-button><el-radio-button value="preview">预览</el-radio-button></el-radio-group></div>
@@ -48,7 +51,7 @@
   </PnwPageLayout>
 
   <PfdEditorDrawerHost v-model="drawerVisible" :size="drawerSize" :dirty="drawerDirty" :busy="drawerBusy" :mode="drawerIsNew ? 'create' : drawerEditMode ? 'edit' : 'view'" editor-id="function-detail" page-id="function-cards" :resource-key="currentFunction?.id" :guard-close="handleDrawerCloseGuard">
-    <PfdFunctionDetailEditor :function="currentFunction" :edit-mode="drawerEditMode" :is-new="drawerIsNew" :busy="drawerBusy" :can-update="canFunctionUpdate" @save="handleDetailSave" @close="handleDetailClose" @update:dirty="handleDetailDirtyChange" @update:edit-mode="drawerEditMode = $event" />
+    <PfdFunctionDetailEditor :function="currentFunction" :edit-mode="drawerEditMode" :is-new="drawerIsNew" :busy="drawerBusy" :can-update="canFunctionUpdate" :dictionary-options="businessDictionaryOptions" @save="handleDetailSave" @close="handleDetailClose" @update:dirty="handleDetailDirtyChange" @update:edit-mode="drawerEditMode = $event" />
   </PfdEditorDrawerHost>
 </template>
 
@@ -69,8 +72,8 @@ const pfdCardsPrimarySections = reactive({ filters: true, stats: true, view: tru
 const {
   loading, searchKeyword, drawerVisible, drawerEditMode, drawerIsNew, drawerDirty, drawerBusy, currentFunction, drawerSize,
   filters, pagination, sortConfig, canFunctionView, canFunctionCreate, canFunctionUpdate, tableData, clientGroupOptions, competitorOptions, yearOptions, tagOptions, phaseOptions, developGroupOptions, evaluatorOptions, hasActiveFilters,
-  handleRefresh, handleAdd, handleViewDetail, handleFilterChange, handleOutsourceFilterChange, handleEvaluatedFilterChange, handleRequirementFilterChange, handleSortFieldChange, handleSortOrderChange, handleDrawerCloseGuard, handleDetailSave, handleDetailClose,
-  handleDetailDirtyChange, formatOutsourceCost,
+  handleRefresh, handleExportCardsMarkdown, handleAdd, handleViewDetail, handleFilterChange, handleOutsourceFilterChange, handleEvaluatedFilterChange, handleRequirementFilterChange, handleSortFieldChange, handleSortOrderChange, handleDrawerCloseGuard, handleDetailSave, handleDetailClose,
+  handleDetailDirtyChange, formatOutsourceCost, getTagIcon, businessDictionaryOptions, formatBusinessDictionaryValue,
 } = useFunctionList();
 
 usePfdPagePrimaryContribution('/function-develop/cards', {
@@ -88,6 +91,7 @@ usePfdPagePrimaryContribution('/function-develop/cards', {
 .info-card { width: 100%; transition: transform .3s, box-shadow .3s; }.info-card:hover { transform: translateY(-2px); }
 .card-header-top { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
 .card-header-left { flex: 1; min-width: 0; }.card-id,.section-hint { font-size: 12px; color: var(--el-text-color-secondary); }.card-function-name { font-size: 16px; font-weight: 500; padding: 0; }
+.tag-icon { font-size: 18px; line-height: 1; }
 .card-section { margin-bottom: 16px; }.card-section:last-child { margin-bottom: 0; }
 .section-title { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; margin-bottom: 8px; }.pfd-source-toggle { margin-left: auto; }
 .section-content { font-size: 13px; line-height: 1.6; color: var(--el-text-color-regular); }.remark-content { max-height: 100px; overflow: auto; padding: 8px; background: var(--el-fill-color-light); border-radius: 4px; }

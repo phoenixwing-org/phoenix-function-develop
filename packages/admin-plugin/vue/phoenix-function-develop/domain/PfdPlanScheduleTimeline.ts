@@ -6,6 +6,11 @@ export interface PfdPlanTimelineDateRange {
   endDate: Date;
 }
 
+export interface PfdPlanTimelineMovedDateRange {
+  startDate: string;
+  endDate: string;
+}
+
 export interface PfdPlanTimelineDatePosition {
   month: number;
   period: number;
@@ -172,4 +177,49 @@ export function pfdCalculatePlanTimelineDateFromPosition(
   const pfdStartDate = new Date(year, pfdMonth, pfdDay);
 
   return { startDate: pfdStartDate, endDate: pfdStartDate };
+}
+
+function pfdReadPlanTimelineLocalDate(pfdValue: string): Date {
+  const pfdDate = pfdValue.includes('T') ? pfdValue.split('T')[0] : pfdValue;
+  return new Date(`${pfdDate}T00:00:00`);
+}
+
+function pfdFormatPlanTimelineLocalDate(pfdDate: Date): string {
+  const pfdMonth = String(pfdDate.getMonth() + 1).padStart(2, '0');
+  const pfdDay = String(pfdDate.getDate()).padStart(2, '0');
+  return `${pfdDate.getFullYear()}-${pfdMonth}-${pfdDay}`;
+}
+
+/**
+ * Moves a Legacy timeline bar to a ten-day period while retaining its duration
+ * and keeping both endpoints within the displayed year.
+ */
+export function pfdMovePlanTimelineDateRange(
+  pfdPlan: Pick<PfdPlanTimelineBarSource, 'startDate' | 'endDate'>,
+  pfdYear: number,
+  pfdX: number,
+  pfdCellWidth: number,
+): PfdPlanTimelineMovedDateRange {
+  const pfdOriginalStart = pfdReadPlanTimelineLocalDate(pfdPlan.startDate);
+  const pfdOriginalEnd = pfdReadPlanTimelineLocalDate(pfdPlan.endDate);
+  const pfdDuration = Math.max(0, pfdOriginalEnd.getTime() - pfdOriginalStart.getTime());
+  const pfdYearStart = new Date(pfdYear, 0, 1);
+  const pfdYearEnd = new Date(pfdYear, 11, 31);
+  let pfdStart = pfdCalculatePlanTimelineDateFromPosition(pfdYear, pfdX, pfdCellWidth).startDate;
+  let pfdEnd = new Date(pfdStart.getTime() + pfdDuration);
+
+  if (pfdEnd > pfdYearEnd) {
+    pfdEnd = new Date(pfdYearEnd);
+    pfdStart = new Date(pfdEnd.getTime() - pfdDuration);
+  }
+  if (pfdStart < pfdYearStart) {
+    pfdStart = new Date(pfdYearStart);
+    pfdEnd = new Date(pfdStart.getTime() + pfdDuration);
+  }
+  if (pfdEnd > pfdYearEnd) pfdEnd = new Date(pfdYearEnd);
+
+  return {
+    startDate: pfdFormatPlanTimelineLocalDate(pfdStart),
+    endDate: pfdFormatPlanTimelineLocalDate(pfdEnd),
+  };
 }

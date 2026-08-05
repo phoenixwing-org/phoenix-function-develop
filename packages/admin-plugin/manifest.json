@@ -2,7 +2,7 @@
   "formatVersion": 2,
   "moduleId": "phoenix-function-develop",
   "name": "Phoenix Function Develop",
-  "version": "0.2.1-admin.7",
+  "version": "0.2.1-admin.20",
   "publisher": "Phoenix Contributors",
   "license": "Apache-2.0",
   "hostCompatibility": ">=0.1.0 <0.2.0",
@@ -150,6 +150,11 @@
       "risk": "write"
     },
     {
+      "id": "phoenix-function-develop:function:delete",
+      "description": "归档软件开发评估功能基础资料",
+      "risk": "write"
+    },
+    {
       "id": "phoenix-function-develop:function:import",
       "description": "向空库导入软件开发评估功能资料",
       "risk": "write"
@@ -160,8 +165,38 @@
       "risk": "read"
     },
     {
+      "id": "phoenix-function-develop:function:backup:export",
+      "description": "下载 Function functions-only 版本化备份包",
+      "risk": "read"
+    },
+    {
       "id": "phoenix-function-develop:function:backup:restore",
       "description": "向空库恢复 Function 版本化备份包",
+      "risk": "write"
+    },
+    {
+      "id": "phoenix-function-develop:evaluation:read",
+      "description": "查看功能评估记录与统计",
+      "risk": "read"
+    },
+    {
+      "id": "phoenix-function-develop:evaluation:create",
+      "description": "创建功能评估记录",
+      "risk": "write"
+    },
+    {
+      "id": "phoenix-function-develop:evaluation:update",
+      "description": "更新或归档功能评估记录",
+      "risk": "write"
+    },
+    {
+      "id": "phoenix-function-develop:evaluation:delete",
+      "description": "删除未归档功能评估记录",
+      "risk": "write"
+    },
+    {
+      "id": "phoenix-function-develop:evaluation:adopt",
+      "description": "采纳功能评估并原子写回功能资料",
       "risk": "write"
     },
     {
@@ -170,9 +205,44 @@
       "risk": "read"
     },
     {
+      "id": "phoenix-function-develop:plan:save",
+      "description": "保存年度计划自动排列的最小补丁",
+      "risk": "write"
+    },
+    {
+      "id": "phoenix-function-develop:plan:create",
+      "description": "创建年度计划",
+      "risk": "write"
+    },
+    {
+      "id": "phoenix-function-develop:plan:update",
+      "description": "更新年度计划",
+      "risk": "write"
+    },
+    {
+      "id": "phoenix-function-develop:plan:delete",
+      "description": "软删除年度计划",
+      "risk": "write"
+    },
+    {
+      "id": "phoenix-function-develop:plan:import",
+      "description": "从功能资料批量导入年度计划",
+      "risk": "write"
+    },
+    {
       "id": "phoenix-function-develop:data:purge",
       "description": "永久清除 Function 插件业务数据",
       "risk": "admin"
+    },
+    {
+      "id": "phoenix-function-develop:config:read",
+      "description": "查看 Function 业务配置",
+      "risk": "read"
+    },
+    {
+      "id": "phoenix-function-develop:config:update",
+      "description": "保存 Function 业务配置",
+      "risk": "write"
     }
   ],
   "resourcePolicies": ["phoenix-function-develop:function-read"],
@@ -180,6 +250,79 @@
     {
       "id": "phoenix-function-develop.function",
       "description": "功能列表读取与后续变更"
+    }
+  ],
+  "dictionaryContributions": [
+    {
+      "id": "phoenix-function-develop-tag",
+      "typeKey": "phoenix-function-develop.tag",
+      "typeName": "Function · 标签",
+      "policyVersion": 1,
+      "retainOnUninstall": true,
+      "items": [
+        { "value": "核心", "name": "核心", "orderNum": 0, "itemClass": "core", "tags": ["pfd-icon-fire"], "customizable": ["name"] },
+        { "value": "特色功能", "name": "特色功能", "orderNum": 1, "itemClass": "core", "tags": ["pfd-icon-gift"], "customizable": ["name"] },
+        { "value": "自动化提效", "name": "自动化提效", "orderNum": 2, "itemClass": "core", "tags": ["pfd-icon-clock"], "customizable": ["name"] },
+        { "value": "废弃", "name": "废弃", "orderNum": 3, "itemClass": "core", "tags": ["pfd-icon-close"], "customizable": ["name"] }
+      ]
+    },
+    {
+      "id": "phoenix-function-develop-competitor",
+      "typeKey": "phoenix-function-develop.competitor",
+      "typeName": "Function · 对标软件",
+      "policyVersion": 1,
+      "retainOnUninstall": true,
+      "items": [
+        { "value": "CATIA", "name": "CATIA", "orderNum": 0, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "FreeCAD", "name": "FreeCAD", "orderNum": 1, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "NX", "name": "NX", "orderNum": 2, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "ZWCAD", "name": "ZWCAD", "orderNum": 3, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] }
+      ]
+    },
+    {
+      "id": "phoenix-function-develop-client-group",
+      "typeKey": "phoenix-function-develop.client-group",
+      "typeName": "Function · 自定义分组",
+      "policyVersion": 1,
+      "retainOnUninstall": true,
+      "items": [
+        { "value": "仿真分析", "name": "仿真分析", "orderNum": 0, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "参数化建模", "name": "参数化建模", "orderNum": 1, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "工程图", "name": "工程图", "orderNum": 2, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "数据管理", "name": "数据管理", "orderNum": 3, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "装配设计", "name": "装配设计", "orderNum": 4, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "辅助工具", "name": "辅助工具", "orderNum": 5, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] }
+      ]
+    },
+    {
+      "id": "phoenix-function-develop-develop-group",
+      "typeKey": "phoenix-function-develop.develop-group",
+      "typeName": "Function · 开发分组",
+      "policyVersion": 1,
+      "retainOnUninstall": true,
+      "items": [
+        { "value": "CAA", "name": "CAA", "orderNum": 0, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "CAE", "name": "CAE", "orderNum": 1, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "QT", "name": "QT", "orderNum": 2, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "WEB", "name": "WEB", "orderNum": 3, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] }
+      ]
+    },
+    {
+      "id": "phoenix-function-develop-phase",
+      "typeKey": "phoenix-function-develop.phase",
+      "typeName": "Function · 阶段",
+      "policyVersion": 1,
+      "retainOnUninstall": true,
+      "items": [
+        { "value": "1期", "name": "1期", "orderNum": 0, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "2期", "name": "2期", "orderNum": 1, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "3期", "name": "3期", "orderNum": 2, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "4期", "name": "4期", "orderNum": 3, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "5期", "name": "5期", "orderNum": 4, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "6期", "name": "6期", "orderNum": 5, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "7期", "name": "7期", "orderNum": 6, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] },
+        { "value": "8期", "name": "8期", "orderNum": 7, "itemClass": "default", "customizable": ["name", "orderNum", "enabled"] }
+      ]
     }
   ],
   "migrations": [
@@ -202,12 +345,22 @@
         "format": "sql",
         "path": "migrations/0002-pfd-plan-readonly.sql"
       }
+    },
+    {
+      "id": "phoenix-function-develop-function-evaluation",
+      "version": 3,
+      "checksum": "sha256:9f312ff0e90698cc23f0e82aa858a9665d263176dec6472e017e8c7694496133",
+      "description": "建立功能评估记录所需的 PostgreSQL 业务表与索引",
+      "artifact": {
+        "format": "sql",
+        "path": "migrations/0003-pfd-function-evaluation.sql"
+      }
     }
   ],
   "healthChecks": [],
-  "hostReuse": ["identity", "users", "roles", "menus", "audit", "backup"],
+  "hostReuse": ["identity", "users", "roles", "menus", "audit", "backup", "dictionary"],
   "dataOwnership": {
-    "tables": ["phoenix_function", "phoenix_config", "phoenix_plan"],
+    "tables": ["phoenix_function", "phoenix_config", "phoenix_plan", "phoenix_function_evaluation"],
     "retainedOnUninstall": true
   },
   "uninstall": {

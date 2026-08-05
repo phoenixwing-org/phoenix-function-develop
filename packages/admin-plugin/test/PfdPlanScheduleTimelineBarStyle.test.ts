@@ -6,6 +6,7 @@ import test from 'node:test';
 import {
   pfdBuildPlanTimelineBarStyle,
   pfdCreatePlanTimelineFallbackBarStyle,
+  pfdMovePlanTimelineDateRange,
   type PfdPlanTimelineBarSource,
 } from '../vue/phoenix-function-develop/domain/PfdPlanScheduleTimeline.ts';
 
@@ -43,6 +44,23 @@ test('PfdPlanScheduleTimeline：单旬宽度保持 2.78 下限且反向跨年不
     width: '2.78%',
     backgroundColor: '#67c23a',
     opacity: 1,
+  });
+});
+
+test('PfdPlanScheduleTimeline：拖动保持时长并将年末计划回推至年度边界', () => {
+  assert.deepEqual(pfdMovePlanTimelineDateRange({
+    startDate: '2025-11-21',
+    endDate: '2025-12-31',
+  }, 2025, 1199, 1200), {
+    startDate: '2025-11-21',
+    endDate: '2025-12-31',
+  });
+  assert.deepEqual(pfdMovePlanTimelineDateRange({
+    startDate: '2025-01-01',
+    endDate: '2025-01-11',
+  }, 2025, 400, 1200), {
+    startDate: '2025-04-21',
+    endDate: '2025-05-01',
   });
 });
 

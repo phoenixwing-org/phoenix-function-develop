@@ -10,6 +10,14 @@
 | Phoenix Admin Node | `e2d45998d8a2d41d5bf4ac2242c67265289d4816` | `phoenix-admin-node` | 通用 Pah DDL/制品自动装配基线；未修改 |
 | Phoenix Wing | `0.6.2` candidate `e21f47275060d297c44d35c3d8bd8be034b1cc8d` | Admin 合规本地 resolver | 复用公开 Drawer、`PnwPageLayout`、`PnwPrimaryPanel`、`PnwPrimarySection` 与统一 Editor Header 开关；未修改 Wing |
 
+### 当前产品快照（`0.2.1-admin.20`，待 Host 受控物化）
+
+- 当前产品提交：`d2be1919f22e50a8694da90242172db0dce418be`（年度计划时间轴拖放恢复）。该精确 Git 快照已通过 `pnpm admin-plugin:verify:catalog`：runtime → manifest → Pah descriptor → pack、8 个迁移入口 UI/Primary、业务领域/导入/备份测试、Legacy UI 闭包和 Vue/Node fixture typecheck。它只代表 product-owned 门禁通过，不代表 Host 已重新装配或发布。
+- 功能详情的评估记录已从 Legacy 迁入：读取、创建、编辑、归档、删除、平均值创建与采纳均有真实产品 API；采纳改为单一数据库事务，同时回写功能的人月/外包费用和 `adoptedEvaluationId`、归档来源评估。
+- 新增不可变 DDL `0003-pfd-function-evaluation.sql`，拥有 `phoenix_function_evaluation`；评估人仅保存稳定 `evaluatorUserId`，暂时显示确定性 `用户 #ID`。不复制 username/realName，未来由 Host adapter 批量解析显示名。
+- 版本 `0.2.1-admin.20` 尚未经过 clean Host install/upgrade/disable/uninstall-reinstall、DDL 备份恢复、401/403/授权 200 或当前浏览器；因此只读覆盖仍为 **4/8**、全功能页面仍为 **1/8**、发布就绪度仍为 **30/100**，本段不能作为发布或页面分子提升证据。
+- 下文“评估未迁入/展示壳”均为历史快照；以本段为当前事实。操作历史、卡片/全景图批量评估、用户显示名 adapter 与服务端结构化导出仍未完成。
+
 ## 文件与物理行数
 
 统计口径：`packages/admin-plugin` 内 `.ts`、`.vue`、`.json`、`.md`，排除 `node_modules`、构建产物和本机链接。
@@ -32,20 +40,20 @@
 
 ### 全产品页面分母（冻结）
 
-本审计此前的 **88% 仅表示“功能列表 + 基础资料编辑”纵切的证据完成度**，不表示整个 Function 产品已完成迁移。全产品业务页面固定为 9 个；`UserList` 与 `PermissionManagementView` 不作为第十、十一业务页迁入，分别复用 Cool Admin 用户/部门与 Pah capability/role 管理。
+本审计此前的 **88% 仅表示“功能列表 + 基础资料编辑”纵切的证据完成度**，不表示整个 Function 产品已完成迁移。业务 Ribbon 保留 9 个入口；其中**工时分析按产品决定保留现状、候选由其他插件替代，不纳入 Function 迁移分母**，因此当前迁移页面分母为 8。`UserList` 与 `PermissionManagementView` 不作为业务页迁入，分别复用 Cool Admin 用户/部门与 Pah capability/role 管理。
 
 ### 统一计分口径
 
-- **只读可用纵切覆盖：4/9**：功能列表、功能卡片、人员需求分析、全景图均有真实插件 View、只读 `function/read` 数据、领域算法与非空浏览器验收。
-- **全功能页面完成：1/9**：仅功能列表已完成现阶段读写 capability/API/按钮与权限纵切。功能卡片、人员需求分析、全景图仍为 `planned`，只读验收不把它们虚报为完整写能力页面；年度计划与项目排期虽已建立只读数据契约，页面仍为 `planned`，不计任何分子。
-- 其余五页仍为导航原型或页面壳，后续按 Legacy 的 template/style/工具栏/按钮/算法 1:1 迁入，并接通真实 Host API。
+- **只读可用纵切覆盖：4/8（50%）**：功能列表、功能卡片、人员需求分析、全景图均有真实插件 View、只读 `function/read` 数据、领域算法与非空浏览器验收。
+- **全功能页面完成：1/8（12.5%）**：仅功能列表已完成现阶段读写 capability/API/按钮与权限纵切。功能卡片、人员需求分析、全景图仍为 `planned`，只读验收不把它们虚报为完整写能力页面；年度计划与项目排期虽已建立只读数据契约，页面仍为 `planned`，不计任何分子。
+- 其余四页仍为导航原型或页面壳，后续按 Legacy 的 template/style/工具栏/按钮/算法 1:1 迁入，并接通真实 Host API；工时分析另列为“保留现状”。
 
 | 页面或 Host 复用项 | 迁移分母 | 当前状态 | 后续能力簇 |
 | --- | ---: | --- | --- |
-| 功能列表 | 只读/全功能均 1/9 | 已物化并完成当前纵切验收 | 功能数据 + 评估 |
-| 功能卡片、全景图、人员需求分析 | 只读 3/9；全功能 0/3 | 真实只读 View、算法、非空 fixture 与浏览器验收通过；页面/动作仍保持 `planned`，不宣称写能力已收口 | 功能数据 + 评估 |
+| 功能列表 | 只读/全功能均 1/8 | 已物化并完成当前纵切验收 | 功能数据 + 评估 |
+| 功能卡片、全景图、人员需求分析 | 只读 3/8；全功能 0/3 | 真实只读 View、算法、非空 fixture 与浏览器验收通过；页面/动作仍保持 `planned`，不宣称写能力已收口 | 功能数据 + 评估 |
 | 年度计划、项目排期管理 | 0/2 | 年度计划已恢复只读页面壳并迁入 5 个计划算法；项目排期已恢复甘特页面壳、Primary 筛选/统计/图例和年月切换，并复用日期轴/区间算法。二者已准备 `plan/read`/`0002`，待 Host 受控安装、真实数据绑定和完整 View 收口 | 计划 + PMS |
-| 工时分析 | 0/1 | 已恢复页面壳和 28 项领域算法；真实工时数据、导入事务与权限契约仍未接通 | 工时 |
+| 工时分析 | 保留现状（不纳入 Function 迁移分母） | 入口与现有页面继续可用；候选由后续插件替代，不继续补 UI、接口或权限 | 保留现状 |
 | 数据管理、配置管理 | 0/2 | 数据管理已恢复安全导入 UI/契约；配置管理仍为导航原型。二者都未完成页面级收口 | 数据 + 配置；数据库初始化/DDL 继续归 Host 受控迁移 |
 | 用户列表、权限管理 | 不计入 | 复用 Cool/Pah，尚待真实复用/物化证据 | Host |
 
@@ -58,17 +66,17 @@
 | Legacy 能力 | 本批状态 | 证据/边界 |
 | --- | --- | --- |
 | 功能列表、筛选、排序、分页 | 已迁入 | View/template/style 与查询算法、12 个原单测保持一致 |
-| 功能基础资料详情 | 已迁入 | 可读取并展示核心字段和属性 JSON；不包含评估、动作历史 |
+| 功能基础资料详情 | 基础资料读写与单条评估已迁入；历史 UI 壳保留 | 可读取核心字段、键值扩展属性；评估 `evaluation:*` 与 `0003` 已在产品侧定义，待 Host 受控物化；操作记录仍不调用未定义 API。 |
 | 功能基础资料新增、编辑 | 已迁入 | `PfdFunctionEditor`、`PfdFunctionChangeSet` 原算法和 30 个原单测；创建、更新由独立 capability 保护 |
-| 功能卡片 | 只读可用；全功能待收口 | 卡片、读取筛选、分页、详情 Drawer 和 Markdown 预览已通过非空验收；待补卡片专用编辑动作对 `function:update` 的真实权限 403/授权 200、评估人回填 API/按钮、`excel:export` capability/API 与导出按钮 |
-| 全景图 | 只读可用；全功能待收口 | 分组工具栏、屋顶表头、二维网格、年份色块与只读刷新已通过非空验收；待补保存布局/拖放到 `function:update` 的能力收口、评估 `evaluation:create` API/权限、截图和批量评估按钮 |
+| 功能卡片 | 详情读写已接；全功能待收口 | 卡片、读取筛选、分页、详情 Drawer 和 Markdown 预览已通过非空验收；共享详情已接 `function:update` 与 `evaluation:*`。仍待真实权限 403/授权 200、批量评估，以及服务端 `excel:export`（当前本地 Markdown 导出可用）。 |
+| 全景图 | 可读写分组；全功能待收口 | 分组工具栏、屋顶表头、二维网格、年份色块与只读刷新已通过非空验收；截图已恢复为浏览器本地下载；拖放卡片以最小补丁复用 `function:update` 即时保存分组字段。评估 `evaluation:create` API/权限、批量评估与统一撤销仍待接入 |
 | 人员需求分析 | 只读可用；全功能待收口 | `PfdFunctionAnalysisStatistics`、四个分析区域、Legacy 工具栏与只读 `function/read` adapter 已通过非空验收；待补专用统计 capability/API（目录中的 `evaluation:stats`）、相关 403/授权 200 与 Legacy 的导出/保存类按钮边界 |
-| 年度计划 | UI/算法与只读契约迁入中 | 年份工具栏、状态筛选、时间轴/列表、表头与空态已迁入；5 个计划域文件与原始 32 个黄金测试逐字迁入。`plan/read`/`0002` 已备妥，待受控安装和真实数据绑定；保存、导入、自动排列和历史记录仍禁用 |
-| 项目排期管理 | UI/算法与只读契约迁入中 | 甘特日期轴和日期区间 2 个域文件及 32 个原始黄金测试已迁入；已恢复甘特表头、年月切换、筛选工具栏、Primary 与空态，`plan/read`/`0002` 已备妥，待受控安装与真实数据绑定；导出和保存仍禁用 |
-| 工时分析 | UI/算法迁入中 | 已恢复三段导航、导入预览、记录表及主/单人图表壳；28 项领域算法黄金测试通过，读写与文件导入仍禁用 |
-| 数据管理 | 导入与 functions-only 备份恢复待 Host 通用制品装配 | 已恢复 JSON/XLSX 文件预览、空库确认导入和旧库运维迁移边界；XLSX 解析改为产品随包 Node CJS runtime artifact。functions-only v1 版本化备份包已接入预览/空库恢复 API 与页面；待 Host 通用装配器验证、受控重物化、真实 401/403/200、空/非空库与浏览器验收，页面保持 `planned` |
-| 配置管理、用户/权限 | 未迁入 | 需先明确与 Host 的配置、用户、权限复用边界 |
-| 评估、变更历史、删除、批量删除、导出 | 未迁入 | 本批只新增计划只读 `0002` 与数据管理导入契约；这些能力不新增 DDL，也不显示为已完成 |
+| 年度计划 | UI/算法与读写契约迁入中 | 年份工具栏、状态筛选、时间轴/列表、表头与空态已迁入；自动排列可保存最小名称/日期补丁，单条新增/编辑/软删除、从同年份功能资料导入和保持原时长/年度边界的时间轴拖放日期即时保存均已接入，均拒绝全量快照删除。待 Host 物化、真实数据与权限验收；历史记录仍未接通 |
+| 项目排期管理 | UI/算法与只读契约迁入中 | 甘特日期轴和日期区间 2 个域文件及 32 个原始黄金测试已迁入；已恢复甘特表头、年月切换、筛选工具栏、Primary 与空态，`plan/read`/`0002` 已备妥；Excel 甘特表可使用当前已读取数据在浏览器本地下载。待受控安装、真实数据绑定和保存能力 |
+| 工时分析 | 保留现状（不迁移） | 保持三段导航、导入预览、记录表及主/单人图表壳；不再为 Function 接通读写、文件导入或权限 |
+| 数据管理 | 导入与 functions-only 备份恢复待 Host 通用制品装配 | 已恢复 JSON/XLSX 文件预览、空库确认导入、旧库运维迁移边界和按 `function:read` 当前资料/列配置生成的浏览器本地 Excel；XLSX 解析改为产品随包 Node CJS runtime artifact。functions-only v1 版本化备份包已接入预览/空库恢复 API 与页面；待 Host 通用装配器验证、受控重物化、真实 401/403/200、空/非空库与浏览器验收，页面保持 `planned` |
+| 配置管理、用户/权限 | 配置读写边界已接通；用户/权限复用 Host | 配置仅允许四个插件自有键；字典、用户、权限与 Host 设置不进入配置 JSON，待 Host 权限与浏览器验收 |
+| 评估、变更历史、导出 | 评估已在产品侧迁入；历史/服务端导出未迁入 | `0003` 与 `evaluation:*` 待 Host 受控物化；功能资料的单条与选中批量软归档已迁入 `function:delete`，其余能力仍不显示为已完成 |
 
 ### 计划数据契约（`0.2.1-admin.4` 待 Host 受控安装）
 
@@ -171,7 +179,7 @@
 - **历史快照（现已解除）：**图标门禁当时直接加载 Phoenix Admin Vue 已安装的冻结 Phoenix Wing `0.6.1` resolver/catalog：manifest 里的 `pnw:document`、`pnw:folder` 均被 `pnwIsIconName` 语义确认；不以 `unknown` fallback 掩盖无效 ID。该 `0.6.1` tag commit 为 `51ce6c24623552a4555f6ba77b608e42d0ed40f9`，不再代表当前 registry 依赖结论；当前版本需在正式 `0.6.2` 链上重验。
 - `npm pack --dry-run` 首次发现默认包会包含 `test/**/*.test.*` 与 fixture；已通过插件 `files` 白名单仅保留 manifest、README、`midway/phoenix-function-develop` 与 `vue/phoenix-function-develop`，重新清单检查必须为零测试文件。已删除被基础资料编辑器替代的 `PfdFunctionDetailReadonly.vue` 占位组件。
 - 原 `PfdFunctionEditor`（18 个单测）和 `PfdFunctionChangeSet`（12 个单测）原样迁入；仅测试 import 路径改变。基础资料表单复用原默认值、字段清洗、脏状态、无变更拒绝与创建/更新决策，不自行扩展评估或导入导出规则。
-- 新的 `PfdFunctionDetailEditor` 只承载基础资料。与 Legacy 完整详情相比，评估、变更历史和关联操作显式延期；这是一项登记的 UI 范围差异，不计入严格一致页面数。
+- `PfdFunctionDetailEditor` 已恢复 Legacy 的采纳评估、评估记录、键值扩展属性和操作记录展示入口；评估明细与变更历史仍无 API/capability，按钮保持禁用且不发起未定义请求。这是一项登记的行为范围差异，不计入评估或历史能力完成分子。
 - 浏览器复验发现详情内的“关闭”按钮曾直接写入 `drawerVisible=false`，绕开 Wing Drawer 的 `guardClose`；现改为复用同一 `handleDrawerCloseGuard`，未保存草稿必须先经确认再关闭。该修复不改变 Host 或 Wing 代码。
 - 插件静态门禁、46 个单元/契约测试和 Vue/Node fixture typecheck 均已通过；Node `pnpm build` 已验证自动装配 controller、service、entity、SQL 和 descriptor。真实 200/401/403、受控安装/启用和浏览器验收仍由 Host 专用环境完成。
 
@@ -299,15 +307,15 @@
 
 | 页面 | 已恢复（Editor / Primary / dialog） | 当前真实能力 | 不能遗漏的 Legacy 尾项 |
 | --- | --- | --- | --- |
-| 功能列表 | Editor 表格；Primary 的筛选、统计、列配置；详情/编辑 Drawer | 读、新增、编辑 | 评估、历史、批量操作和导出仍未迁入。 |
+| 功能列表 | Editor 表格；Primary 的筛选、统计、列配置；详情/编辑 Drawer | 读、新增、编辑、单条与选中批量软归档 | 评估、历史和导出仍未迁入。 |
 | 功能卡片 | 卡片、分页/筛选、详情 Drawer、Markdown；Primary 筛选/统计/视图 | 只读 `function/read` | 卡片编辑、评估回填、导出和对应权限闭环。 |
 | 人员需求分析 | 四个分析区、图表/表格、Primary 筛选/统计 | 只读统计 | 专用统计契约、导出/保存类动作及权限闭环。 |
 | 全景图 | 工具栏、屋顶表头、二维网格、年份色块；Primary 分组/显示/统计 | 只读网格与刷新 | **该 `580cae` 历史快照时**年份可见性、标签图例、外包标识和显示开关尚未完整恢复。后续 `3dd3251` 已用 Legacy fallback 补齐这些 UI/算法语义；当前仍待配置/字典 read port 提供持久化颜色、图标、标题和副标题。拖放、截图、批量评估继续按 capability 禁用。 |
 | 年度计划 | 年份工具栏、时间轴、列表/空态；Primary | UI 壳与纯算法 | `plan/read` 真实数据、保存、导入、自动排列、变更历史。 |
 | 项目排期管理 | 筛选工具栏、年月甘特表头、Primary | UI 壳与纯算法 | `plan/read` 真实数据、保存、导出和任务编辑。 |
-| 工时分析 | 三段工具栏、导入/列表/图表壳 | 纯领域算法 | 按用户指示保持不动；数据、文件读取、导入事务和权限后续再定。 |
+| 工时分析 | 三段工具栏、导入/列表/图表壳 | 纯领域算法 | 按用户决定保留现状，不纳入 Function 迁移；候选由其他插件替代。 |
 | 数据管理 | JSON/XLSX 预览、空库确认提示、Primary 的数据操作/状态 | 文件预检；非空库正确禁用提交 | 空库实际导入、备份恢复及真实 401/403/授权 200 仍需受控环境验收。 |
-| 配置管理 | 配置分组、表格/校验页面壳、Primary 状态 | UI 壳 | 配置读取/保存 API、年份颜色/标签图标等配置真源、初始化/修正边界均未接通；不能用静态默认值冒充已保存配置。 |
+| 配置管理 | 配置分组、表格/校验、Primary 操作与状态 | `config:read` / `config:update` 已接通四个插件自有配置键；本地 JSON 备份/导入已恢复，仅载入四键草稿 | Host 安装、401/403/授权 200、当前浏览器、跨页刷新；字典初始化/物化仍由 Host 受控。 |
 
 ### 本轮产品门禁
 
@@ -341,13 +349,13 @@
 
 | 页面 | Legacy 属性/操作的最终落点 | 本批结论 | 仍未迁入或必须等待契约 |
 | --- | --- | --- | --- |
-| 功能列表 | Primary：筛选、统计、列显示；Editor：表格/Drawer | 无本批遗漏 | 评估、历史、批量、导出。 |
+| 功能列表 | Primary：筛选、统计、列显示；Editor：表格/Drawer | 单条与选中批量软归档使用 `function:delete`，均有确认与失败提示 | 评估、历史、导出。 |
 | 功能卡片 | Primary：关键词、分组、对标、年份、标签、阶段、开发分组、外包/评估/需求、评估人、统计、排序；Editor：卡片/Markdown/Drawer | 已补回此前遗漏的三类布尔筛选、评估人与排序；复用 `PfdFunctionQuery` 原有算法 | 编辑、评估回填、导出及权限闭环。 |
 | 人员需求分析 | Primary：筛选、图表显示和统计；Editor：四区图表/表格 | 本批未改，原有 Primary 保留 | 专用统计、导出、保存。 |
 | 全景图 | Primary：行列分组、宽度、人月/外包/全部人月/图例开关、统计；Editor：屋顶、二维网格、年份/标签/外包图例 | 年份可见性、标签图标、外包 `¥` 和显示开关已恢复为 Legacy fallback；勾选影响既有网格算法 | 配置/字典 read port 接通后用持久化值替换 fallback；拖放、截图、批量评估仍禁用。 |
 | 年度计划 | Primary：年份、状态、视图和统计；Editor：时间轴/列表及禁用写操作 | UI 壳已点检，无本批改动 | `plan/read`、保存、导入、自动排列、变更历史。 |
 | 项目排期管理 | Primary：关键词、开发分组、年份、状态、日期范围、激活状态、统计和含周末的图例；Editor：月/年甘特与滚动 | 本批去除 Editor 重复筛选，补回日期范围、激活筛选提示和周末图例 | read、保存、导出、任务编辑；当前筛选只保持 UI 状态，不伪造查询。 |
-| 工时分析 | Editor：三段工具栏/导入/图表壳 | 按用户要求保持不动，故不以“缺 Primary”记为缺陷 | 后续另定数据、文件读取、导入事务和权限。 |
+| 工时分析 | Editor：三段工具栏/导入/图表壳 | 保留现状，不以“缺 Primary”记为缺陷，也不计 Function 完成分子 | 等待替代产品决策。 |
 | 数据管理 | Primary：选择文件、空库确认导入/恢复、导出/保存占位、统计、边界；Editor：文件/包预览和结果 | 本批移除 Editor 重复操作块；Primary 与页面使用同一 capability/处理函数 | 导出、保存 JSON、Host Output 摘要、完整权限矩阵。 |
 | 配置管理 | Editor：Legacy 配置分组/表格壳；Primary：状态说明 | 静态“迁移中”不作为配置真源 | 业务字典 read/cache、配置 read/save/备份/导入和数据库初始化边界。 |
 
@@ -366,3 +374,61 @@ Host 已提供受控字典读取：`POST /admin/dict/info/data` 接收 typeKey �
 - 通过：数据管理 UI/Primary、功能卡片 UI、全景图 UI、PMS SFC/UI、12 项功能筛选排序领域测试、2 项全景图领域测试、32 项 PMS 甘特领域测试、Wing Primary 3/3、Vue fixture typecheck、插件 pack（测试/fixture/runtime-src/node_modules 均未收入）、`git diff --check`。
 - 覆盖性复验：页面目录 3/3、导航原型 2/2、Legacy UI 闭包（8 入口/78 文件）、年度计划壳、配置管理壳、工时壳均通过。
 - 本批没有当前 Host 浏览器、亮暗/宽窄矩阵、非管理员 403→授权 200、clean Host assemble/lifecycle 或数据库导入/恢复新证据。因此**完整页面迁移仍为 1/9，主体只读可用仍为 4/9，发布就绪度仍为 30/100**；三项不得平均，也不得因 UI 补齐提高分子。
+
+## 2026-08-05 Function 业务字典产品声明（`0.2.1-admin.8`）
+
+- `manifest.json`、插件 `package.json` 与 `pah-plugin.artifacts.json` 同步提升至 `0.2.1-admin.8`；本次没有新增 DDL、Controller 或配置写接口。新增 `hostReuse: ["dictionary"]` 和五项 `dictionaryContributions`：`phoenix-function-develop.tag`、`competitor`、`client-group`、`develop-group`、`phase`。它们均 `retainOnUninstall=true`，稳定 value 直接保留 Legacy 已存业务值，避免修改既有 `phoenix_function` 数据。
+- 标签图标不另建孤立字典类型：`pfd.tag` 的 `pfd-icon-fire/gift/clock/close` tags 是唯一图标元数据；前端以 `PfdBusinessDictionaryCatalog` 统一把这些元数据映射为已验证的 Legacy 图例。对标软件、分组和阶段使用可定制 default 项；当前未声明任何用户、角色、部门、菜单或 Host 设置项。
+- 配置页新增薄 `PfdBusinessDictionary` adapter：只调用 Cool `useDict().dict.get/refresh` 的全局 store，启动/登录由 Host 全局机制刷新，页面的“刷新预览”仅补刷 Function 的五个 typeKey。没有新增 Pinia、localStorage、直查 `dict_*` 表或前端字典初始化；Host 尚未物化时明确显示 Legacy fallback，并保留当前功能资料的未知历史 value。
+- 产品证据：字典 catalog/manifest 对齐测试、manifest 静态门禁、Vue fixture typecheck、配置管理 UI 门禁和 `git diff --check` 通过。**未执行** Host dictionary dry-run/reconcile、重登记或任何数据库写入；因此本节不增加完整页面 `1/9`、只读可用 `4/9` 或发布就绪 `30/100` 的分子。下一步必须由 clean Host/隔离数据库执行冲突检查、管理员 reconcile、冷登录刷新与卸载保留/重装验收。
+
+## 2026-08-05 年度计划 Primary 信息闭包（待计划接口）
+
+- 对照 Legacy `PlanSchedule.vue` 的原右侧属性，`PfdAnnualPlanPrimary` 补回“关联功能”选择、待保存变更和历史变更记录三个 Section；它们由 Pah View contribution 渲染，Editor 继续只保留年份工具栏、时间轴/列表及其空态。
+- 关联功能选项只复用已存在的 `function:read`，用作 Legacy 筛选条件的 UI 状态；它不查询或伪造 `phoenix_plan` 结果。关联功能读取失败会在 Primary 显式提示，计划页面仍保持可用。
+- 待保存变更与历史变更均明确显示为空/迁移中；保存、放弃、刷新历史、导入计划、自动排列和添加计划继续禁用，未生成前端草稿、更未返回假成功。
+- 产品门禁：年度计划 UI 锚点、Wing Primary 合同和 Vue fixture typecheck 通过；本节没有新增 Host、DDL、数据库、capability 或生命周期证据，主体仍为**只读可用 4/9、全功能 1/9、发布就绪 30/100**。
+
+## 2026-08-05 计划只读端口的产品绑定
+
+- 复核确认产品已拥有 `phoenix-function-develop:plan:read`、`GET /admin/phoenix-function-develop/plan/read`、`PfdPlanScheduleService` 和受控 `0002` 的只读表映射；此前年度计划/PMS 页面把这个现成端口误标为“未接通”。本批只补产品 Vue 消费，不变更 manifest、DDL、Controller、capability 或生命周期。
+- 年度计划以 `pfdFetchPlanSchedule()` 提供真实计划表、Legacy 年份/状态/关联功能筛选、时间轴旬条、列表及真实统计；初次读取恢复服务端返回的年份、视图、表宽与左列宽。PMS 用同一端口恢复真实甘特任务、关键词/分组/年份/状态筛选、统计与刷新；状态仅将 Legacy 中英文稳定值映射到既有四种甘特颜色。
+- 两页均保留清晰的读取失败和空态；计划保存、导入、自动排列、导出、编辑、删除、待保存变更与历史写入仍不可用或禁用，不把 `plan:read` 外推为完整计划功能。
+- 产品证据：年度计划 UI/32 项领域回归、PMS UI/32 项甘特领域回归与 Vue fixture typecheck 通过。当前没有 clean Host 装配、计划 fixture、浏览器、匿名 401、非管理员 403→授权 200 或数据库写入证据，故主体仍为**只读可用 4/9、全功能 1/9、发布就绪 30/100**，待受控验收后再评估页面分子。
+
+## 2026-08-05 配置只读端口的产品绑定
+
+- 配置页不再把已存在的 `phoenix_config` 只读能力停留在静态外壳：新增 `phoenix-function-develop:config:read` 与 `GET /admin/phoenix-function-develop/config/read`，仅投影公司信息、全景图、年份颜色和功能列表列显示四类 Function 自有配置。该接口不增加 DDL，不读取/写入用户、角色、部门、菜单、Host 设置或业务字典。
+- `PfdFunctionConfigRead` 对旧值做白名单、类型、范围和 fallback 归一；前端配置页并发读取 `function:read`、`config:read` 与 Host 字典。单一路径失败只回退该部分，并清楚提示，不把 fallback 声称为已保存配置。
+- 标签、标签图标、对标软件、客户分组、开发分组和阶段仍只消费 Host 字典全局 store；备份、导入和字典初始化保持禁用。
+- 产品门禁通过：配置快照 2 项领域测试、配置 UI、Host contract、manifest/Pah v2、Node/Vue fixture typecheck。尚无 clean Host 安装/升级、数据库/权限、当前浏览器或字典物化证据，故主体仍是**只读可用 4/9、全功能 1/9、发布就绪 30/100**，不提前增分。
+
+## 2026-08-05 配置保存白名单纵切
+
+- `config:update` 只接受并事务性 upsert `company`、`panorama`、`yearColors`、`functionListColumns` 四个配置行；请求缺键、类型不匹配或夹带 `tags`、用户、权限、字典、`planSchedule` 等字段会 fail-closed。既有 `phoenix_config` 的非白名单键不读写、不删除，未新增 DDL。
+- 配置页保留 Legacy 的公司、全景图、年份颜色和列显示编辑；Primary 提供编辑、保存、取消和刷新。取消基于读取快照恢复，保存成功后以服务端归一化快照更新基线。所有 Host 字典分组保持只读，避免把字典真源退回插件 JSON。
+- 产品侧通过配置领域 3 项、配置 UI、Host contract、manifest、Node/Vue fixture typecheck；尚未进行 clean Host 重物化、真实权限 401/403/授权 200、PostgreSQL 写入或浏览器验收。因此完整页面分子仍为 **1/9**，只读可用仍为 **4/9**，发布就绪仍为 **30/100**。
+
+## 2026-08-05 全景图配置与字典消费
+
+- 全景图不再固定使用页面常量作为已保存配置：每次初始加载/刷新并发读取 `function:read`、`config:read` 与 Host 全局业务字典。配置成功时同步标题、副标题、宽度、年份色组和文字对比度；配置失败时才维持冻结 Legacy fallback，并在页面脚注明确来源。
+- 年份图例可见性仍是页面显示状态，重新映射到新色组时保留相同年份段的用户选择；标签图例改为 `PfdBusinessDictionary` 的 `pfd.tag` tags 元数据，页面不再维护第二张标签→图标表。未知历史标签继续按原值显示。
+- 产品侧通过全景图保真、业务字典与 Vue fixture typecheck；尚无当前 Host 浏览器、字典物化、配置写权限或真实数据验收。故完成度维持 **只读可用 4/9、全功能 1/9、发布就绪 30/100**，不提前加分。
+
+## 2026-08-05 项目排期开发分组字典消费
+
+- PMS 的“开发分组”筛选不再只从当前 `plan:read` 返回的任务集合去重：它复用 `PfdBusinessDictionary` 的 `phoenix-function-develop.develop-group` 全局字典，并在加载排期时请求同一 Host store 刷新。这样空计划/当前无任务的已定义业务分组仍可出现在筛选器中。
+- Host 尚未物化或读取失败时，adapter 使用冻结 Legacy 组与当前计划内未知历史值，既不丢失旧数据，也不为页面建立第二份 Pinia/localStorage 真源。计划读接口失败仍按原错误态处理；保存、导出和任务编辑继续禁用。
+- 产品侧通过 PMS SFC/UI、业务字典和 Vue fixture typecheck；无新的 Host、数据库、权限或浏览器证据，完成度仍为 **只读可用 4/9、全功能 1/9、发布就绪 30/100**。
+
+## 2026-08-05 项目排期 Legacy 动作范围校正
+
+- 重新对照冻结 Legacy `PMSView.vue` / `PMSView.ts`：该页只提供排期读取、关键词/分组/年份/状态/日期筛选、月/年甘特展开、横向滚动和本地 Excel 导出；没有新增、编辑、删除或保存任务的 UI、调用或领域动作。
+- 因此迁移页的 `plan:read`、上述交互和浏览器本地 Excel 导出是其正确的产品动作范围；不再把“任务编辑/保存”列为缺失能力。仍待 clean Host 的非空计划数据、401/403/授权 200 和浏览器验收，这不会提前增加只读或全功能页面分子。
+
+## 2026-08-05 年度计划时间轴拖放恢复
+
+- 冻结 Legacy `PlanSchedule.vue` / `PlanSchedule.ts` 的时间轴计划条支持拖动、旬级坐标换算、保持原持续时长并在年首/年末收敛。迁移页此前只保留静态条；本批恢复拖拽、鼠标样式和双击编辑入口。
+- 插件不重建 Legacy Pinia 的未保存变更队列，也不伪造 action 历史：单次 drop 通过既有 `plan:update` 最小计划对象即时保存，只有服务端返回成功后才替换当前条目；没有 `plan:update` 时计划条不可拖动。
+- 新增纯领域 `pfdMovePlanTimelineDateRange()`，复用既有 36 旬位置计算；测试固定了浮点三分之一宽度仍映射 4 月下旬的 Legacy 行为，并覆盖年末回推保持时长。产品门禁：计划领域 33/33、年度计划 UI 壳、Vue fixture typecheck、源码包以及临时不可变业务模块 integrity/pack 均通过；临时模块已删除。
+- 本批未运行 Host、数据库或浏览器写入验证，历史记录仍由 Host 审计 adapter 提供。因此主体指标不变：只读可用 **4/8**、全功能 **1/8**、发布就绪 **30/100**。

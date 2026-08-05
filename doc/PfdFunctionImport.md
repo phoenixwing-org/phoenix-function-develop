@@ -4,7 +4,7 @@
 
 ## 可导入文件
 
-- `example/functions_CAD_example.json`：30 条功能资料。
+- `example/functions_CAD_example.json`：30 条功能资料，也是数据管理页面推荐选择的 JSON 样例。
 - `example/functions_CAD_example.xlsx`：30 条功能资料；首行为字段名。
 - 支持 `.json` 与 `.xlsx`，单文件不超过 5 MB。
 - 必需列：`id`、`function`、`competitor`、`targetYear`、`clientGroup`、`tag`、`developGroup`。

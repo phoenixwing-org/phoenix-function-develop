@@ -10,9 +10,9 @@ type PfdFunctionListPrimaryModel = {
   functionStore: { functionList: unknown[] };
   tableData: ComputedRef<unknown[]>;
   yearOptions: ComputedRef<number[]>;
-  tagOptions: ComputedRef<string[]>;
-  phaseOptions: ComputedRef<string[]>;
-  developGroupOptions: ComputedRef<string[]>;
+  tagOptions: ComputedRef<Array<{ value: string; label: string }>>;
+  phaseOptions: ComputedRef<Array<{ value: string; label: string }>>;
+  developGroupOptions: ComputedRef<Array<{ value: string; label: string }>>;
   hasActiveFilters: ComputedRef<boolean>;
   handleFilterChange: () => void;
   handleOutsourceFilterChange: (values: Array<boolean | string | number>) => void;
@@ -80,7 +80,7 @@ const {
           <div class="filter-control-label">类型：</div>
           <el-select v-model="filters.tags" multiple placeholder="选择类型" clearable @change="handleFilterChange"
             class="filter-select">
-            <el-option v-for="tag in tagOptions" :key="tag" :label="tag" :value="tag" />
+            <el-option v-for="tag in tagOptions" :key="tag.value" :label="tag.label" :value="tag.value" />
           </el-select>
         </div>
 
@@ -88,7 +88,7 @@ const {
           <div class="filter-control-label">阶段：</div>
           <el-select v-model="filters.phases" multiple placeholder="选择阶段" clearable @change="handleFilterChange"
             class="filter-select">
-            <el-option v-for="phase in phaseOptions" :key="phase" :label="phase" :value="phase" />
+            <el-option v-for="phase in phaseOptions" :key="phase.value" :label="phase.label" :value="phase.value" />
           </el-select>
         </div>
 
@@ -96,7 +96,7 @@ const {
           <div class="filter-control-label">开发分组：</div>
           <el-select v-model="filters.developGroups" multiple placeholder="选择开发分组" clearable
             @change="handleFilterChange" class="filter-select">
-            <el-option v-for="group in developGroupOptions" :key="group" :label="group" :value="group" />
+            <el-option v-for="group in developGroupOptions" :key="group.value" :label="group.label" :value="group.value" />
           </el-select>
         </div>
 

@@ -11,14 +11,15 @@ const legacyViews = [
   'PMSView.vue', 'WorkHoursAnalysis.vue', 'DataManagement.vue', 'ConfigManagement.vue',
 ];
 
-test('Pfd 页面目录：9 个业务页分母固定，用户与权限明确复用 Host', () => {
+test('Pfd 页面目录：9 个业务入口中工时保留现状，8 页纳入迁移分母，用户与权限明确复用 Host', () => {
   for (const id of pageIds) assert.match(catalog, new RegExp(`id: '${id}'`));
   for (const view of legacyViews) assert.match(catalog, new RegExp(`legacyView: 'frontend/src/views/${view}'`));
   assert.match(catalog, /UserList\.vue'.*Cool Admin users \/ departments/);
   assert.match(catalog, /PermissionManagementView\.vue'.*Pah capabilities \/ roles/);
+  assert.match(catalog, /id: 'work-hours'[\s\S]*?state: 'retained'/);
 });
 
-test('Pfd 导航原型：9 个业务页都已物化 route，但 planned 页面不计入完整迁移分子', () => {
+test('Pfd 页面目录：8 个迁移页已物化，完整迁移分子由 completion 单独计数', () => {
   const activeRoute = manifest.routes.map(route => route.path);
   assert.deepEqual(activeRoute, [
     '/function-develop/catalog',
@@ -26,12 +27,11 @@ test('Pfd 导航原型：9 个业务页都已物化 route，但 planned 页面�
     '/function-develop/annual-plan', '/function-develop/project-schedule', '/function-develop/work-hours',
     '/function-develop/data', '/function-develop/config',
   ]);
-  for (const plannedRoute of [
-    '/function-develop/cards', '/function-develop/panorama', '/function-develop/analysis',
-    '/function-develop/annual-plan', '/function-develop/project-schedule', '/function-develop/work-hours',
-    '/function-develop/data', '/function-develop/config',
-  ]) assert.ok(activeRoute.includes(plannedRoute), `${plannedRoute} 应有可点击的导航原型入口`);
-  assert.match(catalog, /state: 'planned'/);
+  assert.equal((catalog.match(/state: 'active',\s+completion:/g) || []).length, 8);
+  assert.equal((catalog.match(/completion: 'complete'/g) || []).length, 1);
+  assert.equal((catalog.match(/completion: 'partial'/g) || []).length, 7);
+  assert.match(catalog, /id: 'work-hours'[\s\S]*?state: 'retained', completion: 'excluded'/);
+  assert.match(catalog, /id: 'export', label: '本地导出 Markdown', capability: pfdCapability\('function', 'read'\), controllerPath: pfdControllerPath\('\/function\/read'\), state: 'active'/);
 });
 
 test('Pfd 页面目录：每个页面都固定路由、Wing 图标和 capability 到 Node URL 的迁移契约', () => {

@@ -1,6 +1,6 @@
 {
   "name": "@phoenix-function-develop/admin-plugin",
-  "version": "0.2.1-admin.7",
+  "version": "0.2.1-admin.20",
   "private": true,
   "type": "module",
   "description": "Phoenix Admin / COOL 双端 Function 业务插件源码包",

@@ -1,9 +1,8 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 /**
- * Legacy 计划排期的只读表映射。
- *
- * 写入、导入与变更记录不在本纵切实现，避免把只读恢复误报成完整计划能力。
+ * Legacy 计划排期表映射。
+ * 单条计划与从功能资料导入都只使用这个实体；变更历史仍由后续独立能力拥有。
  */
 @Entity('phoenix_plan')
 export class PfdPlanEntity {

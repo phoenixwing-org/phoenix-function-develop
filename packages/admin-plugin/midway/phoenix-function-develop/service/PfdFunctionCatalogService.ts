@@ -14,6 +14,7 @@ import {
   pfdBuildLegacyFunctionBackupPreview,
   type PfdLegacyFunctionBackupPreview,
 } from '../domain/PfdLegacyFunctionBackup';
+import { pfdBuildFunctionBackupExport } from '../domain/PfdFunctionBackupExport';
 
 type PfdFunctionImportFile = { data: Buffer; filename?: string };
 type PfdFunctionImportRuntime = {
@@ -78,6 +79,8 @@ type PfdLegacyFunctionBackupImportPreview = {
 };
 
 const pfdCurrentYear = () => new Date().getFullYear();
+/** 与 manifest 同步；导出的 functions-only 备份必须标记实际插件版本。 */
+const PFD_FUNCTION_PLUGIN_VERSION = '0.2.1-admin.20';
 
 function pfdCleanNumber(value: unknown, fallback = 0): number {
   if (value === null || value === undefined || value === '') return fallback;
@@ -209,6 +212,24 @@ export class PfdFunctionCatalogService {
     return this.pfdToCatalogItem(saved);
   }
 
+  /**
+   * Legacy 的删除语义是软删除。批量操作先在同一事务中核对所有目标仍为
+   * 活跃记录，避免把部分成功误报为完整归档；不删除评估、计划或 Host 数据。
+   */
+  async deleteFunctions(inputIds: readonly number[]) {
+    const ids = [...new Set(inputIds.map(id => Number(id)).filter(id => Number.isInteger(id) && id > 0))];
+    if (!ids.length) throw new Error('请选择至少一条功能资料');
+    return this.pfdFunctionEntity.manager.transaction(async manager => {
+      const repository = manager.getRepository(PfdFunctionEntity);
+      const targets = await repository.find({ where: ids.map(id => ({ id, deletedAt: IsNull() })) });
+      if (targets.length !== ids.length) throw new Error('部分功能资料不存在或已归档，请刷新后重试');
+      const deletedAt = new Date();
+      for (const target of targets) Object.assign(target, { deletedAt, updatedAt: deletedAt });
+      await repository.save(targets);
+      return { ids, deleted: targets.length, deletedAt: deletedAt.toISOString() };
+    });
+  }
+
   async previewFunctionImport(input: unknown, file?: PfdFunctionImportFile) {
     const preview = file ? await pfdFunctionImportRuntime.pfdBuildFunctionFileImportPreview(file) : pfdBuildFunctionImportPreview(input);
     const existingCount = await this.pfdFunctionEntity.count();
@@ -252,6 +273,22 @@ export class PfdFunctionCatalogService {
       integrity: preview.normalizedIntegrity,
       corrections: preview.corrections,
     };
+  }
+
+  /**
+   * 只读导出当前可见功能资料为 functions-only v1 包。
+   * 用户、权限、字典、计划、配置、评估和历史不属于该数据集。
+   */
+  async exportLegacyFunctionBackup() {
+    const functions = await this.pfdFunctionEntity.find({
+      where: { deletedAt: IsNull() },
+      order: { id: 'ASC' },
+    });
+    return pfdBuildFunctionBackupExport(
+      functions.map(item => this.pfdToCatalogItem(item)),
+      PFD_FUNCTION_PLUGIN_VERSION,
+      new Date().toISOString(),
+    );
   }
 
   /**

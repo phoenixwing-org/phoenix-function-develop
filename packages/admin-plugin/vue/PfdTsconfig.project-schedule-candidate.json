@@ -9,6 +9,8 @@
     "jsx": "preserve",
     "baseUrl": ".",
     "paths": {
+      "/@/cool": ["./PfdHostCoolFixture.ts"],
+      "/$/dict": ["./PfdHostDictFixture.ts"],
       "/@/pah/PahViewContributions": ["./PfdPahHostFixture.ts"],
       "@element-plus/icons-vue": ["../../../../phoenix-admin-vue/node_modules/@element-plus/icons-vue"],
       "element-plus": ["../../../../phoenix-admin-vue/node_modules/element-plus"],
@@ -21,6 +23,8 @@
     "phoenix-function-develop/components/PfdProjectSchedulePrimary.vue",
     "phoenix-function-develop/shell/PfdPrimaryContributions.ts",
     "phoenix-function-develop/domain/PfdPmsGanttDateAxis.ts",
+    "PfdHostCoolFixture.ts",
+    "PfdHostDictFixture.ts",
     "PfdPahHostFixture.ts"
   ]
 }

@@ -6,6 +6,7 @@ import {
   pfdCreateLegacyFunctionBackupPackage,
   pfdSerializeLegacyFunctionBackupPackage,
 } from '../midway/phoenix-function-develop/domain/PfdLegacyFunctionBackup.ts';
+import { pfdBuildFunctionBackupExport } from '../midway/phoenix-function-develop/domain/PfdFunctionBackupExport.ts';
 
 const pfdRecord = (overrides: Record<string, unknown> = {}) => ({
   id: 1,
@@ -44,6 +45,20 @@ test('Pfd 版本化备份：仅 functions 数据集、固定版本和匹配 chec
   assert.throws(() => pfdBuildLegacyFunctionBackupPreview({ ...pack, producer: { product: '', version: '0.2.1' } }), /producer/);
   assert.throws(() => pfdBuildLegacyFunctionBackupPreview({ ...pack, createdAt: '2026-08-03' }), /ISO/);
   assert.throws(() => pfdBuildLegacyFunctionBackupPreview({ ...pack, payload: { functions: [], plans: [] } }), /只支持 functions/);
+});
+
+test('Pfd 版本化备份下载：服务端下载内容复用 canonical 包，且不包含非 functions 数据集', () => {
+  const exported = pfdBuildFunctionBackupExport([pfdRecord()], '0.2.1-admin.11', '2026-08-05T00:00:00.000Z');
+  const pack = JSON.parse(exported.content);
+  const preview = pfdBuildLegacyFunctionBackupPreview(pack);
+  assert.equal(exported.fileName, 'functions-only-backup-20260805T000000Z.json');
+  assert.equal(exported.total, 1);
+  assert.equal(exported.format, 'phoenix-function-develop/function-backup');
+  assert.equal(exported.schemaVersion, 1);
+  assert.equal(pack.producer.product, 'phoenix-function-develop');
+  assert.equal(pack.producer.version, '0.2.1-admin.11');
+  assert.deepEqual(Object.keys(pack.payload), ['functions']);
+  assert.equal(preview.normalizedIntegrity.payloadSha256, exported.integrity.payloadSha256);
 });
 
 test('Pfd Legacy 裸数组：别名、缓存字段、评估引用和软删除都有确定性修正明细', () => {

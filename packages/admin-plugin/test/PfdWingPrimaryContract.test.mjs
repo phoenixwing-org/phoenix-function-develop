@@ -12,10 +12,11 @@ const config = await readFile(new URL('../vue/phoenix-function-develop/config.ts
 const pagePrimaryCases = [
   ['cards', 'PfdFunctionCardsMigration.vue', 'PfdFunctionCardsPrimary.vue', 3],
   ['analysis', 'PfdFunctionAnalysisMigration.vue', 'PfdFunctionAnalysisPrimary.vue', 3],
-  ['panorama', 'PfdPanoramaMigration.vue', 'PfdPanoramaPrimary.vue', 3],
-  ['annual-plan', 'PfdAnnualPlanMigration.vue', 'PfdAnnualPlanPrimary.vue', 3],
+  ['panorama', 'PfdPanoramaMigration.vue', 'PfdPanoramaPrimary.vue', 4],
+  ['annual-plan', 'PfdAnnualPlanMigration.vue', 'PfdAnnualPlanPrimary.vue', 5],
   ['data', 'PfdDataManagementMigration.vue', 'PfdDataManagementPrimary.vue', 3],
-  ['config', 'PfdConfigManagementMigration.vue', 'PfdMigrationStatusPrimary.vue', 1, 2],
+  ['config', 'PfdConfigManagementMigration.vue', 'PfdConfigManagementPrimary.vue', 3],
+  ['project-schedule', 'PfdProjectScheduleMigration.vue', 'PfdProjectSchedulePrimary.vue', 3],
 ];
 
 test('Pfd Primary：功能列表通过产品 Pah adapter 贡献 Wing Panel/Section，Editor 不再内嵌 Primary', () => {

@@ -6,14 +6,15 @@
           @input="loadData" />
         <el-select v-model="filters.clientGroup" placeholder="自定义分组" clearable style="width: 150px; margin-right: 10px;"
           @change="loadData">
-          <el-option v-for="item in clientGroupOptions" :key="item" :label="item" :value="item" />
+          <el-option v-for="item in clientGroupOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
         <el-select v-model="filters.competitor" placeholder="对标软件" clearable style="width: 150px; margin-right: 10px;"
           @change="loadData">
-          <el-option v-for="item in competitorOptions" :key="item" :label="item" :value="item" />
+          <el-option v-for="item in competitorOptions" :key="item.value" :label="item.label" :value="item.value" />
         </el-select>
       </div>
       <RefreshButton @click="handleRefresh" :loading="loading" permission="function.view" />
+      <el-button v-if="canFunctionDelete" type="danger" plain :disabled="!selectedIds.length || loading" @click="handleDelete(tableData.filter(row => selectedIds.includes(row.id || 0)))">归档所选 {{ selectedIds.length ? `(${selectedIds.length})` : '' }}</el-button>
       <el-button v-if="canFunctionCreate" type="primary" @click="handleAdd">
         <el-icon><Plus /></el-icon>
         添加
@@ -57,12 +58,16 @@
                     </span>
                     <span v-else class="pfd-attribute-empty">-</span>
                   </template>
+                  <template #default="{ row }" v-else-if="isBusinessDictionaryColumn(col.prop)">
+                    {{ formatBusinessDictionaryValue(col.prop, row[col.prop]) }}
+                  </template>
                 </el-table-column>
               </template>
               <el-table-column label="操作" width="80" fixed="right" align="center">
                 <template #default="{ row }">
                   <el-button v-if="canFunctionView" link type="primary" @click="handleViewDetail(row)" :icon="Document" title="详情" />
                   <el-button v-if="canFunctionUpdate" link type="primary" @click="handleEdit(row)" :icon="Edit" title="编辑" />
+                  <el-button v-if="canFunctionDelete" link type="danger" @click="handleDelete([row])" title="归档">归档</el-button>
                 </template>
               </el-table-column>
             </el-table>
@@ -80,8 +85,8 @@
     :mode="drawerIsNew ? 'create' : drawerEditMode ? 'edit' : 'view'" editor-id="function-detail"
     page-id="function-list" :resource-key="currentFunction?.id" :guard-close="handleDrawerCloseGuard">
     <FunctionDetailView :function="currentFunction" :edit-mode="drawerEditMode" :is-new="drawerIsNew" :busy="drawerBusy"
-      :can-update="canFunctionUpdate" @save="handleDetailSave" @close="handleDetailClose"
-      @update:dirty="handleDetailDirtyChange" @update:edit-mode="drawerEditMode = $event" />
+      :can-update="canFunctionUpdate" :dictionary-options="businessDictionaryOptions" @save="handleDetailSave" @close="handleDetailClose"
+      @evaluation-adopted="handleEvaluationAdopted" @update:dirty="handleDetailDirtyChange" @update:edit-mode="drawerEditMode = $event" />
   </PfdEditorDrawerHost>
 </template>
 
@@ -99,13 +104,14 @@ import { useFunctionList } from './PfdFunctionListController';
 const {
   primarySections, loading, searchKeyword, selectedIds, drawerVisible, drawerEditMode, drawerIsNew, drawerDirty,
   drawerBusy, currentFunction, drawerSize, filters, pagination, dragOverColumnIndex, canFunctionView,
-  canFunctionCreate, canFunctionUpdate, tableHeight, sortConfig, visibleColumnConfigs, tableData,
+  canFunctionCreate, canFunctionUpdate, canFunctionDelete, tableHeight, sortConfig, visibleColumnConfigs, tableData,
   clientGroupOptions, competitorOptions, yearOptions, tagOptions, phaseOptions, developGroupOptions,
   hasActiveFilters, functionStore, loadData, handleRefresh, handleAdd, handleEdit, handleViewDetail,
-  handleSelectionChange, handleColumnSort, handleColumnDragStart, handleColumnDragOver, handleColumnDrop,
+  handleSelectionChange, handleDelete, handleColumnSort, handleColumnDragStart, handleColumnDragOver, handleColumnDrop,
   handleColumnDragEnd, handleColumnDragLeave, isColumnDragging, handleFilterChange, handleOutsourceFilterChange,
   handleEvaluatedFilterChange, handleRequirementFilterChange, handleDrawerCloseGuard, handleDetailSave,
-  handleDetailClose, handleDetailDirtyChange, formatOutsourceCost, formatDateTime, refresh,
+  handleDetailClose, handleEvaluationAdopted, handleDetailDirtyChange, formatOutsourceCost, formatDateTime, refresh,
+  businessDictionaryOptions, isBusinessDictionaryColumn, formatBusinessDictionaryValue,
 } = useFunctionList();
 
 usePfdPagePrimaryContribution('/function-develop/catalog', {

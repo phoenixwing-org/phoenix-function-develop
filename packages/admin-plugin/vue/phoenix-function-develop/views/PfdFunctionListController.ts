@@ -19,11 +19,19 @@ import {
 import { storage } from '/@/cool';
 import {
   pfdCreateFunction,
+  pfdDeleteFunctions,
   pfdFetchFunctionCatalog,
   pfdUpdateFunction,
   type PfdFunctionCatalogItem,
   type PfdFunctionMutationInput,
 } from '../api/PfdFunctionCatalogApi';
+import {
+  usePfdBusinessDictionary,
+  type PfdBusinessDictionaryGroup,
+  type PfdBusinessDictionaryItem,
+} from '../adapters/PfdBusinessDictionary';
+import { pfdFormatBusinessDictionaryValue, pfdTagIconFromDictionaryTags } from '../domain/PfdBusinessDictionaryCatalog';
+import { pfdBuildFunctionCardsMarkdown } from '../domain/PfdFunctionCardsMarkdownExport';
 
 type PfdColumnConfig = {
   prop: string;
@@ -80,7 +88,8 @@ export function useFunctionList() {
   const drawerDirty = ref(false);
   const drawerBusy = ref(false);
   const currentFunction = ref<PfdFunctionCatalogItem>();
-  const drawerSize = ref('85%');
+  // 编辑字段为两列信息密度布局；限制桌面抽屉宽度，窄屏仍随视口收缩。
+  const drawerSize = ref('min(92vw, 880px)');
   // Element Plus 当前泛型把 CheckboxGroup 收窄为 string | number；运行时仍保留 Legacy boolean 语义。
   const filters = ref<any>(pfdCreateFunctionFilters());
   const pagination = reactive({ page: 1, pageSize: 20, total: 0 });
@@ -96,6 +105,7 @@ export function useFunctionList() {
     'function.view': 'phoenix-function-develop:function:read',
     'function.create': 'phoenix-function-develop:function:create',
     'function.update': 'phoenix-function-develop:function:update',
+    'function.delete': 'phoenix-function-develop:function:delete',
   };
   function hasPermission(code: string) {
     const capability = pfdCapabilityByLegacyCode[code] || code;
@@ -107,6 +117,7 @@ export function useFunctionList() {
   const canFunctionView = computed(() => hasPermission('function.view'));
   const canFunctionCreate = computed(() => hasPermission('function.create'));
   const canFunctionUpdate = computed(() => hasPermission('function.update'));
+  const canFunctionDelete = computed(() => hasPermission('function.delete'));
 
   const pfdQueryResult = computed(() => pfdQueryFunctions(functionStore.activeFunctionList, {
     keyword: searchKeyword.value,
@@ -118,18 +129,46 @@ export function useFunctionList() {
     pagination.total = pfdQueryResult.value.total;
     return pfdQueryResult.value.pageItems;
   });
+  const allFilteredData = computed(() => pfdQueryResult.value.allItems);
   const pfdFilterOptions = computed(() => pfdCollectFunctionFilterOptions(functionStore.activeFunctionList));
+  const businessDictionary = usePfdBusinessDictionary();
+  const clientGroupDictionaryItems = businessDictionary.items('clientGroup', () => pfdFilterOptions.value.clientGroups);
+  const competitorDictionaryItems = businessDictionary.items('competitor', () => pfdFilterOptions.value.competitors);
+  const tagDictionaryItems = businessDictionary.items('tag', () => pfdFilterOptions.value.tags);
+  const phaseDictionaryItems = businessDictionary.items('phase', () => pfdFilterOptions.value.phases);
+  const developGroupDictionaryItems = businessDictionary.items('developGroup', () => pfdFilterOptions.value.developGroups);
   const visibleColumnConfigs = computed(() => columns.value.filter(column => column.visible !== false));
   const hasActiveFilters = computed(() => pfdHasActiveFunctionFilters(searchKeyword.value, filters.value));
   const tableHeight = computed(() => Math.max(280, (typeof window === 'undefined' ? 800 : window.innerHeight) - 270));
 
-  const clientGroupOptions = computed(() => pfdFilterOptions.value.clientGroups);
-  const competitorOptions = computed(() => pfdFilterOptions.value.competitors);
+  const clientGroupOptions = computed<PfdBusinessDictionaryItem[]>(() => clientGroupDictionaryItems.value);
+  const competitorOptions = computed<PfdBusinessDictionaryItem[]>(() => competitorDictionaryItems.value);
   const yearOptions = computed(() => pfdFilterOptions.value.years);
-  const tagOptions = computed(() => pfdFilterOptions.value.tags);
-  const phaseOptions = computed(() => pfdFilterOptions.value.phases);
-  const developGroupOptions = computed(() => pfdFilterOptions.value.developGroups);
+  const tagOptions = computed<PfdBusinessDictionaryItem[]>(() => tagDictionaryItems.value);
+  const phaseOptions = computed<PfdBusinessDictionaryItem[]>(() => phaseDictionaryItems.value);
+  const developGroupOptions = computed<PfdBusinessDictionaryItem[]>(() => developGroupDictionaryItems.value);
   const evaluatorOptions = computed(() => pfdFilterOptions.value.evaluators);
+  const businessDictionaryOptions = computed<Record<PfdBusinessDictionaryGroup, PfdBusinessDictionaryItem[]>>(() => ({
+    competitor: competitorDictionaryItems.value,
+    clientGroup: clientGroupDictionaryItems.value,
+    developGroup: developGroupDictionaryItems.value,
+    phase: phaseDictionaryItems.value,
+    tag: tagDictionaryItems.value,
+  }));
+  function isBusinessDictionaryColumn(prop: string): prop is PfdBusinessDictionaryGroup {
+    return prop in businessDictionaryOptions.value;
+  }
+  function formatBusinessDictionaryValue(group: string, value: string | number | null | undefined): string {
+    return pfdFormatBusinessDictionaryValue(
+      businessDictionaryOptions.value[group as PfdBusinessDictionaryGroup] || [],
+      value,
+    );
+  }
+  function getTagIcon(tag: string | null | undefined): string {
+    if (!tag) return '';
+    const matched = tagDictionaryItems.value.find(item => item.value === tag);
+    return matched ? pfdTagIconFromDictionaryTags(matched.tags) : '';
+  }
 
   async function loadData() {
     loading.value = true;
@@ -149,6 +188,24 @@ export function useFunctionList() {
 
   async function refresh() { await loadData(); }
   async function handleRefresh() { await refresh(); ElMessage.success('已刷新'); }
+  function handleExportCardsMarkdown() {
+    if (!allFilteredData.value.length) {
+      ElMessage.warning('没有可导出的数据');
+      return;
+    }
+    const blob = new Blob([pfdBuildFunctionCardsMarkdown(allFilteredData.value)], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const now = new Date();
+    const timestamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
+    link.href = url;
+    link.download = `需求文档_${timestamp}.md`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    ElMessage.success(`已导出 ${allFilteredData.value.length} 个功能的需求文档`);
+  }
   function pfdApplyEditorState(state: PfdFunctionEditorState<PfdFunctionCatalogItem>) {
     drawerVisible.value = state.visible;
     drawerEditMode.value = state.editMode;
@@ -167,6 +224,28 @@ export function useFunctionList() {
   }
   function handleViewDetail(item: PfdFunctionCatalogItem) { currentFunction.value = item; drawerEditMode.value = false; drawerIsNew.value = false; drawerDirty.value = false; drawerVisible.value = true; }
   function handleSelectionChange(selection: PfdFunctionCatalogItem[]) { selectedIds.value = selection.map(item => item.id).filter((id): id is number => id !== undefined); }
+  async function handleDelete(items: readonly PfdFunctionCatalogItem[]) {
+    const ids = [...new Set(items.map(item => item.id).filter((id): id is number => typeof id === 'number' && id > 0))];
+    if (!canFunctionDelete.value || !ids.length) return;
+    const label = ids.length === 1 ? `“${items[0]?.function || `功能 ${ids[0]}`}”` : `选中的 ${ids.length} 条功能资料`;
+    try {
+      await ElMessageBox.confirm(`确定归档${label}吗？归档后不会出现在功能列表中。`, '归档功能资料', { type: 'warning', confirmButtonText: '归档', cancelButtonText: '取消' });
+    } catch { return; }
+    drawerBusy.value = true;
+    try {
+      const result = await pfdDeleteFunctions(ids);
+      const removed = new Set(result.ids);
+      functionStore.functionList = functionStore.functionList.map(item => removed.has(item.id || 0) ? { ...item, deletedAt: result.deletedAt } : item);
+      functionStore.activeFunctionList = functionStore.functionList.filter(item => !item.deletedAt);
+      selectedIds.value = [];
+      if (currentFunction.value?.id && removed.has(currentFunction.value.id)) drawerVisible.value = false;
+      ElMessage.success(`已归档 ${result.deleted} 条功能资料`);
+    } catch (error) {
+      ElMessage.error(error instanceof Error ? error.message : '归档功能资料失败');
+    } finally {
+      drawerBusy.value = false;
+    }
+  }
   function handleColumnSort(prop: string, order: 'ascending' | 'descending' | null) { sortConfig.value = { prop, order }; }
   function handleColumnDragStart(index: number, event: DragEvent) { draggedColumnIndex.value = index; event.dataTransfer?.setData('text/plain', String(index)); }
   function handleColumnDragOver(event: DragEvent, index: number) { event.preventDefault(); dragOverColumnIndex.value = index; }
@@ -241,19 +320,28 @@ export function useFunctionList() {
     if (!await handleDrawerCloseGuard()) return;
     drawerVisible.value = false;
   }
+  /** 评估采纳由独立接口原子完成；这里仅同步已打开详情与本地列表快照。 */
+  function handleEvaluationAdopted(patch: { id: number; personMonths: number; outsourceCost: number; adoptedEvaluationId: number }) {
+    const apply = (item: PfdFunctionCatalogItem) => item.id === patch.id ? { ...item, ...patch } : item;
+    functionStore.functionList = functionStore.functionList.map(apply);
+    functionStore.activeFunctionList = functionStore.functionList.filter(item => !item.deletedAt);
+    if (currentFunction.value?.id === patch.id) currentFunction.value = { ...currentFunction.value, ...patch };
+  }
   function handleDetailDirtyChange(value: boolean) { drawerDirty.value = value; }
   onMounted(() => { void loadData(); });
   return {
     primarySections, loading, searchKeyword, selectedIds, drawerVisible, drawerEditMode, drawerIsNew,
     drawerDirty, drawerBusy, currentFunction, drawerSize, filters, pagination, draggedColumnIndex,
-    dragOverColumnIndex, canFunctionView, canFunctionCreate, canFunctionUpdate,
-    tableHeight, sortConfig, visibleColumnConfigs, tableData, clientGroupOptions, competitorOptions,
+    dragOverColumnIndex, canFunctionView, canFunctionCreate, canFunctionUpdate, canFunctionDelete,
+    tableHeight, sortConfig, visibleColumnConfigs, tableData, allFilteredData, clientGroupOptions, competitorOptions,
     yearOptions, tagOptions, phaseOptions, developGroupOptions, evaluatorOptions, hasActiveFilters, functionStore,
-    loadData, handleRefresh, handleAdd, handleEdit, handleViewDetail, handleSelectionChange,
+    businessDictionaryOptions, isBusinessDictionaryColumn, formatBusinessDictionaryValue,
+    getTagIcon,
+    loadData, handleRefresh, handleExportCardsMarkdown, handleAdd, handleEdit, handleViewDetail, handleSelectionChange, handleDelete,
     handleColumnSort, handleColumnDragStart, handleColumnDragOver, handleColumnDrop, handleColumnDragEnd,
     handleColumnDragLeave, isColumnDragging, handleFilterChange, handleOutsourceFilterChange,
     handleEvaluatedFilterChange, handleRequirementFilterChange, handleSortFieldChange, handleSortOrderChange, handleDrawerCloseGuard, handleDetailSave,
-    handleDetailClose, handleDetailDirtyChange, formatOutsourceCost: pfdFormatOutsourceCost,
+    handleDetailClose, handleEvaluationAdopted, handleDetailDirtyChange, formatOutsourceCost: pfdFormatOutsourceCost,
     formatDateTime: pfdFormatDateTime, hasPermission, refresh,
   };
 }

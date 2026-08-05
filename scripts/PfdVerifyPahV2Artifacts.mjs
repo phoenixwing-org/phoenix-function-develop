@@ -66,8 +66,14 @@ const expectedMigrations = [
     path: 'migrations/0002-pfd-plan-readonly.sql',
     table: 'phoenix_plan',
   },
+  {
+    id: 'phoenix-function-develop-function-evaluation',
+    version: 3,
+    path: 'migrations/0003-pfd-function-evaluation.sql',
+    table: 'phoenix_function_evaluation',
+  },
 ];
-if (!Array.isArray(manifest.migrations) || manifest.migrations.length !== expectedMigrations.length) failures.push('DDL 制品必须精确覆盖 catalog v1 与计划只读 v2');
+if (!Array.isArray(manifest.migrations) || manifest.migrations.length !== expectedMigrations.length) failures.push('DDL 制品必须精确覆盖 catalog v1、计划 v2 与评估 v3');
 
 const declaredPaths = (manifest.migrations || []).map(item => item.artifact?.path).sort();
 const packagedPaths = await pfdListSqlArtifacts(new URL('./migrations/', pluginRoot), pluginRoot);
@@ -91,6 +97,7 @@ for (const expected of expectedMigrations) {
     failures.push('catalog v1 未覆盖功能列表只读的两张业务表');
   }
   if (expected.version === 2 && !/"planId" INTEGER NOT NULL UNIQUE/.test(sql)) failures.push('计划只读 v2 缺少 Legacy planId 唯一约束');
+  if (expected.version === 3 && (!/"evaluatorUserId" INTEGER NOT NULL/.test(sql) || /\bevaluator\b\s+VARCHAR/i.test(sql))) failures.push('评估 v3 必须只保存 Host 稳定 evaluatorUserId');
   if (!/CREATE INDEX IF NOT EXISTS/.test(sql)) failures.push('DDL 缺少幂等索引声明');
   if (/\b(BEGIN|COMMIT|ROLLBACK|INSERT|UPDATE|DELETE|DROP|TRUNCATE|GRANT|REVOKE|ALTER\s+TABLE)\b/i.test(executableSql)) failures.push(`${migration.id} 不得包含事务控制、数据修正或破坏性 DDL`);
 }
@@ -99,5 +106,5 @@ if (failures.length) {
   console.error(failures.join('\n'));
   process.exitCode = 1;
 } else {
-  console.log('Pah v2 Function 制品通过：descriptor、路径、SHA-256 与只读 DDL 边界一致。');
+  console.log('Pah v2 Function 制品通过：descriptor、路径、SHA-256 与业务 DDL 边界一致。');
 }

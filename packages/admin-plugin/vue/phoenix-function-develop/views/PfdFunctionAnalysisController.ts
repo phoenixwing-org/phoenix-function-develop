@@ -3,6 +3,7 @@
 
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
+import { storage } from '/@/cool';
 import * as echarts from 'echarts';
 import { pfdFetchFunctionCatalog, type PfdFunctionCatalogItem } from '../api/PfdFunctionCatalogApi';
 import {
@@ -21,23 +22,49 @@ import {
 type PfdDevelopGroupDisplayType = 'personYears' | 'functionCount' | 'both';
 type PfdCostChartType = 'bar' | 'pie';
 
+/** Legacy `analysisStore` 的页面偏好改为复用 Host 已有 storage，不另建产品 Pinia。 */
+const PFD_ANALYSIS_PREFERENCES_KEY = 'phoenix-function-develop.analysis.preferences.v1';
+type PfdFunctionAnalysisPreferences = {
+  selectedYear?: string;
+  chartDisplayType?: PfdDevelopGroupDisplayType;
+  barChartUnit?: PfdFunctionAnalysisMatrixUnit;
+  barChartMode?: PfdFunctionAnalysisChartMode;
+  barChartShowLabel?: boolean;
+  costChartType?: PfdCostChartType;
+};
+
+function pfdReadFunctionAnalysisPreferences(): PfdFunctionAnalysisPreferences {
+  const value = storage.get(PFD_ANALYSIS_PREFERENCES_KEY);
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const input = value as Record<string, unknown>;
+  return {
+    selectedYear: typeof input.selectedYear === 'string' && (input.selectedYear === 'all' || /^\d{4}$/.test(input.selectedYear)) ? input.selectedYear : undefined,
+    chartDisplayType: input.chartDisplayType === 'personYears' || input.chartDisplayType === 'functionCount' || input.chartDisplayType === 'both' ? input.chartDisplayType : undefined,
+    barChartUnit: input.barChartUnit === 'personMonths' || input.barChartUnit === 'personYears' ? input.barChartUnit : undefined,
+    barChartMode: input.barChartMode === 'stack' || input.barChartMode === 'group' ? input.barChartMode : undefined,
+    barChartShowLabel: typeof input.barChartShowLabel === 'boolean' ? input.barChartShowLabel : undefined,
+    costChartType: input.costChartType === 'bar' || input.costChartType === 'pie' ? input.costChartType : undefined,
+  };
+}
+
 /**
  * 人员需求分析的产品侧薄 adapter：仅把 Legacy 的只读统计接到已验收的 function/read。
  * Host 登录、菜单、权限和持久化设置均不在此复制。
  */
 export function usePfdFunctionAnalysis() {
+  const preferences = pfdReadFunctionAnalysisPreferences();
   const loading = ref(false);
   const pfdItems = ref<PfdFunctionCatalogItem[]>([]);
   const barChartRef = ref<HTMLDivElement>();
   const pieChartRef = ref<HTMLDivElement>();
   const developGroupChartRef = ref<HTMLDivElement>();
   const costChartRef = ref<HTMLDivElement>();
-  const selectedYear = ref('all');
-  const chartDisplayType = ref<PfdDevelopGroupDisplayType>('both');
-  const barChartUnit = ref<PfdFunctionAnalysisMatrixUnit>('personYears');
-  const barChartMode = ref<PfdFunctionAnalysisChartMode>('stack');
-  const barChartShowLabel = ref(true);
-  const costChartType = ref<PfdCostChartType>('bar');
+  const selectedYear = ref(preferences.selectedYear ?? 'all');
+  const chartDisplayType = ref<PfdDevelopGroupDisplayType>(preferences.chartDisplayType ?? 'both');
+  const barChartUnit = ref<PfdFunctionAnalysisMatrixUnit>(preferences.barChartUnit ?? 'personYears');
+  const barChartMode = ref<PfdFunctionAnalysisChartMode>(preferences.barChartMode ?? 'stack');
+  const barChartShowLabel = ref(preferences.barChartShowLabel ?? true);
+  const costChartType = ref<PfdCostChartType>(preferences.costChartType ?? 'bar');
   let barChart: echarts.ECharts | undefined;
   let pieChart: echarts.ECharts | undefined;
   let developGroupChart: echarts.ECharts | undefined;
@@ -59,6 +86,17 @@ export function usePfdFunctionAnalysis() {
     barChartShowLabel.value,
   ));
   const pfdRefreshKey = computed(() => pfdBuildFunctionAnalysisRefreshKey(pfdItems.value));
+
+  function pfdPersistPreferences() {
+    storage.set(PFD_ANALYSIS_PREFERENCES_KEY, {
+      selectedYear: selectedYear.value,
+      chartDisplayType: chartDisplayType.value,
+      barChartUnit: barChartUnit.value,
+      barChartMode: barChartMode.value,
+      barChartShowLabel: barChartShowLabel.value,
+      costChartType: costChartType.value,
+    } satisfies PfdFunctionAnalysisPreferences);
+  }
 
   const formatPercentage = (percentage: number) => Number.isInteger(percentage) ? percentage.toString() : percentage.toFixed(1);
   const getDisplayTypeLabel = (value: PfdDevelopGroupDisplayType) => ({ personYears: '人年', functionCount: '功能数', both: '两者' })[value];
@@ -169,6 +207,7 @@ export function usePfdFunctionAnalysis() {
   }
 
   watch([selectedYear, chartDisplayType, barChartUnit, barChartMode, barChartShowLabel, costChartType, pfdRefreshKey], initCharts);
+  watch([selectedYear, chartDisplayType, barChartUnit, barChartMode, barChartShowLabel, costChartType], pfdPersistPreferences);
   onMounted(() => {
     void loadData();
     const pfdNodes = [barChartRef, pieChartRef, developGroupChartRef, costChartRef];

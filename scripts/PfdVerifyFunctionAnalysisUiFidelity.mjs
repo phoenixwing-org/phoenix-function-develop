@@ -39,7 +39,7 @@ const pfdControllerAnchors = [
   'ResizeObserver',
   'handleRefresh',
 ];
-const pfdPluginAdapterAnchors = ['pfdFetchFunctionCatalog'];
+const pfdPluginAdapterAnchors = ['pfdFetchFunctionCatalog', 'PFD_ANALYSIS_PREFERENCES_KEY', 'pfdReadFunctionAnalysisPreferences', 'pfdPersistPreferences', 'storage.set'];
 const pfdMissing = [
   ...pfdViewAnchors.filter(anchor => !legacyView.includes(anchor) || !pluginView.includes(anchor)),
   ...pfdControllerAnchors.filter(anchor => !legacyController.includes(anchor) || !pluginController.includes(anchor)),
