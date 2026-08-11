@@ -21,6 +21,14 @@ function pfdGitClean() {
   return execFileSync('git', ['status', '--porcelain'], { cwd: pfdRoot, encoding: 'utf8' }).trim() === '';
 }
 
+function pfdSourceIdentity() {
+  return {
+    repository: 'https://gitee.com/phoenixwing/phoenix-function-develop.git',
+    commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: pfdRoot, encoding: 'utf8' }).trim(),
+    dirty: !pfdGitClean(),
+  };
+}
+
 function pfdSafeRelative(value) {
   if (!value || value.startsWith('/') || value.split('/').includes('..') || value.includes('\\')) {
     throw new Error(`不安全的模块包路径：${value}`);
@@ -66,6 +74,85 @@ async function pfdBuildSourcePackage(stageDirectory) {
   await rm(packDirectory, { recursive: true, force: true });
 }
 
+async function pfdNormalizeSourcePackageLayout(stageDirectory) {
+  const payloadDirectory = join(stageDirectory, 'payload');
+  await mkdir(join(payloadDirectory, 'node'));
+  await rename(
+    join(payloadDirectory, 'midway', manifest.moduleId),
+    join(payloadDirectory, 'node', manifest.moduleId),
+  );
+  await rm(join(payloadDirectory, 'midway'), { recursive: true, force: true });
+  await rename(join(payloadDirectory, 'manifest.json'), join(stageDirectory, 'manifest.json'));
+  await rename(join(payloadDirectory, 'README.md'), join(stageDirectory, 'README.md'));
+  await mkdir(join(stageDirectory, 'metadata'));
+  await rename(
+    join(payloadDirectory, 'package.json'),
+    join(stageDirectory, 'metadata', 'source-package.json'),
+  );
+}
+
+function pfdProductionMetadata(source) {
+  const retainedDictionaryTypeKeys = (manifest.dictionaryContributions ?? []).map(
+    contribution => contribution.typeKey,
+  );
+  if (
+    manifest.uninstall?.requiresBackup !== true ||
+    manifest.uninstall?.retainDataByDefault !== true ||
+    manifest.dataOwnership?.retainedOnUninstall !== true ||
+    (manifest.dictionaryContributions ?? []).some(
+      contribution => contribution.retainOnUninstall !== true,
+    )
+  ) {
+    throw new Error('生产包必须声明可信备份以及卸载保留业务数据和字典');
+  }
+  return {
+    formatVersion: 1,
+    kind: 'pah-business-module',
+    key: manifest.moduleId,
+    moduleId: manifest.moduleId,
+    name: manifest.name,
+    version: manifest.version,
+    publisher: manifest.publisher,
+    description: packageManifest.description,
+    license: manifest.license,
+    activationMode: manifest.activationMode,
+    manifest: 'manifest.json',
+    integrity: 'integrity.json',
+    source,
+    hostCompatibility: {
+      peerDependencies: packageManifest.peerDependencies ?? {},
+    },
+    installerCompatibility: {
+      pahBusinessModule: true,
+      coolNativeHook: false,
+    },
+    payloads: [
+      {
+        runtime: 'node',
+        source: `payload/node/${manifest.moduleId}`,
+        target: `src/modules/${manifest.moduleId}`,
+      },
+      {
+        runtime: 'vue',
+        source: `payload/vue/${manifest.moduleId}`,
+        target: `src/modules/${manifest.moduleId}`,
+      },
+    ],
+    lifecycle: {
+      manager: 'pah',
+      installMode: 'controlled-build-restart',
+      requiresTrustedBackup: true,
+      uninstall: {
+        retainBusinessData: true,
+        retainedTables: manifest.dataOwnership.tables,
+        retainDictionary: true,
+        retainedDictionaryTypeKeys,
+        purgeEndpoint: null,
+      },
+    },
+  };
+}
+
 async function pfdWriteIntegrity(stageDirectory) {
   const files = (await pfdWalkFiles(stageDirectory)).filter(path => path !== 'integrity.json').sort();
   const entries = [];
@@ -85,16 +172,21 @@ async function pfdPublishNoReplace(temporaryArchive, outputPath) {
   }
 }
 
-const outputValue = pfdArg('--output');
-if (!outputValue) throw new Error('必须显式提供 --output <*.pah.cool>');
-if (!process.argv.includes('--allow-dirty') && !pfdGitClean()) {
+const manifest = JSON.parse(await readFile(join(pluginRoot, 'manifest.json'), 'utf8'));
+const packageManifest = JSON.parse(await readFile(join(pluginRoot, 'package.json'), 'utf8'));
+if (manifest.moduleId !== 'phoenix-function-develop' || manifest.version !== packageManifest.version) {
+  throw new Error('Function manifest/package 的稳定身份不一致');
+}
+const outputValue = pfdArg('--output') ?? join('dist', 'admin-plugin', `${manifest.moduleId}-${packageManifest.version}.phoenix.cool`);
+const pfdAllowDirty = process.argv.includes('--allow-dirty');
+if (!pfdAllowDirty && !pfdGitClean()) {
   throw new Error('模块包只能从干净 Git 工作树构建；候选测试必须显式使用 --allow-dirty');
 }
 const outputPath = resolve(outputValue);
 const outputRelative = relative(pfdRoot, outputPath);
 const outputIsInsideWorktree = outputRelative && !outputRelative.startsWith(`..${sep}`) && outputRelative !== '..' && !outputRelative.startsWith('..');
-if (outputPath === pfdRoot || !outputPath.endsWith('.pah.cool') || (outputIsInsideWorktree && !outputRelative.startsWith(`dist${sep}admin-plugin${sep}`))) {
-  throw new Error('输出必须位于工作树外，或位于已忽略的 dist/admin-plugin/ 下的 .pah.cool 文件');
+if (outputPath === pfdRoot || !outputPath.endsWith('.phoenix.cool') || (outputIsInsideWorktree && !outputRelative.startsWith(`dist${sep}admin-plugin${sep}`))) {
+  throw new Error('输出必须位于工作树外，或位于已忽略的 dist/admin-plugin/ 下的 .phoenix.cool 文件');
 }
 try {
   await lstat(outputPath);
@@ -107,35 +199,27 @@ await mkdir(dirname(outputPath), { recursive: true });
 // 临时 archive 与最终输出同目录，link 发布不会因跨文件系统失去 no-replace 原子性。
 const stageDirectory = await mkdtemp(join(dirname(outputPath), '.pfd-business-module-'));
 try {
+  execFileSync(process.execPath, ['scripts/PfdBuildBrowserRuntimes.mjs'], { cwd: pfdRoot, stdio: 'inherit' });
   execFileSync(process.execPath, ['scripts/PfdBuildFunctionImportRuntime.mjs'], { cwd: pfdRoot, stdio: 'inherit' });
+  if (!pfdAllowDirty && !pfdGitClean()) {
+    throw new Error('runtime 重建改变了受跟踪制品；请先提交该制品后再从干净工作树发布');
+  }
   execFileSync(process.execPath, ['scripts/PfdVerifyPahV2Artifacts.mjs'], { cwd: pfdRoot, stdio: 'inherit' });
+  execFileSync(process.execPath, ['scripts/PfdVerifyVueRuntimeClosure.mjs'], { cwd: pfdRoot, stdio: 'inherit' });
   execFileSync(process.execPath, ['scripts/PfdVerifyAdminPluginPack.mjs'], { cwd: pfdRoot, stdio: 'inherit' });
 
-  const manifest = JSON.parse(await readFile(join(pluginRoot, 'manifest.json'), 'utf8'));
-  const packageManifest = JSON.parse(await readFile(join(pluginRoot, 'package.json'), 'utf8'));
-  if (manifest.moduleId !== 'phoenix-function-develop' || manifest.version !== packageManifest.version) {
-    throw new Error('Function manifest/package 的稳定身份不一致');
-  }
   await pfdBuildSourcePackage(stageDirectory);
-  await writeFile(join(stageDirectory, 'plugin.json'), `${JSON.stringify({
-    formatVersion: 1,
-    kind: 'pah-business-module',
-    moduleId: manifest.moduleId,
-    version: manifest.version,
-    sourcePackage: 'payload/package.json',
-    manifest: 'payload/manifest.json',
-    lifecycle: {
-      install: 'pah-controlled',
-      upgrade: 'pah-controlled',
-      uninstall: 'retain-business-data-by-default',
-      reinstall: 'preserve-retained-data',
-    },
-  }, null, 2)}\n`);
+  await pfdNormalizeSourcePackageLayout(stageDirectory);
+  const source = pfdSourceIdentity();
+  await writeFile(
+    join(stageDirectory, 'plugin.json'),
+    `${JSON.stringify(pfdProductionMetadata(source), null, 2)}\n`,
+  );
   await pfdWriteIntegrity(stageDirectory);
   const files = await pfdNormalizeTree(stageDirectory);
-  const temporaryArchive = join(stageDirectory, `${manifest.moduleId}-${manifest.version}.tmp.pah.cool`);
+  const temporaryArchive = join(stageDirectory, `${manifest.moduleId}-${manifest.version}.tmp.phoenix.cool`);
   execFileSync('zip', ['-X', '-D', '-q', temporaryArchive, ...files], { cwd: stageDirectory });
-  execFileSync(process.execPath, ['scripts/PfdVerifyBusinessModule.mjs', '--module', temporaryArchive], { cwd: pfdRoot, stdio: 'inherit' });
+  execFileSync(process.execPath, ['scripts/PfdVerifyBusinessModule.mjs', '--module', temporaryArchive, ...(pfdAllowDirty ? ['--allow-dirty'] : [])], { cwd: pfdRoot, stdio: 'inherit' });
 
   if (pfdArg('--test-before-publish')) {
     if (process.env.NODE_ENV !== 'test') throw new Error('发布窗口测试钩子只允许 NODE_ENV=test 使用');

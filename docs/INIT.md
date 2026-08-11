@@ -232,4 +232,4 @@ curl http://localhost:9201/api/function/list?page=1&pageSize=10
 4. **查看文档**：
    - `backend/database/README.md` - 数据库使用说明
    - `test/README.md` - API 测试说明
-   - `doc/数据与模块规范化设计.md` - Function、Plan 与 PostgreSQL 模块边界
+   - `docs/数据与模块规范化设计.md` - Function、Plan 与 PostgreSQL 模块边界

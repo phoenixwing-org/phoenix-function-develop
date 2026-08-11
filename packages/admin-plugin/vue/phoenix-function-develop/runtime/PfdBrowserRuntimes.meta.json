@@ -1,0 +1,42 @@
+{
+  "format": "esm",
+  "runtime": "browser",
+  "artifacts": [
+    {
+      "id": "html2canvas",
+      "path": "runtime/PfdHtml2CanvasRuntime.js",
+      "size": 204754,
+      "gzipSize": 47931,
+      "sha256": "37083fb213f02052a65fee1ca24cdba821014e0540332f6e3c10f33fc366da33",
+      "inputCount": 2,
+      "externalImports": []
+    },
+    {
+      "id": "marked",
+      "path": "runtime/PfdMarkedRuntime.js",
+      "size": 40349,
+      "gzipSize": 12348,
+      "sha256": "cfc8a0cd9cfa1fb47575819f3acdcbc5197dc52d480907c6dca932dab68ce6b6",
+      "inputCount": 2,
+      "externalImports": []
+    },
+    {
+      "id": "echarts",
+      "path": "runtime/PfdEChartsRuntime.js",
+      "size": 1133645,
+      "gzipSize": 376570,
+      "sha256": "bd6ba2ec4391592cc1b66092eef081c5836a68652781d663c38c0ea33fe83e45",
+      "inputCount": 584,
+      "externalImports": []
+    },
+    {
+      "id": "exceljs",
+      "path": "runtime/PfdExcelRuntime.js",
+      "size": 948781,
+      "gzipSize": 270715,
+      "sha256": "f940e27654ca451c1f73427b33d84ca6ade8238cded96a0d3d1c0ad51d205bfa",
+      "inputCount": 2,
+      "externalImports": []
+    }
+  ]
+}

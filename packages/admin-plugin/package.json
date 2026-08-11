@@ -1,9 +1,15 @@
 {
   "name": "@phoenix-function-develop/admin-plugin",
-  "version": "0.2.1-admin.20",
+  "version": "0.2.3",
   "private": true,
   "type": "module",
+  "license": "Apache-2.0",
   "description": "Phoenix Admin / COOL 双端 Function 业务插件源码包",
+  "repository": {
+    "type": "git",
+    "url": "https://gitee.com/phoenixwing/phoenix-function-develop.git",
+    "directory": "packages/admin-plugin"
+  },
   "files": [
     "README.md",
     "manifest.json",
@@ -23,6 +29,7 @@
   },
   "peerDependencies": {
     "@cool-midway/core": ">=8.0.7 <9",
+    "@element-plus/icons-vue": ">=2.3.0 <3",
     "@midwayjs/core": ">=3.20.3 <4",
     "@midwayjs/koa": ">=3.20.3 <4",
     "@midwayjs/typeorm": ">=3.20.3 <4",
@@ -34,6 +41,7 @@
   },
   "peerDependenciesMeta": {
     "@cool-midway/core": { "optional": true },
+    "@element-plus/icons-vue": { "optional": true },
     "@midwayjs/core": { "optional": true },
     "@midwayjs/koa": { "optional": true },
     "@midwayjs/typeorm": { "optional": true },

@@ -17,7 +17,7 @@ node_modules
 # should NOT be excluded as they contain compiler settings and other important
 # information for Eclipse / Flash Builder.
 backend/data/
-doc/*.xlsx
+docs/*.xlsx
 backend/dist/
 backend/.env*
 frontend/.env*

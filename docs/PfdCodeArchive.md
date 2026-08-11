@@ -11,7 +11,7 @@
 | `example/` | 可提交的人工导入样例 | 是（样例） | 只放脱敏、稳定的小样例；不存环境数据、备份或用户数据。 |
 | `fixtures/` | 可重复的数据库验证夹具 | 是（验证） | 只用于明确命名的验证库；不属于生产 DDL，也不随模块包发布。 |
 | `scripts/` | 构建、验证、装配、转换和受控重置脚本 | 是（工具） | 新脚本使用 `Pfd` 前缀；脚本必须声明输入、输出和数据库安全边界。 |
-| `doc/` | 产品、迁移、导入与审计文档 | 是（说明） | 当前迁移事实以 `PfdFunctionCatalogMigrationAudit.md` 为准；历史需求文档保留为 Legacy 语义参考。 |
+| `docs/` | 产品、迁移、导入与审计文档 | 是（说明） | 当前迁移事实以 `PfdFunctionCatalogMigrationAudit.md` 为准；历史需求文档保留为 Legacy 语义参考。 |
 | `backend/data/` | 本机导入、导出与调试数据 | 否 | Git 忽略；仅保留已提交的 `functions_CAD_example.*` 与 `.gitkeep` 样例。 |
 | `*/dist/`、`*/node_modules/`、`.pnpm-store/` | 构建或依赖缓存 | 否 | Git 忽略、可由受控安装或构建重建；不作为代码归档或发布证据。 |
 
@@ -28,7 +28,7 @@
 
 - 旧站联合演示：`pnpm dev`，前端 `9202`、后端 `9201`。
 - 插件产品门禁：`pnpm admin-plugin:verify:catalog`。
-- 不可变业务模块：`pnpm admin-plugin:build:business-module -- --output /private/tmp/function.pah.cool`。
+- 不可变业务模块：`pnpm admin-plugin:release-package -- --registry-evidence <受控证据.json>`，默认输出到 `dist/admin-plugin/`；`pnpm admin-plugin:verify-production-package` 校验该默认制品。
 - 受控开发 Host 挂载状态：`pnpm admin-plugin:status-dev-host`。
 
 插件包、Host `dist`、安装后占用和本机源码是四类不同制品；任何发布或生命周期结论必须分别提供其文件清单、SHA 与对应门禁，不能相互替代。

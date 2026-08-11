@@ -14,11 +14,11 @@ Pah v2 的受控发布制品位于 `midway/phoenix-function-develop`：Host 固�
 
 ## 不可变业务模块与发布门禁
 
-`pnpm admin-plugin:build:business-module -- --output /private/tmp/function.pah.cool` 从干净 Git 工作树生成 `pah-business-module`：先构建 runtime、同步 descriptor、校验 Pah 制品与源码包，再把 Node/Vue payload、`plugin.json` 和逐文件 SHA-256 写入固定时间戳的 ZIP。发布采用硬链接 no-replace，已存在输出或发布窗口内新出现的同名输出都会失败，不会覆盖文件。
+`pnpm admin-plugin:release-package -- --registry-evidence <受控证据.json>` 从干净 Git 工作树生成 `pah-business-module`，默认写入 `dist/admin-plugin/phoenix-function-develop-<版本>.phoenix.cool`；可用 `--output` 显式改到工作树外。它强制执行 runtime 构建、完整插件验证、Registry 依赖校验和不可变包验包，再把 Node/Vue payload、`plugin.json` 和逐文件 SHA-256 写入固定时间戳的 ZIP。发布采用硬链接 no-replace，已存在输出或发布窗口内新出现的同名输出都会失败，不会覆盖文件；旧 `.pah.cool` 后缀会被拒绝。`pnpm admin-plugin:verify-production-package` 默认校验同一 `dist` 制品。
 
 模块默认卸载保留 `phoenix_function`、`phoenix_config`、`phoenix_plan`、`phoenix_function_evaluation`、migration/repair ledger 与管理员 assignment；重装必须保留这些已保留数据。`pnpm admin-plugin:assemble:business-module` 仅接受干净的 Node/Vue Host Git 快照、已校验模块和受控 registry evidence，生成独立装配目录；它不复制产品源码进 Host。
 
-本插件正式要求 `phoenix-wing >=0.6.2 <0.7.0`。`phoenix-wing` 与 `@phoenix-wing/db-node` 的正式 `latest` 已达到 `0.6.2`；仍须通过 `pnpm admin-plugin:verify:release-availability -- --registry-evidence <受控证据.json>` 记录受控 registry 证据。不得以本地源码、`file:`、`link:`、`workspace:` 或 override 代替正式依赖链、clean Host 装配和生命周期验证。
+本插件正式要求 `phoenix-wing >=0.6.2 <0.7.0`，当前受控消费者锁定根 UI 包 `0.6.4`（其未变化的 `@phoenix-wing/db-node` 为 `0.6.3`）。仍须通过 `pnpm admin-plugin:verify:release-availability -- --registry-evidence <受控证据.json>` 记录 Registry 证据。不得以本地源码、`file:`、`link:`、`workspace:` 或 override 代替正式依赖链、clean Host 装配和生命周期验证。
 
 `pnpm admin-plugin:verify:catalog` 是插件自有门禁：使用已安装的正式 Wing 依赖运行 UI、领域、包完整性与双端 fixture 类型检查。`pnpm admin-plugin:verify:host-wing-candidate` 仅用于冻结 Admin/Wing 候选的联调；它会故意拒绝移动中的本地 Wing HEAD，不能替代也不阻断正式依赖链下的产品门禁。
 

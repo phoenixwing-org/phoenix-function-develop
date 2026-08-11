@@ -63,5 +63,5 @@ VITE_TOKEN_CHECK_INTERVAL_MINUTES=5
 ## 相关文档
 
 - [项目根 README](../README.md)
-- [Wing 界面改造简要实施计划](../doc/PfdWing界面改造简要实施计划.md)
-- [文档目录](../doc/README.md)
+- [Wing 界面改造简要实施计划](../docs/PfdWing界面改造简要实施计划.md)
+- [文档目录](../docs/README.md)

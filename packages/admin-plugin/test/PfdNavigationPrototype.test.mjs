@@ -39,5 +39,5 @@ test('Pfd 导航原型：Ribbon 顺序来自 manifest，并和制品版本一致
   assert.deepEqual(manifest.navigation.modules.map(item => item.label), ['功能与评估', '计划与分析', '管理']);
   assert.deepEqual(manifest.navigation.modules.flatMap(item => item.routeIds), manifest.routes.map(item => item.id));
   assert.equal(manifest.version, descriptor.version);
-  assert.match(manifest.version, /^0\.2\.1-admin\.\d+$/);
+  assert.match(manifest.version, /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/);
 });

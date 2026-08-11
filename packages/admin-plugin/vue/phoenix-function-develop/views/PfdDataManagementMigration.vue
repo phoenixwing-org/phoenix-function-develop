@@ -168,7 +168,7 @@ async function exportCurrentFunctionsExcel() {
   try {
     const catalog = await pfdFetchFunctionCatalog();
     if (!catalog.functions.length) throw new Error('没有可导出的功能资料');
-    const ExcelJS = await import('exceljs');
+    const ExcelJS = (await import('../runtime/PfdExcelRuntime.js')).default;
     const columns = (catalog.functionListColumns || [])
       .filter(column => column.visible !== false && column.prop)
       .map(column => ({ key: column.prop, header: column.label || column.prop, width: Math.max(12, Math.min(40, Math.round((column.width || 120) / 8))) }));

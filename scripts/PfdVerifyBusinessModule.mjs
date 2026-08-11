@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
-import { basename, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 
 function pfdArg(name) {
   const index = process.argv.indexOf(name);
@@ -21,17 +21,34 @@ function pfdValidateLocalDependencies(packageManifest) {
   }
 }
 
-const modulePath = pfdArg('--module');
-if (!modulePath) throw new Error('必须显式提供 --module <*.pah.cool>');
+const sourceManifest = JSON.parse(await readFile(resolve('packages/admin-plugin/manifest.json'), 'utf8'));
+const sourcePackage = JSON.parse(await readFile(resolve('packages/admin-plugin/package.json'), 'utf8'));
+const modulePath = pfdArg('--module') ?? join('dist', 'admin-plugin', `${sourceManifest.moduleId}-${sourcePackage.version}.phoenix.cool`);
+const allowDirty = process.argv.includes('--allow-dirty');
 const archive = resolve(modulePath);
+if (!archive.endsWith('.phoenix.cool')) throw new Error('Function 业务模块只接受 .phoenix.cool；旧 .pah.cool 后缀不兼容');
 const entries = execFileSync('unzip', ['-Z1', archive], { encoding: 'utf8' }).trim().split('\n').filter(Boolean).sort();
 const forbidden = entries.filter(path => path.startsWith('/') || path.split('/').includes('..') || path.includes('\\') || /(^|\/)(test|tests|__tests__|fixtures|node_modules|runtime-src|scripts)(\/|$)|\.test\.[cm]?[jt]sx?$/.test(path));
 if (forbidden.length) throw new Error(`模块包含禁止路径：${forbidden.join(', ')}`);
-if (!entries.includes('plugin.json') || !entries.includes('integrity.json')) throw new Error('模块包缺少 plugin.json 或 integrity.json');
+for (const required of ['README.md', 'plugin.json', 'manifest.json', 'integrity.json', 'metadata/source-package.json']) {
+  if (!entries.includes(required)) throw new Error(`模块包缺少 ${required}`);
+}
 
 const plugin = JSON.parse(pfdReadArchive(archive, 'plugin.json').toString('utf8'));
 const integrity = JSON.parse(pfdReadArchive(archive, 'integrity.json').toString('utf8'));
-if (plugin.formatVersion !== 1 || plugin.kind !== 'pah-business-module' || plugin.moduleId !== 'phoenix-function-develop') throw new Error('模块包 plugin.json 身份不合法');
+if (
+  plugin.formatVersion !== 1 ||
+  plugin.kind !== 'pah-business-module' ||
+  plugin.moduleId !== 'phoenix-function-develop' ||
+  plugin.manifest !== 'manifest.json' ||
+  plugin.integrity !== 'integrity.json' ||
+  plugin.installerCompatibility?.pahBusinessModule !== true ||
+  plugin.installerCompatibility?.coolNativeHook !== false
+) throw new Error('模块包 plugin.json 身份或安装边界不合法');
+if (plugin.source?.repository !== 'https://gitee.com/phoenixwing/phoenix-function-develop.git' || !/^[a-f0-9]{40}$/.test(plugin.source?.commit || '') || typeof plugin.source?.dirty !== 'boolean') {
+  throw new Error('模块包缺少可信的 Function 源码身份');
+}
+if (plugin.source.dirty && !allowDirty) throw new Error('模块包来自 dirty 工作树；独立验包默认拒绝');
 if (!Array.isArray(integrity.files) || integrity.algorithm !== 'sha256') throw new Error('模块包 integrity 格式不合法');
 const declaredPaths = integrity.files.map(item => item.path).sort();
 const actualPaths = entries.filter(path => path !== 'integrity.json').sort();
@@ -44,9 +61,11 @@ for (const item of integrity.files) {
   if (bytes.length !== item.size || pfdSha256(bytes) !== item.sha256) throw new Error(`integrity 校验失败：${item.path}`);
 }
 
-const packageManifest = JSON.parse(pfdReadArchive(archive, plugin.sourcePackage).toString('utf8'));
-const manifest = JSON.parse(pfdReadArchive(archive, plugin.manifest).toString('utf8'));
-const descriptor = JSON.parse(pfdReadArchive(archive, 'payload/midway/phoenix-function-develop/pah-plugin.artifacts.json').toString('utf8'));
+const packageManifest = JSON.parse(pfdReadArchive(archive, 'metadata/source-package.json').toString('utf8'));
+const manifest = JSON.parse(pfdReadArchive(archive, 'manifest.json').toString('utf8'));
+const nodePayload = 'payload/node/phoenix-function-develop';
+const vuePayload = 'payload/vue/phoenix-function-develop';
+const descriptor = JSON.parse(pfdReadArchive(archive, `${nodePayload}/pah-plugin.artifacts.json`).toString('utf8'));
 pfdValidateLocalDependencies(packageManifest);
 if (packageManifest.name !== '@phoenix-function-develop/admin-plugin' || packageManifest.version !== plugin.version || manifest.version !== plugin.version || descriptor.version !== plugin.version) {
   throw new Error('模块包 package/manifest/descriptor version 不一致');
@@ -54,15 +73,35 @@ if (packageManifest.name !== '@phoenix-function-develop/admin-plugin' || package
 if (manifest.wingCompatibility !== '>=0.6.2 <0.7.0' || packageManifest.peerDependencies?.['phoenix-wing'] !== '>=0.6.2 <0.7.0') {
   throw new Error('模块包未声明 Wing 0.6.2+ 正式兼容下限');
 }
-if (manifest.uninstall?.retainDataByDefault !== true || manifest.dataOwnership?.retainedOnUninstall !== true || plugin.lifecycle?.uninstall !== 'retain-business-data-by-default') {
+if (
+  manifest.uninstall?.retainDataByDefault !== true ||
+  manifest.uninstall?.requiresBackup !== true ||
+  manifest.dataOwnership?.retainedOnUninstall !== true ||
+  plugin.lifecycle?.manager !== 'pah' ||
+  plugin.lifecycle?.installMode !== 'controlled-build-restart' ||
+  plugin.lifecycle?.requiresTrustedBackup !== true ||
+  plugin.lifecycle?.uninstall?.retainBusinessData !== true ||
+  plugin.lifecycle?.uninstall?.retainDictionary !== true ||
+  plugin.lifecycle?.uninstall?.purgeEndpoint !== null
+) {
   throw new Error('模块包未声明默认保留业务数据的卸载模型');
 }
+const expectedPayloads = [
+  { runtime: 'node', source: nodePayload, target: 'src/modules/phoenix-function-develop' },
+  { runtime: 'vue', source: vuePayload, target: 'src/modules/phoenix-function-develop' },
+];
+if (JSON.stringify(plugin.payloads) !== JSON.stringify(expectedPayloads)) {
+  throw new Error('模块包 Node/Vue payload 安装映射不合法');
+}
+for (const entrypoint of [`${nodePayload}/config.ts`, `${vuePayload}/config.ts`]) {
+  if (!entries.includes(entrypoint)) throw new Error(`模块包缺少业务模块入口：${entrypoint}`);
+}
 for (const migration of manifest.migrations || []) {
-  const bytes = pfdReadArchive(archive, `payload/midway/phoenix-function-develop/${migration.artifact.path}`);
+  const bytes = pfdReadArchive(archive, `${nodePayload}/${migration.artifact.path}`);
   if (`sha256:${pfdSha256(bytes)}` !== migration.checksum) throw new Error(`迁移 checksum 不一致：${migration.id}`);
 }
 for (const artifact of descriptor.runtimeArtifacts || []) {
-  const bytes = pfdReadArchive(archive, `payload/midway/phoenix-function-develop/${artifact.path}`);
+  const bytes = pfdReadArchive(archive, `${nodePayload}/${artifact.path}`);
   if (bytes.length !== artifact.size || pfdSha256(bytes) !== artifact.sha256) throw new Error(`runtime artifact 不一致：${artifact.id}`);
 }
 console.log(`Function 不可变业务模块校验通过：${basename(archive)}，${integrity.files.length} 个受完整性保护文件。`);

@@ -57,7 +57,7 @@
 
 <script setup lang="ts">
 import { reactive, ref } from 'vue';
-import { marked } from 'marked';
+import { marked } from '../runtime/PfdMarkedRuntime.js';
 import { PnwPageLayout } from 'phoenix-wing';
 import PfdEditorDrawerHost from '../components/PfdEditorDrawerHost.vue';
 import PfdFunctionCardsPrimary from '../components/PfdFunctionCardsPrimary.vue';

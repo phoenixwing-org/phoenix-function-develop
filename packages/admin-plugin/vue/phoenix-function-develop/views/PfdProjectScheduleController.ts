@@ -3,6 +3,7 @@
 
 import { computed, onMounted, ref } from 'vue';
 import { ElMessage } from 'element-plus';
+import type { PfdExcelCell } from '../runtime/PfdExcelRuntime.js';
 import { pfdFetchPlanSchedule } from '../api/PfdPlanScheduleApi';
 import { usePfdBusinessDictionary } from '../adapters/PfdBusinessDictionary';
 import type { PfdPlanScheduleItem } from '../midway-types/PfdPlanScheduleTypes';
@@ -151,7 +152,7 @@ export function usePfdProjectSchedule() {
     }
     exporting.value = true;
     try {
-      const ExcelJS = (await import('exceljs')).default;
+      const ExcelJS = (await import('../runtime/PfdExcelRuntime.js')).default;
       const months = pfdPmsMonthRange(ganttData.value);
       if (!months.length) throw new Error('无法计算排期月份范围');
       const workbook = new ExcelJS.Workbook();
@@ -160,7 +161,7 @@ export function usePfdProjectSchedule() {
         '计划ID', '功能ID', '功能名称', '年份', '开发分组', '开始日期', '结束日期', '状态',
         ...months.map(month => `${month.slice(0, 4)}年${Number(month.slice(5))}月`),
       ]);
-      header.eachCell(cell => {
+      header.eachCell((cell: PfdExcelCell) => {
         cell.font = { bold: true, size: 12 };
         cell.alignment = { horizontal: 'center', vertical: 'middle' };
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF5F7FA' } };

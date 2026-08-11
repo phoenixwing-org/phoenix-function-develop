@@ -8,14 +8,15 @@
 | Function 迁移 | `6903218a9c1b10f0825f285beea4c72f57e14b02` | `phoenix-function-develop-pah-migration` | 基础资料、浏览器与清理证据均已形成阶段提交；本审计修正提交另列 |
 | Phoenix Admin Vue | `1a0d5ae24b55d9c02e9fa853b8557a0ab54f2e98` | 隔离临时 worktree | 隐藏深链/稳定 404/v2 轻校验基线；主工作树未修改 |
 | Phoenix Admin Node | `e2d45998d8a2d41d5bf4ac2242c67265289d4816` | `phoenix-admin-node` | 通用 Pah DDL/制品自动装配基线；未修改 |
-| Phoenix Wing | `0.6.2` candidate `e21f47275060d297c44d35c3d8bd8be034b1cc8d` | Admin 合规本地 resolver | 复用公开 Drawer、`PnwPageLayout`、`PnwPrimaryPanel`、`PnwPrimarySection` 与统一 Editor Header 开关；未修改 Wing |
+| Phoenix Wing | Registry `phoenix-wing@0.6.4`（内部 `code-core` / `db-node@0.6.3`） | Function 插件自身 lockfile | 复用公开 Drawer、`PnwPageLayout`、`PnwPrimaryPanel`、`PnwPrimarySection` 与统一 Editor Header 开关；0.6.4 的 Section 折叠箭头由 Wing 默认置于标题左侧，Function 不复制位置 CSS |
 
-### 当前产品快照（`0.2.1-admin.20`，待 Host 受控物化）
+### 当前产品快照（`0.2.2` 本地候选，待 Host 受控物化）
 
-- 当前产品提交：`d2be1919f22e50a8694da90242172db0dce418be`（年度计划时间轴拖放恢复）。该精确 Git 快照已通过 `pnpm admin-plugin:verify:catalog`：runtime → manifest → Pah descriptor → pack、8 个迁移入口 UI/Primary、业务领域/导入/备份测试、Legacy UI 闭包和 Vue/Node fixture typecheck。它只代表 product-owned 门禁通过，不代表 Host 已重新装配或发布。
+- 当前阶段基线：`fdaf70ebe3ec6885b1e7129934a03454ff08d2f5`（归档后的 Function 产品快照）。`0.2.2` 候选将插件 lockfile 受控解析到 Registry `phoenix-wing@0.6.4`，并以 `PfdWing064PrimaryContract` 验证 Primary contribution 仍由 Pah 提供、消费者不复制左侧 caret 样式；Node/Vue fixture typecheck、manifest、图标、Pah descriptor、source pack 与不可变模块聚焦测试均通过。它只代表 product-owned 门禁通过，不代表 Host 已重新装配或发布。
+- `0.2.2` 同时将产品业务模块输出统一为当前 Host/Open Issue 的 `.phoenix.cool` 契约：根目录包含 `manifest.json`、`plugin.json`、`integrity.json` 与 `metadata/source-package.json`，运行制品固定映射为 `payload/node/<moduleId>` 和 `payload/vue/<moduleId>`。`PfdReleaseBusinessModule` 强制 runtime build → 完整产品 verify → Registry evidence → 不可变包；`plugin.json` 记录 Function 正式仓库、40 位 source commit 与 dirty 状态，独立验包默认拒绝 dirty 包、旧 `.pah.cool` 后缀和 no-replace 竞争输出。
 - 功能详情的评估记录已从 Legacy 迁入：读取、创建、编辑、归档、删除、平均值创建与采纳均有真实产品 API；采纳改为单一数据库事务，同时回写功能的人月/外包费用和 `adoptedEvaluationId`、归档来源评估。
 - 新增不可变 DDL `0003-pfd-function-evaluation.sql`，拥有 `phoenix_function_evaluation`；评估人仅保存稳定 `evaluatorUserId`，暂时显示确定性 `用户 #ID`。不复制 username/realName，未来由 Host adapter 批量解析显示名。
-- 版本 `0.2.1-admin.20` 尚未经过 clean Host install/upgrade/disable/uninstall-reinstall、DDL 备份恢复、401/403/授权 200 或当前浏览器；因此只读覆盖仍为 **4/8**、全功能页面仍为 **1/8**、发布就绪度仍为 **30/100**，本段不能作为发布或页面分子提升证据。
+- 版本 `0.2.2` 尚未经过 clean Host install/upgrade/disable/uninstall-reinstall、DDL 备份恢复、401/403/授权 200 或当前浏览器；因此只读覆盖仍为 **4/8**、全功能页面仍为 **1/8**、发布就绪度仍为 **30/100**，本段不能作为发布或页面分子提升证据。
 - 下文“评估未迁入/展示壳”均为历史快照；以本段为当前事实。操作历史、卡片/全景图批量评估、用户显示名 adapter 与服务端结构化导出仍未完成。
 
 ## 文件与物理行数
@@ -91,7 +92,7 @@
 - 恢复 Legacy 的空库初始化边界：`POST /admin/phoenix-function-develop/function/import` 以 `mode=preview` 只读解析、以 `mode=commit` 提交；`phoenix-function-develop:function:import` 是唯一 write capability，页面状态仍为 `planned`。
 - 仅支持不超过 5 MB 的 JSON 或 XLSX。解析器在写库前验证源 `id` 为正整数且唯一，并校验 `function`、`competitor`、`targetYear`、`clientGroup`、`tag`、`developGroup`。JSON 与 XLSX 都保留各自源值和 ID；两份 `example/functions_CAD_example.*` 样例均为 30 条，XLSX 第一条人月 `9`、JSON 为 `8`，不互相覆盖。
 - commit 在单一 TypeORM transaction 内再次断言 `phoenix_function` 为 0，批量插入后才调整 PostgreSQL sequence 到最大 ID。非空库、覆盖、合并、清空和部分成功均被拒绝；本批未新增或改写任何 DDL，`0001` / `0002` checksum 不变。
-- 旧 PostgreSQL 的表复制不进入浏览器或插件 API。它必须作为另一个受控运维任务，明确源/目标、表映射、备份、恢复演练和唯一写入窗口后再导出 JSON/XLSX，或执行独立脚本。详见 `doc/PfdFunctionImport.md`。
+- 旧 PostgreSQL 的表复制不进入浏览器或插件 API。它必须作为另一个受控运维任务，明确源/目标、表映射、备份、恢复演练和唯一写入窗口后再导出 JSON/XLSX，或执行独立脚本。详见 `docs/PfdFunctionImport.md`。
 - ExcelJS 不由 Host 安装：产品通过锁定 `esbuild` 把解析器和依赖封入 `runtime/PfdFunctionImportExcelRuntime.cjs`，descriptor 的 `runtimeArtifacts` 精确记录其 Node/CommonJS 格式、相对路径、原始体积和 SHA-256；meta 同时记录 gzip 体积。待 Host 的通用 descriptor 装配器复制并校验该制品后，再在专用开发库完成版本重登记、空/非空库 API、匿名 401、无 capability 403、授权 200、备份/恢复和浏览器验收。数据管理页面本身仍不增加 1/9 全功能分子。
 - 当前 bundle 为 2,006,827 原始字节、350,183 gzip 字节、442 个构建输入且 external imports 为零；同机完整 ExcelJS 安装目录为约 23,035,904 字节、520 文件。产品已在“仅 CJS 制品 + 两份 30 条样例”的空临时消费者中验证 JSON/XLSX；本机只有 Node 23（超出项目 `>=22.12 <23` 约束），Node 22 隔离消费者/Host production build 继续作为 Node 受控验收门禁，不能由此本地结果替代。
 
@@ -230,7 +231,7 @@
 - 产品自有 `fixtures/PfdFunctionReadOnlyFixture.sql` 与 `fixtures/PfdFunctionReadOnlyFixtureCleanup.sql` 只含两条**合成开发验收记录**，数据字段来自冻结 Legacy 的领域测试和插件既有 `0001` schema；不含个人、客户、项目或生产导出数据，也不属于插件包运行时制品。
 - apply/cleanup 都硬性限制 validation `pfd_function_fixture_validation_20260803` 与权威多插件开发库 `phoenix_admin_multi_plugin_clean_dev_20260802`，不包含 DDL、Pah registry、用户/角色或 API 调用。apply 在单事务内先断言 `phoenix_function=0`，插入固定业务键 A/B；重试策略为先完成精确 cleanup 再重新 apply，而不是覆盖非 fixture 数据。
 - validation 演练实际结果：既有 `0001` 后，A/B 返回 ID `1/2`；Cards=2 行且 Markdown=1 行；Analysis 年份 `{2026,2027}`、开发类型 2 个、人月 `30.00`、外包费用 `120000.00`；Panorama 自定义分组/竞争方/标签各 2 个，有外包与无外包各 1 条。cleanup 按 marker + 固定 `functionName` 双重守卫精确删除 2 条，最终 `phoenix_function=0`、sequence `2:true`；未调用 `setval` 或回退 sequence，临时 validation 库随后删除。
-- 静态门禁 `scripts/PfdVerifyFunctionReadOnlyFixture.mjs` 验证 DB 白名单、单事务、无 DDL、两条固定业务键、Cards Markdown、Analysis/全景图字段覆盖以及 cleanup 精确删除/不回退 sequence。完整 SQL 使用方式、数据脱敏说明和黄金查询见 `doc/PfdFunctionReadOnlyFixture.md`。
+- 静态门禁 `scripts/PfdVerifyFunctionReadOnlyFixture.mjs` 验证 DB 白名单、单事务、无 DDL、两条固定业务键、Cards Markdown、Analysis/全景图字段覆盖以及 cleanup 精确删除/不回退 sequence。完整 SQL 使用方式、数据脱敏说明和黄金查询见 `docs/PfdFunctionReadOnlyFixture.md`。
 - Node 已按产品提交 `d86ecd78f1f38510e4c1e4ffb111c0e470da8cd1` 在权威库 `phoenix_admin_multi_plugin_clean_dev_20260802` 单事务装入 fixture（apply SHA-256 `129d86957709ad41615b7e4117b281cfd613512a562b4c02aca65f5f9cb6195e`）。可信备份 SHA-256 为 `048a5b75f16b6744436242c16cc7563f28415c275a324ff10ee90887aca6f084`，恢复演练通过；未变更 DDL、插件生命周期、用户/角色或 sequence。
 - 非空浏览器验收：Cards 显示 ID 4/5 两条记录；打开 A 的只读详情，核心字段、fixture 属性和 Markdown 都正确。人员需求分析显示两个开发组（`18.0/1.5/1/60%`、`12.0/1.0/1/40%`）及 2026/2027 两年明细（人月 12/18、费用 12.0/0.0 万元）。全景图显示两个客户组的屋顶表头、2026/2027 二维网格、A/B 年份色块及共 2 条/行 2/列 2 统计。当前验收标签的浏览器 console error/warn 为 0，未编辑 fixture 记录。
 - 浏览器验收后，Node 在同一会话先锁表并精确断言 ID `4→A`、`5→B`，随后原字节执行 cleanup SHA-256 `0130065adc220e8106e5daacfab9ae3d1b4387590f831b716578335fc4dcb669`：精确删除 2 条、`phoenix_function=0`、sequence `5:true`。与装入前恢复库相比，唯一预期差异是 sequence 从 `3:true` 前进到 `5:true`；三插件贡献、Function ledger、BOM/Open Issue 数据与 assignment digest 均一致。
@@ -278,7 +279,7 @@
 ## 2026-08-04 不可变业务模块与正式依赖门禁
 
 - 产品版本提升为 `0.2.1-admin.7`，仅收口发布制品与正式依赖链：`manifest.json`、插件 `package.json`、`pah-plugin.artifacts.json` 版本一致；Wing compatibility 与 peerDependency 均为 `>=0.6.2 <0.7.0`。**历史快照：**本段最初记录时，独立插件锁文件仍解析到 `phoenix-wing` / `@phoenix-wing/db-node` `0.6.1`；该 registry 阻断已于 2026-08-04 在两个 `0.6.2` 包正式发布后解除，不能再作为当前发布结论。
-- 新增产品自有的 `PfdBuildBusinessModule` / `PfdVerifyBusinessModule` / `PfdAssembleBusinessModule`。build 顺序固定为 runtime 构建 → descriptor 字节/SHA 同步 → Pah integrity → npm source pack → 固定时间戳 ZIP；输出是 `pah-business-module`，包含唯一的 Function `plugin.json`、Node/Vue payload、逐文件 SHA-256 `integrity.json`。校验拒绝符号链接、路径穿越、测试/fixture/node_modules/runtime-src/scripts、任意 `file:`/`link:`/`workspace:` 生产依赖、runtime 或迁移 SHA 不一致。
+- 新增产品自有的 `PfdBuildBusinessModule` / `PfdVerifyBusinessModule` / `PfdAssembleBusinessModule`。build 顺序固定为 runtime 构建 → descriptor 字节/SHA 同步 → Pah integrity → npm source pack → 固定时间戳 ZIP；输出是 `pah-business-module`，根 `manifest.json` 与 Open Issue/Host 安装契约一致，Node/Vue payload 分别位于 `payload/node`、`payload/vue`，并由逐文件 SHA-256 `integrity.json` 保护。校验拒绝符号链接、路径穿越、测试/fixture/node_modules/runtime-src/scripts、任意 `file:`/`link:`/`workspace:` 生产依赖、runtime 或迁移 SHA 不一致。
 - 包发布使用同文件系统 `link` 的 no-replace；模块包已存在、或检查后发布窗口内被并发创建，都会失败且保留既有字节。自身测试在 Node 22.23.1 实测两次模块 archive 逐字相同，且窗口占位文件保持不变。测试/fixture/CLI 均不进入插件 npm 包或模块 payload。
 - 卸载/重装数据模型已写入模块元数据并由 verifier 强制：普通卸载默认保留 Function 业务表、字典、migration/repair ledger 与管理员 assignment；重装必须保留已保留数据。该声明不替代后续固定 clean Admin + 隔离库的 install → upgrade → disable → uninstall retain → reinstall 实测。
 - `PfdVerifyProductionReleaseAvailability` 只接受受控 registry evidence，且要求 `phoenix-wing` 与 `@phoenix-wing/db-node` 的 `latest` 都达到 `0.6.2`。**历史快照：**该检查首次建立时 registry 仍为 `0.6.1`，因此当时故意 fail-closed；两包现已发布 `0.6.2`，依赖可用性门禁已解除。仍不得用本地 Wing worktree、`file:`、override 或手工 `node_modules` 替代 clean Host 的实际安装、装配和生命周期证据。

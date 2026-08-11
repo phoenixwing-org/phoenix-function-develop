@@ -4,7 +4,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ElMessage } from 'element-plus';
 import { storage } from '/@/cool';
-import * as echarts from 'echarts';
+import echarts, { type PfdEChart } from '../runtime/PfdEChartsRuntime.js';
 import { pfdFetchFunctionCatalog, type PfdFunctionCatalogItem } from '../api/PfdFunctionCatalogApi';
 import {
   pfdBuildFunctionAnalysisRefreshKey,
@@ -65,10 +65,10 @@ export function usePfdFunctionAnalysis() {
   const barChartMode = ref<PfdFunctionAnalysisChartMode>(preferences.barChartMode ?? 'stack');
   const barChartShowLabel = ref(preferences.barChartShowLabel ?? true);
   const costChartType = ref<PfdCostChartType>(preferences.costChartType ?? 'bar');
-  let barChart: echarts.ECharts | undefined;
-  let pieChart: echarts.ECharts | undefined;
-  let developGroupChart: echarts.ECharts | undefined;
-  let costChart: echarts.ECharts | undefined;
+  let barChart: PfdEChart | undefined;
+  let pieChart: PfdEChart | undefined;
+  let developGroupChart: PfdEChart | undefined;
+  let costChart: PfdEChart | undefined;
   let resizeObserver: ResizeObserver | undefined;
 
   const yearStatistics = computed(() => pfdCalculateFunctionYearStatistics(pfdItems.value));
@@ -101,7 +101,7 @@ export function usePfdFunctionAnalysis() {
   const formatPercentage = (percentage: number) => Number.isInteger(percentage) ? percentage.toString() : percentage.toFixed(1);
   const getDisplayTypeLabel = (value: PfdDevelopGroupDisplayType) => ({ personYears: '人年', functionCount: '功能数', both: '两者' })[value];
 
-  function pfdDisposeChart(chart: echarts.ECharts | undefined) {
+  function pfdDisposeChart(chart: PfdEChart | undefined) {
     chart?.dispose();
   }
 

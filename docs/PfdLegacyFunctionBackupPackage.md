@@ -34,7 +34,7 @@ Legacy 的 `backend/data/functions_*.json` 是无版本裸数组；`/api/functio
 
 `0.2.1-admin.7` 将该领域包接到数据管理页和两个独立 Node action：`POST /admin/phoenix-function-develop/function/backup/preview` 与 `POST /admin/phoenix-function-develop/function/backup/restore`。它们分别要求 `phoenix-function-develop:function:backup:preview` 与 `phoenix-function-develop:function:backup:restore`，不复用或伪造用户/角色状态。
 
-当前 `0.2.1-admin.20` 提供 `GET /admin/phoenix-function-develop/function/backup/export`，受 `phoenix-function-develop:function:backup:export` 保护。服务端仅从可见 `phoenix_function` 资料生成稳定序列化的 v1 `functions-only` 包；浏览器只下载服务端返回的字节，不在前端复制 checksum 或字段规范化算法。该包明确不包含计划、配置、评估、操作历史、用户、权限或 Host 字典。
+当前 `0.2.2` 提供 `GET /admin/phoenix-function-develop/function/backup/export`，受 `phoenix-function-develop:function:backup:export` 保护。服务端仅从可见 `phoenix_function` 资料生成稳定序列化的 v1 `functions-only` 包；浏览器只下载服务端返回的字节，不在前端复制 checksum 或字段规范化算法。该包明确不包含计划、配置、评估、操作历史、用户、权限或 Host 字典。
 
 浏览器只读取用户选择的 JSON，再把对象交给服务端领域校验；预览显示来源、schema、UTF-8 payload SHA-256、字节长度及逐行修正。恢复会在单一 TypeORM transaction 内再次断言 `phoenix_function=0`，保留源 ID 并调整 sequence。不得从浏览器直连旧库或复制用户、角色、权限；计划/配置需要单独数据集版本，评估已拥有独立 `0003`/`evaluation:*` 契约但仍不属于 functions-only v1，历史也需单独数据集。
 

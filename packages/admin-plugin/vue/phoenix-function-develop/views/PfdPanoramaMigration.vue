@@ -72,7 +72,7 @@
 <script setup lang="ts">
 import { reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
-import html2canvas from 'html2canvas';
+import html2canvas from '../runtime/PfdHtml2CanvasRuntime.js';
 import { PnwPageLayout } from 'phoenix-wing';
 import PfdPanoramaPrimary from '../components/PfdPanoramaPrimary.vue';
 import PfdRefreshButton from '../components/PfdRefreshButton.vue';
