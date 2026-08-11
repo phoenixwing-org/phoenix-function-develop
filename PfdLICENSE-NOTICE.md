@@ -1,4 +1,4 @@
-<!-- SPDX-FileCopyrightText: 2024-2026 The Phoenix Contributors -->
+<!-- SPDX-FileCopyrightText: 2024-2026 PhoenixWing contributors -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
 # Phoenix Function Develop 许可与历史贡献说明
@@ -7,7 +7,7 @@
 
 自 2026-07-23 起，本仓库根许可证及根、前端、后端 package manifest 的项目许可统一标记为 **Apache License 2.0**。完整正文见 [`LICENSE`](LICENSE)。
 
-项目权利人不统一写作某一家公司或个人。`The Phoenix Contributors` / “Phoenix 贡献者”仅用于集合性署名；实际著作权和其他依法享有的权利仍由各贡献者分别保留。Apache-2.0 许可本身不构成著作权转让。
+项目自有部分的集合性版权标识为“Copyright © 2024–2026 凤凰之翼（PhoenixWing）贡献者” / `Copyright 2024–2026 PhoenixWing contributors`。它不将项目权利人统一写作某一家公司或个人；实际著作权和其他依法享有的权利仍由各贡献者分别保留。Apache-2.0 许可本身不构成著作权转让。
 
 后续向本仓库提交的项目自有代码，除文件另有明确 SPDX 标记或第三方许可证外，按 Apache-2.0 接收。
 

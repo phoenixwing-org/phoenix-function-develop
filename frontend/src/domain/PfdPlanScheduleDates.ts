@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 The Phoenix Contributors
+// SPDX-FileCopyrightText: 2024-2026 PhoenixWing contributors
 // SPDX-License-Identifier: Apache-2.0
 
 export interface PfdPlanScheduleDateRange {

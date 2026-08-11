@@ -1,9 +1,9 @@
-<!-- SPDX-FileCopyrightText: 2024-2026 The Phoenix Contributors -->
+<!-- SPDX-FileCopyrightText: 2024-2026 PhoenixWing contributors -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 
 # Phoenix Function Develop 历史贡献者
 
-本文件依据许可切换前基线提交 `3e09025`（2026-07-23）的 Git 历史生成，用于保留贡献来源和个人署名。`The Phoenix Contributors` / “Phoenix 贡献者”是项目集合称谓，不是著作权受让主体；每位贡献者仍保留其依法享有的权利。
+本文件依据许可切换前基线提交 `3e09025`（2026-07-23）的 Git 历史生成，用于保留贡献来源和个人署名。项目自有部分的集合性版权标识为“Copyright © 2024–2026 凤凰之翼（PhoenixWing）贡献者” / `Copyright 2024–2026 PhoenixWing contributors`，不是著作权受让主体；每位贡献者仍保留其依法享有的权利。
 
 | Git 身份 | 提交数 | 说明 |
 |---|---:|---|

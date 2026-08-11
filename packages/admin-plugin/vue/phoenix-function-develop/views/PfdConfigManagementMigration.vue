@@ -1,4 +1,4 @@
-<!-- SPDX-FileCopyrightText: 2026 The Phoenix Contributors -->
+<!-- SPDX-FileCopyrightText: 2024-2026 PhoenixWing contributors -->
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 <!-- Legacy: frontend/src/views/ConfigManagement.vue. 仅 Function 自有四个配置键可读写，字典仍复用 Host。 -->
 <template>

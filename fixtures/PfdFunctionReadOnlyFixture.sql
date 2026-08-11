@@ -1,4 +1,4 @@
--- SPDX-FileCopyrightText: 2026 The Phoenix Contributors
+-- SPDX-FileCopyrightText: 2024-2026 PhoenixWing contributors
 -- SPDX-License-Identifier: Apache-2.0
 --
 -- 仅用于 Phoenix Admin 的受控开发/validation 验收，绝不属于 Pah migration 或插件运行时制品。

@@ -2,6 +2,8 @@
 
 当前版本：`0.2.1`（2026-07-31）
 
+正式仓库：[Gitee / phoenixwing / phoenix-function-develop](https://gitee.com/phoenixwing/phoenix-function-develop)
+
 ## 项目概述
 
 本项目用于管理和展示软件开发评估系统的数据，支持从Excel文件导入数据，前端进行增删改查操作，并以多种视图方式展示。
@@ -96,9 +98,9 @@ phoenix-function-develop/
 
 ## 许可与贡献者
 
-项目当前默认采用 [Apache License 2.0](./LICENSE)。著作权及其他依法享有的权利由各贡献者分别保留，`The Phoenix Contributors` / “Phoenix 贡献者”是集合性署名，不表示权利统一归属于某家公司或个人。
+项目当前默认采用 [Apache License 2.0](./LICENSE)。项目自有部分的集合性版权标识为“Copyright © 2024–2026 凤凰之翼（PhoenixWing）贡献者” / `Copyright 2024–2026 PhoenixWing contributors`；该标识不表示著作权及其他依法享有的权利统一归属于某家公司或个人。
 
-历史贡献身份、jzkl 的个人贡献范围以及许可切换前的 AGPL-3.0 状态，见 [PfdAUTHORS.md](./PfdAUTHORS.md) 与 [PfdLICENSE-NOTICE.md](./PfdLICENSE-NOTICE.md)。第三方依赖继续适用各自许可证。
+历史贡献身份、jzkl 的个人贡献范围、许可切换前的 AGPL-3.0 状态以及第三方权利保留，见 [PfdAUTHORS.md](./PfdAUTHORS.md) 与 [PfdLICENSE-NOTICE.md](./PfdLICENSE-NOTICE.md)。第三方依赖继续适用各自许可证。
 
 ## 📚 文档目录
 

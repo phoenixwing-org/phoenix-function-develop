@@ -22,3 +22,5 @@ backend/dist/
 backend/.env*
 frontend/.env*
 dist/admin-plugin/
+.phoenix/
+.obsidian/
