@@ -34,21 +34,41 @@
     "@midwayjs/koa": ">=3.20.3 <4",
     "@midwayjs/typeorm": ">=3.20.3 <4",
     "element-plus": ">=2.10.0 <3",
+    "phoenix-wing": ">=0.7.0 <0.8.0",
     "pinia": ">=2.0.0 <4",
-    "phoenix-wing": ">=0.6.2 <0.7.0",
     "vue": ">=3.5.0 <4",
     "vue-router": ">=4.0.0 <5"
   },
   "peerDependenciesMeta": {
-    "@cool-midway/core": { "optional": true },
-    "@element-plus/icons-vue": { "optional": true },
-    "@midwayjs/core": { "optional": true },
-    "@midwayjs/koa": { "optional": true },
-    "@midwayjs/typeorm": { "optional": true },
-    "element-plus": { "optional": true },
-    "pinia": { "optional": true },
-    "phoenix-wing": { "optional": true },
-    "vue": { "optional": true },
-    "vue-router": { "optional": true }
+    "@cool-midway/core": {
+      "optional": true
+    },
+    "@element-plus/icons-vue": {
+      "optional": true
+    },
+    "@midwayjs/core": {
+      "optional": true
+    },
+    "@midwayjs/koa": {
+      "optional": true
+    },
+    "@midwayjs/typeorm": {
+      "optional": true
+    },
+    "element-plus": {
+      "optional": true
+    },
+    "pinia": {
+      "optional": true
+    },
+    "phoenix-wing": {
+      "optional": true
+    },
+    "vue": {
+      "optional": true
+    },
+    "vue-router": {
+      "optional": true
+    }
   }
 }

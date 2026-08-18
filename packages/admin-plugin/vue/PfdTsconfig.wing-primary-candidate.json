@@ -11,6 +11,7 @@
     "paths": {
       "/@/cool": ["./PfdHostCoolFixture.ts"],
       "/@/pah/PahViewContributions": ["./PfdPahHostFixture.ts"],
+      "/$/dict": ["./PfdHostDictFixture.ts"],
       "@element-plus/icons-vue": ["../../../../phoenix-admin-vue/node_modules/@element-plus/icons-vue"],
       "element-plus": ["../../../../phoenix-admin-vue/node_modules/element-plus"],
       "phoenix-wing": ["../../../../phoenix-wing/dist/index.d.ts"],

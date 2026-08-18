@@ -17,7 +17,14 @@ for (const marker of ['数据操作', '数据统计', '数据库状态', '选择
 }
 if (source.includes('pfd-data-overview')) throw new Error('数据操作/统计仍重复滞留在 Editor，未迁入框架 Primary');
 if (!source.includes('pfdFetchFunctionCatalog') || !source.includes('refreshCurrentDataState')) throw new Error('数据管理未通过 function:read 恢复当前可见功能统计');
-if (!source.includes('exportCurrentFunctionsExcel') || !source.includes("await import('exceljs')")) throw new Error('数据管理没有保真恢复浏览器本地 Excel 导出');
+if (
+  !source.includes('exportCurrentFunctionsExcel') ||
+  !(
+    source.includes("await import('exceljs')") ||
+    source.includes("PfdExcelRuntime") ||
+    source.includes('../runtime/PfdExcelRuntime.js')
+  )
+) throw new Error('数据管理没有保真恢复浏览器本地 Excel 导出');
 
 console.log('Function 数据管理 UI：JSON/XLSX 预览、Legacy 数据操作/统计层级、空库确认导入、浏览器本地 Excel 导出与旧库受控迁移边界已固定。');
 }

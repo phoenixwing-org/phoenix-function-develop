@@ -8,8 +8,8 @@
       "runtime": "node",
       "format": "commonjs",
       "path": "runtime/PfdFunctionImportExcelRuntime.cjs",
-      "size": 2006827,
-      "sha256": "a31a134312516076413f6db956af13a87faa8176642d0bbbe165afce9f3e70c5"
+      "size": 1974959,
+      "sha256": "6f7e3fd18598c108170b2420f52224fcad80b3adcb290b867ff3083df70ec639"
     }
   ]
 }

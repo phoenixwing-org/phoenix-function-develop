@@ -24,7 +24,7 @@
     "highlight.js": "^11.11.1",
     "html2canvas": "^1.4.1",
     "marked": "^17.0.1",
-    "phoenix-wing": "0.6.0",
+    "phoenix-wing": "0.7.0",
     "pinia": "^3.0.4",
     "pinia-plugin-persistedstate": "^4.7.1",
     "prismjs": "^1.30.0",

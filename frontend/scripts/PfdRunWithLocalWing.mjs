@@ -16,6 +16,17 @@ const PfdForwardedArguments = process.argv.slice(3);
 if (PfdForwardedArguments[0] === '--') PfdForwardedArguments.shift();
 const PfdPnpmCommand = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
 
+function pfdIsAtLeastVersion(version, minimum) {
+  const found = String(version).match(/^(\d+)\.(\d+)\.(\d+)$/)?.slice(1).map(Number);
+  const required = String(minimum).match(/^(\d+)\.(\d+)\.(\d+)$/)?.slice(1).map(Number);
+  if (!found || !required) return false;
+  for (let index = 0; index < required.length; index += 1) {
+    if (found[index] > required[index]) return true;
+    if (found[index] < required[index]) return false;
+  }
+  return true;
+}
+
 function pfdReadJson(PfdFile) {
   return JSON.parse(fs.readFileSync(PfdFile, 'utf8'));
 }
@@ -31,8 +42,8 @@ function pfdAssertLocalWing() {
   if (PfdManifest.name !== 'phoenix-wing') {
     throw new Error(`PFD_WING_ROOT 不是 phoenix-wing 仓库：${PfdWingRoot}`);
   }
-  if (PfdManifest.version !== '0.5.1') {
-    throw new Error(`Function 本地验收要求 phoenix-wing@0.5.1，当前为 ${PfdManifest.version}`);
+  if (!pfdIsAtLeastVersion(PfdManifest.version, '0.7.0')) {
+    throw new Error(`Function 本地验收要求 phoenix-wing@0.7.0+，当前为 ${PfdManifest.version}`);
   }
   if (!fs.existsSync(PfdDistEntryPath)) {
     throw new Error(`Wing 构建制品不存在：${PfdDistEntryPath}`);
