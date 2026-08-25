@@ -1,6 +1,6 @@
 {
   "name": "@phoenix-function-develop/admin-plugin",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "private": true,
   "type": "module",
   "license": "Apache-2.0",
@@ -34,7 +34,7 @@
     "@midwayjs/koa": ">=3.20.3 <4",
     "@midwayjs/typeorm": ">=3.20.3 <4",
     "element-plus": ">=2.10.0 <3",
-    "phoenix-wing": ">=0.7.0 <0.8.0",
+    "phoenix-wing": ">=0.7.1 <0.8.0",
     "pinia": ">=2.0.0 <4",
     "vue": ">=3.5.0 <4",
     "vue-router": ">=4.0.0 <5"

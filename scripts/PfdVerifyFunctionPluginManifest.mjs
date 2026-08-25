@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 
 const manifest = JSON.parse(await readFile(new URL('../packages/admin-plugin/manifest.json', import.meta.url), 'utf8'));
 const packageManifest = JSON.parse(await readFile(new URL('../packages/admin-plugin/package.json', import.meta.url), 'utf8'));
-const supportedWingRange = '>=0.7.0 <0.8.0';
+const supportedWingRange = '>=0.7.1 <0.8.0';
 const pluginId = 'phoenix-function-develop';
 const expectedCapability = `${pluginId}:function:read`;
 const expectedWriteCapabilities = [
@@ -42,8 +42,8 @@ const errors = [];
 if (manifest.moduleId !== pluginId) errors.push('moduleId 不匹配');
 if (manifest.version !== packageManifest.version) errors.push('manifest 与插件包 version 不一致');
 if (manifest.formatVersion !== 2) errors.push('Pah manifest 必须使用 formatVersion 2');
-if (manifest.wingCompatibility !== supportedWingRange) errors.push('manifest 必须声明已发布 Wing 0.7.0+ 的兼容下限');
-if (packageManifest.peerDependencies?.['phoenix-wing'] !== supportedWingRange) errors.push('插件 peerDependency 必须声明已发布 Wing 0.7.0+ 的兼容下限');
+if (manifest.wingCompatibility !== supportedWingRange) errors.push('manifest 必须声明已发布 Wing 0.7.1+ 的兼容下限');
+if (packageManifest.peerDependencies?.['phoenix-wing'] !== supportedWingRange) errors.push('插件 peerDependency 必须声明已发布 Wing 0.7.1+ 的兼容下限');
 for (const [name, specifier] of Object.entries({ ...packageManifest.dependencies, ...packageManifest.peerDependencies })) {
   if (/^(file:|link:|workspace:)/.test(String(specifier))) errors.push(`生产依赖不得使用本地协议：${name}=${specifier}`);
 }

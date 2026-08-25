@@ -23,7 +23,7 @@ function pfdValidateLocalDependencies(packageManifest) {
 
 const sourceManifest = JSON.parse(await readFile(resolve('packages/admin-plugin/manifest.json'), 'utf8'));
 const sourcePackage = JSON.parse(await readFile(resolve('packages/admin-plugin/package.json'), 'utf8'));
-const supportedWingRange = '>=0.7.0 <0.8.0';
+const supportedWingRange = '>=0.7.1 <0.8.0';
 const modulePath = pfdArg('--module') ?? join('dist', 'admin-plugin', `${sourceManifest.moduleId}-${sourcePackage.version}.phoenix.cool`);
 const allowDirty = process.argv.includes('--allow-dirty');
 const archive = resolve(modulePath);
@@ -72,7 +72,7 @@ if (packageManifest.name !== '@phoenix-function-develop/admin-plugin' || package
   throw new Error('模块包 package/manifest/descriptor version 不一致');
 }
 if (manifest.wingCompatibility !== supportedWingRange || packageManifest.peerDependencies?.['phoenix-wing'] !== supportedWingRange) {
-  throw new Error('模块包未声明 Wing 0.7.0+ 正式兼容下限');
+  throw new Error('模块包未声明 Wing 0.7.1+ 正式兼容下限');
 }
 if (
   manifest.uninstall?.retainDataByDefault !== true ||

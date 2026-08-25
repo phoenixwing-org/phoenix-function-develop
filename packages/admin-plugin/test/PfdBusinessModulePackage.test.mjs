@@ -54,16 +54,16 @@ test('不可变业务模块可重复构建、校验，且发布窗口默认不�
     assert.throws(() => pfdRun('scripts/PfdBuildBusinessModule.mjs', ['--allow-dirty', '--output', occupied, '--test-before-publish', 'occupied']), /拒绝覆盖已存在的模块包/);
     assert.equal(await readFile(occupied, 'utf8'), 'preexisting-content\n', '发布窗口内出现的既有文件必须保留');
 
-    const unavailable = join(directory, 'registry-0.7.0-below.json');
+    const unavailable = join(directory, 'registry-0.7.1-below.json');
     await writeFile(unavailable, JSON.stringify({ source: 'npm-registry', checkedAt: '2026-08-04T00:00:00.000Z', packages: {
       'phoenix-wing': { distTag: 'latest', version: '0.6.9', integrity: 'sha512-test' },
       '@phoenix-wing/db-node': { distTag: 'latest', version: '0.6.3', integrity: 'sha512-test' },
     } }));
-    assert.throws(() => pfdRun('scripts/PfdVerifyProductionReleaseAvailability.mjs', ['--registry-evidence', unavailable]), /正式 registry 尚无 phoenix-wing@0.7.0/);
+    assert.throws(() => pfdRun('scripts/PfdVerifyProductionReleaseAvailability.mjs', ['--registry-evidence', unavailable]), /正式 registry 尚无 phoenix-wing@0.7.1/);
 
-    const available = join(directory, 'registry-0.7.0.json');
+    const available = join(directory, 'registry-0.7.1.json');
     await writeFile(available, JSON.stringify({ source: 'npm-registry', checkedAt: '2026-08-04T00:00:00.000Z', packages: {
-      'phoenix-wing': { distTag: 'latest', version: '0.7.0', integrity: 'sha512-test' },
+      'phoenix-wing': { distTag: 'latest', version: '0.7.1', integrity: 'sha512-test' },
       '@phoenix-wing/db-node': { distTag: 'latest', version: '0.6.3', integrity: 'sha512-test' },
     } }));
     assert.match(pfdRun('scripts/PfdVerifyProductionReleaseAvailability.mjs', ['--registry-evidence', available]), /正式 registry 依赖可用/);

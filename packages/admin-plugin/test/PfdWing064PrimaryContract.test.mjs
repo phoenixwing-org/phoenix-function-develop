@@ -15,8 +15,8 @@ const primaryFiles = [
   'PfdConfigManagementPrimary.vue',
 ];
 
-test('Wing 0.7.0：Function 从插件自身 Registry 依赖消费 Primary，并不复制折叠箭头样式', async () => {
-  assert.equal(wingPackage.version, '0.7.0');
+test('Wing 0.7.1：Function 从插件自身 Registry 依赖消费 Primary，并不复制折叠箭头样式', async () => {
+  assert.equal(wingPackage.version, '0.7.1');
   assert.match(adapter, /usePahViewContributions/);
   assert.match(adapter, /primary:\s*\{/);
 

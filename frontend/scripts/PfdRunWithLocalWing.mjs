@@ -42,8 +42,8 @@ function pfdAssertLocalWing() {
   if (PfdManifest.name !== 'phoenix-wing') {
     throw new Error(`PFD_WING_ROOT 不是 phoenix-wing 仓库：${PfdWingRoot}`);
   }
-  if (!pfdIsAtLeastVersion(PfdManifest.version, '0.7.0')) {
-    throw new Error(`Function 本地验收要求 phoenix-wing@0.7.0+，当前为 ${PfdManifest.version}`);
+  if (!pfdIsAtLeastVersion(PfdManifest.version, '0.7.1')) {
+    throw new Error(`Function 本地验收要求 phoenix-wing@0.7.1+，当前为 ${PfdManifest.version}`);
   }
   if (!fs.existsSync(PfdDistEntryPath)) {
     throw new Error(`Wing 构建制品不存在：${PfdDistEntryPath}`);

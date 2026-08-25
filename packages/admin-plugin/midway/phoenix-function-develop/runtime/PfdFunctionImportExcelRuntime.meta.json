@@ -2,9 +2,9 @@
   "format": "commonjs",
   "runtime": "node",
   "path": "runtime/PfdFunctionImportExcelRuntime.cjs",
-  "size": 1974959,
-  "gzipSize": 348391,
-  "sha256": "6f7e3fd18598c108170b2420f52224fcad80b3adcb290b867ff3083df70ec639",
+  "size": 2006827,
+  "gzipSize": 351460,
+  "sha256": "cced8d70a0db4533c0cb7093d07a052691f14885909141abbaffa68f0a6fcac8",
   "inputCount": 442,
   "externalImports": []
 }

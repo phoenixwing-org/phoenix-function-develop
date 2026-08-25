@@ -80,7 +80,7 @@ type PfdLegacyFunctionBackupImportPreview = {
 
 const pfdCurrentYear = () => new Date().getFullYear();
 /** 与 manifest 同步；导出的 functions-only 备份必须标记实际插件版本。 */
-const PFD_FUNCTION_PLUGIN_VERSION = '0.2.3';
+const PFD_FUNCTION_PLUGIN_VERSION = '0.2.4';
 
 function pfdCleanNumber(value: unknown, fallback = 0): number {
   if (value === null || value === undefined || value === '') return fallback;

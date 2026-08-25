@@ -6,7 +6,7 @@ const wingPackageUrl = new URL('../packages/admin-plugin/node_modules/phoenix-wi
 const wingEntrypointUrl = new URL('../packages/admin-plugin/node_modules/phoenix-wing/dist/icons/pnwIconCatalog.js', import.meta.url);
 const wingPackage = JSON.parse(await readFile(wingPackageUrl, 'utf8'));
 const { pnwIsIconName } = await import(wingEntrypointUrl.href);
-const supportedWingRange = '>=0.7.0 <0.8.0';
+const supportedWingRange = '>=0.7.1 <0.8.0';
 
 function pfdCollectPnwIconIds(value, found = new Set()) {
   if (typeof value === 'string' && value.startsWith('pnw:')) found.add(value);
@@ -19,8 +19,8 @@ if (manifest.wingCompatibility !== supportedWingRange || packageManifest.peerDep
   throw new Error(`Function 的 manifest 与 peerDependency 必须共同声明 Phoenix Wing ${supportedWingRange}`);
 }
 
-if (wingPackage.version !== '0.7.0') {
-  throw new Error(`Function 图标语义门禁要求插件自身解析 Phoenix Wing 0.7.0，当前为 ${wingPackage.version}`);
+if (wingPackage.version !== '0.7.1') {
+  throw new Error(`Function 图标语义门禁要求插件自身解析 Phoenix Wing 0.7.1，当前为 ${wingPackage.version}`);
 }
 
 const invalid = [...pfdCollectPnwIconIds(manifest)]
