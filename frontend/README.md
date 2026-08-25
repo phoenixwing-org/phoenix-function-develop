@@ -1,6 +1,6 @@
 # Phoenix Function Develop Frontend
 
-当前版本：`0.2.1`
+当前版本：`0.3.0`
 
 Vue 3 + TypeScript 前端。界面工作台基于 `phoenix-wing@0.7.1`：Wing 的受控 Layout 管理 Ribbon、页签、Primary、Bottom 和 Footer；Bottom 状态属于整个 Function 工作台，切换页面不会改变其开闭状态。编辑功能继续使用 Wing 抽屉宿主。
 

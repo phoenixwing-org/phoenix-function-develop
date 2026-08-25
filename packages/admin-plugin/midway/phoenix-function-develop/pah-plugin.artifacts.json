@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "moduleId": "phoenix-function-develop",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "runtimeArtifacts": [
     {
       "id": "pfd-excel-import-runtime",
