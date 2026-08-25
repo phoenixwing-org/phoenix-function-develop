@@ -1645,32 +1645,14 @@ const handleLoadHistory = async () => {
 };
 
 
-// 初始化
+// 初始化：优先从数据库加载计划数据
 onMounted(async () => {
-  // 尝试从旧版 localStorage 迁移数据（如果存在）
-  planScheduleStore.initializeFromLegacyStorage();
-  
-  // 尝试从 localStorage 加载 plans 和 lastPlanId（因为现在它们不会自动持久化）
-  try {
-    const storedData = localStorage.getItem('plan-schedule-store');
-    if (storedData) {
-      const parsed = JSON.parse(storedData);
-      if (parsed.plans && Array.isArray(parsed.plans)) {
-        // 过滤掉已逻辑删除的记录（deletedAt 有值的记录）
-        const validPlans = parsed.plans.filter((plan: any) => {
-          return plan.deletedAt === null || plan.deletedAt === undefined;
-        });
-        planScheduleStore.setPlans(validPlans);
-      }
-      if (parsed.lastPlanId !== undefined && typeof parsed.lastPlanId === 'number') {
-        planScheduleStore.setLastPlanId(parsed.lastPlanId);
-      }
-    }
-  } catch (error) {
-    console.warn('从 localStorage 加载计划数据失败:', error);
-  }
-  
-  
+  // 优先通过刷新接口从数据库加载计划数据
+  // handleRefresh 内部已处理：
+  // - 从 /api/plan/load 拉取计划
+  // - 失败或无数据时从本地 legacy/localStorage 回退
+  await handleRefresh();
+
   // 初始化时加载历史变更记录
   await handleLoadHistory();
   
